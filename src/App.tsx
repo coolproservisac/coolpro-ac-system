@@ -1,0 +1,15983 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import jsPDF from 'jspdf';
+import { toPng } from 'html-to-image';
+import {
+  LayoutDashboard, Users, Wrench, Calendar, FileText, Package, 
+  DollarSign, BarChart3, Settings, Phone, MapPin, Search, 
+  Plus, Edit2, Trash2, CheckCircle2, Clock, XCircle, 
+  ChevronRight, ChevronLeft, CalendarDays, Grid, List, TrendingUp, Award, Eye, Filter, Printer, Briefcase, UserCheck, MessageSquare, Camera, Star, Shield, UserPlus, Lock, Key, AlertTriangle, CheckSquare, Download, Send, AlertCircle, RotateCcw, RefreshCw, Database, ShieldCheck, Save,
+  Upload, Image as ImageIcon, Link as LinkIcon, Sparkles, CreditCard, Sliders, Copy, Tag, Percent,
+  LogIn, LogOut, EyeOff, User, Check
+} from 'lucide-react';
+
+// --- INITIAL MOCK / SEED DATA ---
+const INITIAL_SERVICE_TYPES = [
+  { id: 'SRV-01', name: 'Cuci AC', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: 'Pencucian indoor & outdoor jet cleaner standar.' },
+  { id: 'SRV-02', name: 'Perawatan Berkala', category: 'Cuci', defaultFee: 200000, warrantyDays: 30, description: 'Maintenance 3-6 bulanan cek tekanan freon.' },
+  { id: 'SRV-03', name: 'Perbaikan / Repair (On-Site Check)', category: 'Repair', defaultFee: 250000, warrantyDays: 90, description: 'Pemeriksaan di lokasi, diagnosa kerusakan, dan estimasi biaya.' },
+  { id: 'SRV-04', name: 'Instalasi AC Baru', category: 'Instalasi', defaultFee: 350000, warrantyDays: 90, description: 'Pasang unit baru pipa & kabel standar.' },
+  { id: 'SRV-05', name: 'Bongkar Pasang', category: 'Instalasi', defaultFee: 450000, warrantyDays: 90, description: 'Pindah lokasi unit AC lama ke tempat baru.' }
+];
+
+const INITIAL_TECHNICIANS = [
+  { id: 'TECH-01', username: 'USR73921', password: 'password123', name: 'Budi Santoso', phone: '081234567890', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 42, performanceNotes: 'Sangat rapi dan tepat waktu' },
+  { id: 'TECH-02', username: 'USR88210', password: 'password123', name: 'Agus Setiawan', phone: '081345678901', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 38, performanceNotes: 'Ramah dan teliti' },
+  { id: 'TECH-03', username: 'USR90123', password: 'password123', name: 'Joko Widodo', phone: '081456789012', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 29, performanceNotes: 'Cepat dalam pengerjaan cuci berkala' },
+  { id: 'TECH-04', username: 'USR44512', password: 'password123', name: 'Ahmad Repair', phone: '081567890123', roleType: 'Teknisi Spesialis Repair', specialty: 'repair', active: true, jobsCompleted: 55, performanceNotes: 'Spesialis bongkar pasang & perbaikan berat' },
+  { id: 'HELP-01', username: 'USR55101', password: 'password123', name: 'Rian Pratama', phone: '081901234567', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 24, performanceNotes: 'Helper sigap, spesialis pendamping cuci & instalasi' },
+  { id: 'HELP-02', username: 'USR55102', password: 'password123', name: 'Dimas Kurniawan', phone: '081912345678', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 19, performanceNotes: 'Helper teliti, ahli bongkar pasang & manifold freon' },
+  { id: 'STAFF-01', username: 'USR11223', password: 'password123', name: 'Siti Aminah', phone: '081678901234', roleType: 'Admin', specialty: 'admin', active: true, jobsCompleted: 0, performanceNotes: 'Admin operasional & customer service' },
+  { id: 'STAFF-02', username: 'USR66778', password: 'password123', name: 'Dewi Lestari', phone: '081789012345', roleType: 'Karyawan', specialty: 'staff', active: true, jobsCompleted: 0, performanceNotes: 'Staff administrasi & keuangan' },
+  { id: 'MGR-01', username: 'USR10001', password: 'manager123', name: 'H. Suhendra', phone: '081890123456', roleType: 'Manager', specialty: 'manager', active: true, jobsCompleted: 0, performanceNotes: 'Direktur Utama Coolpro AC' }
+];
+
+const INITIAL_CUSTOMERS = [
+  { id: 'CUST-001', name: 'Ibu Siska Wijaya', phone: '08111222333', whatsapp: '08111222333', address: 'Jl. Sudirman Kav. 52-53, SCBD', district: 'Kebayoran Baru', city: 'Jakarta Selatan', mapLink: 'https://maps.google.com/?q=-6.225,106.805', notes: 'Apartemen lantai 15, parkir basement.', createdAt: '2026-01-10' },
+  { id: 'CUST-002', name: 'Bapak Hendra Gunawan', phone: '08122333444', whatsapp: '08122333444', address: 'Jl. Pluit Karang Indah Blok M', district: 'Penjaringan', city: 'Jakarta Utara', mapLink: 'https://maps.google.com/?q=-6.125,106.790', notes: 'Rumah tinggal gerbang hitam.', createdAt: '2026-01-15' },
+  { id: 'CUST-003', name: 'PT Maju Sejahtera', phone: '0215558888', whatsapp: '08133444555', address: 'Jl. HR Rasuna Said Blok X-2', district: 'Setiabudi', city: 'Jakarta Selatan', mapLink: 'https://maps.google.com/?q=-6.220,106.830', notes: 'Gedung kantor lantai 3 ruang meeting.', createdAt: '2026-02-01' }
+];
+
+const INITIAL_UNITS = [
+  { id: 'UNIT-001', customerId: 'CUST-001', brand: 'Daikin', model: 'FTM25NV14', type: 'Split Wall', pk: '1 PK', serialNo: 'DK9982341', location: 'Kamar Utama', installDate: '2024-05-10', warrantyStatus: 'Aktif', warrantyExpiry: '2027-05-10', notes: 'AC inverter, filter baru diganti' },
+  { id: 'UNIT-002', customerId: 'CUST-001', brand: 'Panasonic', model: 'CS-XU9WK', type: 'Split Wall', pk: '1 PK', serialNo: 'PS8872391', location: 'Ruang Keluarga', installDate: '2023-11-20', warrantyStatus: 'Habis', warrantyExpiry: '2024-11-20', notes: '' },
+  { id: 'UNIT-003', customerId: 'CUST-002', brand: 'Sharp', model: 'AH-AP7ZS', type: 'Split Wall', pk: '0.75 PK', serialNo: 'SH1129384', location: 'Kamar Anak', installDate: '2025-01-05', warrantyStatus: 'Aktif', warrantyExpiry: '2028-01-05', notes: 'Pipa agak panjang (7 meter)' },
+  { id: 'UNIT-004', customerId: 'CUST-003', brand: 'LG', model: 'B18END', type: 'Cassette', pk: '2 PK', serialNo: 'LG5543219', location: 'Ruang Direksi', installDate: '2025-06-15', warrantyStatus: 'Aktif', warrantyExpiry: '2028-06-15', notes: 'Perlu tangga tinggi saat cuci' }
+];
+
+const INITIAL_INVENTORY = [
+  { id: 'PART-001', code: 'FREON-R32', name: 'Freon R32 (Tabung 3kg)', category: 'Freon', unit: 'Tabung', stock: 12, minStock: 3, buyPrice: 350000, sellPrice: 500000 },
+  { id: 'PART-002', code: 'FREON-R410', name: 'Freon R410A (Tabung 3kg)', category: 'Freon', unit: 'Tabung', stock: 8, minStock: 2, buyPrice: 400000, sellPrice: 600000 },
+  { id: 'PART-003', code: 'CAP-35', name: 'Kapasitor Kompresor 35uF', category: 'Sparepart', unit: 'Pcs', stock: 15, minStock: 5, buyPrice: 45000, sellPrice: 120000 },
+  { id: 'PART-004', code: 'MCB-10A', name: 'MCB Schneider 10A', category: 'Elektrikal', unit: 'Pcs', stock: 20, minStock: 4, buyPrice: 60000, sellPrice: 135000 },
+  { id: 'PART-005', code: 'PIPA-14', name: 'Pipa Tembaga 1/4 + 3/8 (Meter)', category: 'Material', unit: 'Meter', stock: 45, minStock: 10, buyPrice: 65000, sellPrice: 110000 },
+  { id: 'UNIT-BARU-01', code: 'AC-BARU-DK1PK', name: 'Unit AC Daikin Split Inverter 1 PK (Baru)', category: 'AC Baru', unit: 'Unit', stock: 5, minStock: 2, buyPrice: 4300000, sellPrice: 5200000 },
+  { id: 'UNIT-SEC-01', code: 'AC-SEC-PANA1PK', name: 'Unit AC Panasonic 1 PK Standar (Second Mulus Bergaransi)', category: 'AC Second', unit: 'Unit', stock: 3, minStock: 1, buyPrice: 1600000, sellPrice: 2400000 }
+];
+
+const INITIAL_DISCOUNTS = [
+  {
+    id: 'DISC-001',
+    code: 'HEMAT10',
+    name: 'Diskon Spesial 10%',
+    type: 'percentage',
+    value: 10,
+    minSpend: 150000,
+    maxDiscount: 50000,
+    description: 'Potongan 10% maksimal Rp 50.000 dengan minimal order Rp 150.000.',
+    active: true,
+    createdAt: '2026-01-01'
+  },
+  {
+    id: 'DISC-002',
+    code: 'POTONG-25RB',
+    name: 'Potongan Langsung Rp 25.000',
+    type: 'nominal',
+    value: 25000,
+    minSpend: 150000,
+    maxDiscount: 0,
+    description: 'Potongan langsung senilai Rp 25.000 tanpa batas maksimal.',
+    active: true,
+    createdAt: '2026-01-05'
+  },
+  {
+    id: 'DISC-003',
+    code: 'DISKON-50RB',
+    name: 'Voucher Cuci Akbar Rp 50.000',
+    type: 'nominal',
+    value: 50000,
+    minSpend: 300000,
+    maxDiscount: 0,
+    description: 'Potongan Rp 50.000 untuk transaksi minimal Rp 300.000.',
+    active: true,
+    createdAt: '2026-02-01'
+  },
+  {
+    id: 'DISC-004',
+    code: 'PROMO-15PERSEN',
+    name: 'Promo Cuci & Perawatan 15%',
+    type: 'percentage',
+    value: 15,
+    minSpend: 250000,
+    maxDiscount: 75000,
+    description: 'Potongan 15% maksimal Rp 75.000 khusus servis rutin & perawatan.',
+    active: true,
+    createdAt: '2026-02-10'
+  }
+];
+
+const INITIAL_WORK_ORDERS = [
+  {
+    id: 'WO-20261019-001',
+    orderDate: '2026-10-19',
+    customerId: 'CUST-001',
+    unitId: 'UNIT-001',
+    jobTypes: ['Cuci AC'],
+    complaint: 'Cuci AC rutin kamar utama, hembusan angin melemah.',
+    diagnosis: 'Debu tebal pada blower dan filter udara.',
+    action: 'Pencucian indoor & outdoor jet cleaner serta sanitasi evaporator.',
+    techNotes: 'AC kembali hembus dingin kencang, tekanan 155 psi stabil.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-01',
+    helperId: 'HELP-01',
+    scheduleDate: '2026-10-19',
+    startTime: '09:00',
+    endTime: '11:00',
+    adminNotes: 'Pengerjaan Senin pagi SCBD.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Pekerjaan sangat bersih, lantai tidak becek sama sekali.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-19 08:00' },
+      { status: 'Selesai', time: '2026-10-19 10:45' }
+    ]
+  },
+  {
+    id: 'WO-20261020-001',
+    orderDate: '2026-10-20',
+    customerId: 'CUST-003',
+    unitId: 'UNIT-004',
+    jobTypes: ['Cuci AC', 'Perawatan Berkala'],
+    complaint: 'AC Cassette kantor ruang direksi perlu dicuci berkala.',
+    diagnosis: 'Filter cassette tersumbat debu halus, drain pan kotor.',
+    action: 'Pencucian filter, drain pan, dan sirip pendingin outdoor.',
+    techNotes: 'Pembuangan air lancar, suhu hembusan mencapai 18°C.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 350000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 350000,
+    technicianId: 'TECH-01',
+    helperId: 'HELP-01',
+    scheduleDate: '2026-10-20',
+    startTime: '13:00',
+    endTime: '15:30',
+    adminNotes: 'Gedung kantor SCBD Lantai 3.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Teknisi ramah dan komunikatif, hasil cuci rapi.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-20 09:00' },
+      { status: 'Selesai', time: '2026-10-20 15:15' }
+    ]
+  },
+  {
+    id: 'WO-20261021-001',
+    orderDate: '2026-10-21',
+    customerId: 'CUST-002',
+    unitId: 'UNIT-003',
+    jobTypes: ['Cuci AC'],
+    complaint: 'Cuci berkala AC kamar anak.',
+    diagnosis: 'Evaporator mulai kotor dan berlendir.',
+    action: 'Pencucian jet cleaner kimia ramah lingkungan.',
+    techNotes: 'AC beroperasi normal kembali, tidak berisik.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-02',
+    scheduleDate: '2026-10-21',
+    startTime: '10:00',
+    endTime: '12:00',
+    adminNotes: 'Pluit Karang Indah.',
+    status: 'Selesai',
+    rating: 4,
+    customerReview: 'Pekerjaan cepat dan tepat waktu.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-21 08:30' },
+      { status: 'Selesai', time: '2026-10-21 11:45' }
+    ]
+  },
+  {
+    id: 'WO-20261022-001',
+    orderDate: '2026-10-22',
+    customerId: 'CUST-001',
+    unitId: 'UNIT-002',
+    jobTypes: ['Cuci AC'],
+    complaint: 'AC ruang keluarga menetes air sedikit.',
+    diagnosis: 'Selang drain pembuangan tersumbat lumut.',
+    action: 'Tembak jet cleaner pada selang drain & cuci unit indoor.',
+    techNotes: 'Drainase lancar 100%, tetesan air hilang total.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-01',
+    scheduleDate: '2026-10-22',
+    startTime: '14:00',
+    endTime: '16:00',
+    adminNotes: 'Pastikan bawa selang panjang.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Masalah bocor air langsung beres dalam setengah jam!',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-22 11:00' },
+      { status: 'Selesai', time: '2026-10-22 15:40' }
+    ]
+  },
+  {
+    id: 'WO-20261023-001',
+    orderDate: '2026-10-23',
+    customerId: 'CUST-002',
+    unitId: 'UNIT-003',
+    jobTypes: ['Perawatan Berkala'],
+    complaint: 'Pengecekan rutin sebelum akhir pekan.',
+    diagnosis: 'Kondensor outdoor agak kotor terkena debu jalanan.',
+    action: 'Pencucian kondensor outdoor dan cek arus listrik kompresor.',
+    techNotes: 'Arus listrik stabil 2.4 Ampere, freon normal.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 200000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 200000,
+    technicianId: 'TECH-01',
+    scheduleDate: '2026-10-23',
+    startTime: '09:30',
+    endTime: '11:30',
+    adminNotes: 'Jumat pagi.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Selalu puas dengan servis dari Coolpro AC.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-23 08:00' },
+      { status: 'Selesai', time: '2026-10-23 11:20' }
+    ]
+  },
+  {
+    id: 'WO-20261024-001',
+    orderDate: '2026-10-24',
+    customerId: 'CUST-002',
+    unitId: 'UNIT-003',
+    jobTypes: ['Cuci AC'],
+    complaint: 'AC kurang dingin dan berdebu.',
+    diagnosis: 'Filter evaporator kotor berdebu tebal.',
+    action: 'Pencucian standar jet cleaner indoor dan outdoor.',
+    techNotes: 'Selesai dicuci bersih, tekanan freon normal 150 psi.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-01',
+    scheduleDate: '2026-10-24',
+    startTime: '10:00',
+    endTime: '12:00',
+    adminNotes: 'Kemarin selesai tepat waktu.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Pelayanan sangat memuaskan, teknisi ramah dan AC dingin kembali.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-24 08:00' },
+      { status: 'Selesai', time: '2026-10-24 12:00' }
+    ]
+  },
+  {
+    id: 'WO-20261025-001',
+    orderDate: '2026-10-25',
+    customerId: 'CUST-001',
+    unitId: 'UNIT-001',
+    units: [
+      { unitId: 'UNIT-001', serviceNames: ['Cuci AC'], serviceFee: 150000, notes: 'Kamar Utama' },
+      { unitId: 'UNIT-002', serviceNames: ['Tambah Freon R32'], serviceFee: 200000, notes: 'Ruang Keluarga' }
+    ],
+    jobTypes: ['Cuci AC', 'Tambah Freon R32'],
+    complaint: 'AC kamar utama kurang hembusan dan AC ruang keluarga kurang dingin.',
+    diagnosis: 'Filter kotor berdebu dan tekanan freon unit ruang keluarga rendah.',
+    action: 'Pencucian jet cleaner indoor/outdoor kamar utama dan pengisian freon R32 unit ruang keluarga.',
+    techNotes: 'Kedua unit AC kini beroperasi optimal dan sangat dingin.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [],
+    serviceFee: 350000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 350000,
+    technicianId: 'TECH-01',
+    helperId: 'HELP-01',
+    scheduleDate: '2026-10-25',
+    startTime: '09:00',
+    endTime: '11:00',
+    adminNotes: 'Pelanggan minta tepat jam 9 pagi.',
+    status: 'Selesai',
+    rating: 5,
+    customerReview: 'Teknisi Budi sangat profesional.',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-25 08:00' },
+      { status: 'Selesai', time: '2026-10-25 11:30' }
+    ]
+  },
+  {
+    id: 'WO-20261025-003',
+    orderDate: '2026-10-25',
+    customerId: 'CUST-003',
+    unitId: 'UNIT-004',
+    jobTypes: ['Cuci AC'],
+    complaint: 'Cuci AC berkala split wall ruang tunggu.',
+    diagnosis: 'Unit berdebu setelah renovasi kecil.',
+    action: '',
+    techNotes: '',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: '',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-01',
+    helperId: 'HELP-01',
+    scheduleDate: '2026-10-25',
+    startTime: '14:00',
+    endTime: '16:00',
+    adminNotes: 'Siang hari ini.',
+    status: 'Sedang dikerjakan',
+    rating: 0,
+    customerReview: '',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-25 12:00' },
+      { status: 'Konfirmasi', time: '2026-10-25 12:30' },
+      { status: 'Dalam perjalanan', time: '2026-10-25 13:20' },
+      { status: 'Sedang dikerjakan', time: '2026-10-25 14:05' }
+    ]
+  },
+  {
+    id: 'WO-20261025-002',
+    orderDate: '2026-10-25',
+    customerId: 'CUST-002',
+    unitId: 'UNIT-003',
+    jobTypes: ['Perbaikan / Repair (On-Site Check)'],
+    complaint: 'AC mati total / tidak mau nyala.',
+    diagnosis: 'Kapasitor kompresor lemah dan out of range setelah pengecekan di lokasi.',
+    action: 'Penggantian kapasitor 35uF.',
+    techNotes: 'Kompresor kembali menyala normal.',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
+    partsUsed: [{ partId: 'PART-003', qty: 1, name: 'Kapasitor Kompresor 35uF', price: 120000 }],
+    serviceFee: 250000,
+    partsFee: 120000,
+    discount: 0,
+    totalCost: 370000,
+    technicianId: 'TECH-04',
+    helperId: 'HELP-02',
+    scheduleDate: '2026-10-25',
+    startTime: '13:00',
+    endTime: '15:00',
+    adminNotes: 'Harap bawa tangga.',
+    status: 'Disetujui Pelanggan',
+    onSiteRequestNotes: 'Flushing & tambah oli Kompresor R32 & Isi Freon R32 Baru [Tambahan Layanan: Perbaikan / Repair (On-Site Check)]',
+    onSiteRequestRead: true,
+    customerApproved: true,
+    adminApprovedForTech: true,
+    rating: 0,
+    customerReview: '',
+    warrantyDays: 90,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Permintaan baru', time: '2026-10-25 10:00' },
+      { status: 'Menunggu Persetujuan Pelanggan', time: '2026-10-25 13:45' },
+      { status: 'Disetujui Pelanggan', time: '2026-10-25 14:00' }
+    ]
+  },
+  {
+    id: 'WO-20261026-001',
+    orderDate: '2026-10-25',
+    customerId: 'CUST-003',
+    unitId: 'UNIT-004',
+    jobTypes: ['Perawatan Berkala'],
+    complaint: 'Maintenance rutin 3 bulanan AC Kantor.',
+    diagnosis: '',
+    action: '',
+    techNotes: '',
+    beforePhoto: '',
+    afterPhoto: '',
+    partsUsed: [],
+    serviceFee: 200000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 200000,
+    technicianId: 'TECH-02',
+    scheduleDate: '2026-10-26',
+    startTime: '10:00',
+    endTime: '12:00',
+    adminNotes: 'Jadwal untuk besok pagi.',
+    status: 'Terjadwal',
+    rating: 0,
+    customerReview: '',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Terjadwal', time: '2026-10-25 15:00' }
+    ]
+  },
+  {
+    id: 'WO-20261026-002',
+    orderDate: '2026-10-25',
+    customerId: 'CUST-001',
+    unitId: 'UNIT-001',
+    jobTypes: ['Cuci AC'],
+    complaint: 'Jadwal cuci AC split tambahan.',
+    diagnosis: '',
+    action: '',
+    techNotes: '',
+    beforePhoto: '',
+    afterPhoto: '',
+    partsUsed: [],
+    serviceFee: 150000,
+    partsFee: 0,
+    discount: 0,
+    totalCost: 150000,
+    technicianId: 'TECH-01',
+    scheduleDate: '2026-10-26',
+    startTime: '13:30',
+    endTime: '15:30',
+    adminNotes: 'Jadwal besok siang.',
+    status: 'Terjadwal',
+    rating: 0,
+    customerReview: '',
+    warrantyDays: 30,
+    warrantyUsed: false,
+    statusHistory: [
+      { status: 'Terjadwal', time: '2026-10-25 16:00' }
+    ]
+  }
+];
+
+const INITIAL_INVOICES = [
+  {
+    id: 'INV-2026-001',
+    woId: 'WO-20261022-001',
+    customerId: 'CUST-001',
+    date: '2026-10-22',
+    dueDate: '2026-10-29',
+    subtotal: 150000,
+    partsFee: 0,
+    discount: 0,
+    total: 150000,
+    status: 'Lunas',
+    paymentMethod: 'Transfer BCA',
+    paymentDate: '2026-10-22'
+  },
+  {
+    id: 'INV-2026-002',
+    woId: 'WO-20261025-001',
+    customerId: 'CUST-001',
+    date: '2026-10-25',
+    dueDate: '2026-11-01',
+    subtotal: 350000,
+    partsFee: 0,
+    discount: 0,
+    total: 350000,
+    status: 'Lunas',
+    paymentMethod: 'Transfer BCA',
+    paymentDate: '2026-10-25'
+  },
+  {
+    id: 'INV-2026-003',
+    woId: 'WO-20261024-001',
+    customerId: 'CUST-002',
+    date: '2026-10-24',
+    dueDate: '2026-10-31',
+    subtotal: 150000,
+    partsFee: 0,
+    discount: 0,
+    total: 150000,
+    status: 'Pending',
+    paymentMethod: 'Cash / Tunai',
+    paymentDate: ''
+  },
+  {
+    id: 'INV-2026-004',
+    woId: 'WO-20261020-001',
+    customerId: 'CUST-003',
+    date: '2026-10-20',
+    dueDate: '2026-10-27',
+    subtotal: 350000,
+    partsFee: 0,
+    discount: 0,
+    total: 350000,
+    status: 'Lunas',
+    paymentMethod: 'Transfer Bank BCA',
+    paymentDate: '2026-10-20'
+  }
+];
+
+const INITIAL_WHATSAPP_TEMPLATES = [
+  {
+    id: 'TMP-01',
+    title: 'Pengingat Jadwal Servis Besok',
+    content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], kami dari Coolpro AC Jakarta ingin mengingatkan jadwal kunjungan servis AC ([JENIS_JASA]) untuk unit [MEREK_UNIT] di lokasi [LOKASI_UNIT] besok pada tanggal [TANGGAL] pukul [JAM_MULAI] WIB. Teknisi kami yang bertugas adalah [NAMA_TEKNISI]. Terima kasih.'
+  },
+  {
+    id: 'TMP-02',
+    title: 'Pengingat Cuci Rutin 3 Bulan',
+    content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], sudah 3 bulan sejak servis terakhir unit AC [MEREK_UNIT] di [LOKASI_UNIT]. Agar AC tetap dingin dan sejuk, yuk jadwalkan cuci berkala bersama Coolpro AC Jakarta!'
+  },
+  {
+    id: 'TMP-03',
+    title: 'Estimasi Biaya & Invoice Perbaikan (On-Site)',
+    content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], berikut adalah rincian estimasi biaya perbaikan dan suku cadang untuk unit AC [MEREK_UNIT] berdasarkan hasil pengecekan di lokasi:\n\n- Catatan Pengecekan / Tindakan: [CATATAN_LAPANGAN]\n- Layanan/Jasa: [JENIS_JASA] (Rp [BIAYA_JASA])\n- Suku Cadang: [NAMA_SPAREPART] (Rp [BIAYA_SPAREPART])\n- Total Tagihan: Rp [TOTAL_BIAYA]\n\nMohon konfirmasinya untuk melanjutkan perbaikan. Terima kasih!'
+  },
+  {
+    id: 'TMP-04',
+    title: 'Kirim Invoice Fisik & Tagihan Resmi',
+    content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], terima kasih telah menggunakan layanan Coolpro AC Jakarta. Berikut adalah rincian Invoice Resmi ([NOMOR_INVOICE]) untuk unit [MEREK_UNIT]:\n\n- Layanan/Jasa: [JENIS_JASA]\n- Tanggal Servis: [TANGGAL]\n- Total Tagihan: Rp [TOTAL_BIAYA]\n- Status: [STATUS_INVOICE]\n- Metode Bayar: [METODE_BAYAR]\n\n[INFO_PEMBAYARAN] Terima kasih atas kepercayaan Anda!'
+  },
+  {
+    id: 'TMP-05',
+    title: 'Permintaan Penilaian & Kepuasan Pelanggan',
+    content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], terima kasih telah menggunakan layanan Coolpro AC Jakarta ([JENIS_JASA]). Mohon kesediaannya untuk memberikan penilaian kepuasan (1-5 Bintang) dan ulasan atas kinerja teknisi kami [NAMA_TEKNISI]. Kepuasan Anda adalah prioritas kami!'
+  }
+];
+
+const COOLPRO_PRESET_LOGO = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="36" fill="%230f172a"/><circle cx="100" cy="100" r="76" fill="%2306b6d4" fill-opacity="0.15" stroke="%2306b6d4" stroke-width="4"/><path d="M100 45 L100 155 M45 100 L155 100 M62 62 L138 138 M62 138 L138 62" stroke="%2338bdf8" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="100" r="22" fill="%2306b6d4"/><path d="M92 92 L108 108 M108 92 L92 108" stroke="%230f172a" stroke-width="4" stroke-linecap="round"/><text x="100" y="186" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="%2338bdf8" text-anchor="middle" letter-spacing="2">COOLPRO</text></svg>';
+
+const INITIAL_COMPANY_SETTINGS = {
+  name: 'Coolpro AC Jakarta',
+  tagline: 'Solusi Lengkap Servis & Perawatan AC Terpercaya',
+  phone: '021-55512345',
+  whatsapp: '081199887766',
+  email: 'support@coolprojakarta.com',
+  address: 'Jl. Gatot Subroto No. 45, RT.1/RW.4, Kuningan Timur, Setiabudi',
+  city: 'Jakarta Selatan, DKI Jakarta 12950',
+  currency: 'IDR',
+  timezone: 'Asia/Jakarta',
+  dateMode: 'auto', // 'auto' (realtime WIB) | 'custom' (manual)
+  customDate: '',
+  customTime: '',
+  logoUrl: COOLPRO_PRESET_LOGO,
+  bankAccounts: [
+    {
+      id: 'BANK-01',
+      bankName: 'BCA',
+      accountNumber: '5410-8899-23',
+      accountHolder: 'PT Coolpro Solusi Servisindo',
+      isPrimary: true,
+      notes: 'Rekening Utama Operasional'
+    },
+    {
+      id: 'BANK-02',
+      bankName: 'Mandiri',
+      accountNumber: '137-00-9876543-2',
+      accountHolder: 'PT Coolpro Solusi Servisindo',
+      isPrimary: false,
+      notes: 'Rekening Pembayaran Pelanggan'
+    }
+  ]
+};
+
+// Cached Intl formatters (module-level singletons to avoid re-creating Intl objects on every render)
+const IDR_FORMATTER = new Intl.NumberFormat('id-ID', {
+  style: 'currency',
+  currency: 'IDR',
+  maximumFractionDigits: 0
+});
+
+const formatIDR = (num: number) => IDR_FORMATTER.format(num || 0);
+
+const WIB_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
+const WIB_TIME_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false
+});
+
+const WIB_FULL_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric'
+});
+
+const LOCAL_FULL_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric'
+});
+
+// Isolated live clock component: ticks every 1s locally WITHOUT re-rendering the entire App!
+const LiveClockTime = memo(({
+  isRealtime = true,
+  staticTime = '12:00:00',
+  className = ''
+}: {
+  isRealtime?: boolean;
+  staticTime?: string;
+  className?: string;
+}) => {
+  const [timeStr, setTimeStr] = useState<string>(() =>
+    isRealtime ? WIB_TIME_FORMATTER.format(new Date()).replace(/\./g, ':') : staticTime
+  );
+
+  useEffect(() => {
+    if (!isRealtime) {
+      setTimeStr(staticTime);
+      return;
+    }
+    setTimeStr(WIB_TIME_FORMATTER.format(new Date()).replace(/\./g, ':'));
+    const timer = setInterval(() => {
+      setTimeStr(WIB_TIME_FORMATTER.format(new Date()).replace(/\./g, ':'));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isRealtime, staticTime]);
+
+  return <span className={className}>{timeStr} WIB</span>;
+});
+
+// Helper to get formatted System Date & Time (Realtime Asia/Jakarta WIB or Custom Simulation)
+const getSystemDateTime = (companySettings?: any, tickDate?: Date) => {
+  const isCustom = companySettings?.dateMode === 'custom' && !!companySettings?.customDate;
+  
+  if (isCustom) {
+    const customDate = companySettings.customDate; // 'YYYY-MM-DD'
+    const customTime = companySettings.customTime || '12:00';
+    const [y, m, d] = customDate.split('-').map(Number);
+    const [hh, mm] = customTime.split(':').map(Number);
+    const dateObj = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
+
+    const fullDateLabel = LOCAL_FULL_DATE_FORMATTER.format(dateObj);
+
+    return {
+      dateStr: customDate,
+      timeStr: `${customTime}:00`,
+      timeShort: customTime,
+      fullDateLabel,
+      dateObj,
+      isRealtime: false,
+      modeLabel: 'Manual (Simulasi)'
+    };
+  }
+
+  // Realtime in Asia/Jakarta (WIB)
+  const now = tickDate || new Date();
+  const parts = WIB_DATE_FORMATTER.format(now); // Produces 'YYYY-MM-DD'
+  const [y, m, d] = parts.split('-').map(Number);
+  const dateObj = new Date(y, m - 1, d);
+  const timeStr = WIB_TIME_FORMATTER.format(now).replace(/\./g, ':');
+  const timeShort = timeStr.slice(0, 5);
+  const fullDateLabel = WIB_FULL_DATE_FORMATTER.format(now);
+
+  return {
+    dateStr: parts,
+    timeStr,
+    timeShort,
+    fullDateLabel,
+    dateObj,
+    isRealtime: true,
+    modeLabel: 'Otomatis Realtime (WIB)'
+  };
+};
+
+const formatWhatsAppNumber = (phone: any) => {
+  let clean = (phone || '').replace(/\D/g, '');
+  if (clean.startsWith('0')) {
+    clean = '62' + clean.slice(1);
+  }
+  return clean;
+};
+
+// Build unique payment options per bank account (shared across InvoicesView & WorkOrdersView)
+const buildBankPaymentOptions = (companySettings?: any) => {
+  const rawAccounts = (companySettings?.bankAccounts && companySettings.bankAccounts.length > 0)
+    ? companySettings.bankAccounts
+    : INITIAL_COMPANY_SETTINGS.bankAccounts;
+
+  const seenValues = new Set<string>();
+  const opts = rawAccounts.map((b: any, idx: number) => {
+    const bankName = String(b.bankName || 'Bank').trim();
+    const accNum = String(b.accountNumber || '').trim();
+    let val = accNum ? `Transfer ${bankName} (${accNum})` : `Transfer ${bankName}`;
+    if (seenValues.has(val)) {
+      const holder = String(b.accountHolder || idx + 1).trim();
+      val = `${val} - ${holder}`;
+    }
+    seenValues.add(val);
+    return {
+      key: b.id || `bank-${idx}`,
+      value: val,
+      label: accNum ? `Transfer ${bankName} (${accNum})` : `Transfer ${bankName}`
+    };
+  });
+
+  opts.push({ key: 'CASH', value: 'Cash / Tunai', label: 'Cash / Tunai' });
+  opts.push({ key: 'QRIS', value: 'QRIS', label: 'QRIS' });
+  return opts;
+};
+
+// Resolve payment method + bank account details from companySettings.bankAccounts dynamically
+const resolvePaymentInstruction = (paymentMethod: any, companySettings?: any) => {
+  const accounts = (companySettings?.bankAccounts && companySettings.bankAccounts.length > 0)
+    ? companySettings.bankAccounts
+    : INITIAL_COMPANY_SETTINGS.bankAccounts;
+
+  const methodStr = String(paymentMethod || '').trim();
+  const methodLower = methodStr.toLowerCase();
+  const cleanMethodAlnum = methodLower.replace(/[^a-z0-9]/g, '');
+
+  const formatAccountInfo = (acc: any) => {
+    const bankName = String(acc?.bankName || 'Bank').trim();
+    const accNum = String(acc?.accountNumber || '').trim();
+    const holder = String(acc?.accountHolder || '').trim();
+    return `${bankName}${accNum ? ` ${accNum}` : ''}${holder ? ` an. ${holder}` : ''}`.trim();
+  };
+
+  // 1. Exact/explicit Cash check first
+  if (methodLower === 'cash / tunai' || methodLower === 'cash' || methodLower === 'tunai') {
+    return {
+      paymentMethodLabel: methodStr || 'Cash / Tunai',
+      bankInfo: 'Cash / Tunai',
+      bankNameOnly: 'Cash / Tunai',
+      accountNumberOnly: 'Cash / Tunai',
+      accountHolderOnly: companySettings?.name || 'Coolpro AC Jakarta',
+      paymentSentence: 'Pembayaran dilakukan secara Tunai / Cash melalui teknisi atau kasir.'
+    };
+  }
+
+  // 2. Match exact bank account when accountNumber is present in paymentMethod (handles multiple BCA/bank accounts!)
+  const matchedByNumber = accounts.find((acc: any) => {
+    const rawNum = String(acc?.accountNumber || '').trim();
+    const cleanNum = rawNum.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!cleanNum || cleanNum.length < 3) return false;
+    const bankLower = String(acc?.bankName || '').trim().toLowerCase();
+    return cleanMethodAlnum.includes(cleanNum) && (!bankLower || methodLower.includes(bankLower));
+  });
+
+  if (matchedByNumber) {
+    const info = formatAccountInfo(matchedByNumber);
+    return {
+      paymentMethodLabel: methodStr || `Transfer ${matchedByNumber.bankName} (${matchedByNumber.accountNumber})`,
+      bankInfo: info,
+      bankNameOnly: String(matchedByNumber.bankName || 'Bank').trim(),
+      accountNumberOnly: String(matchedByNumber.accountNumber || '').trim() || '-',
+      accountHolderOnly: String(matchedByNumber.accountHolder || companySettings?.name || 'Coolpro AC Jakarta').trim(),
+      paymentSentence: `Pembayaran dapat ditransfer ke rekening ${info}.`
+    };
+  }
+
+  // 3. QRIS check
+  if (methodLower.includes('qris')) {
+    return {
+      paymentMethodLabel: methodStr || 'QRIS',
+      bankInfo: 'QRIS',
+      bankNameOnly: 'QRIS',
+      accountNumberOnly: 'QRIS',
+      accountHolderOnly: companySettings?.name || 'Coolpro AC Jakarta',
+      paymentSentence: `Pembayaran dapat dilakukan melalui QRIS resmi ${companySettings?.name || 'Coolpro AC Jakarta'}.`
+    };
+  }
+
+  // 4. Match by bank name substring (preferring primary account first for legacy labels like 'Transfer BCA')
+  const sortedAccounts = [...accounts].sort((a: any, b: any) => (b?.isPrimary ? 1 : 0) - (a?.isPrimary ? 1 : 0));
+  const matchedByBank = sortedAccounts.find((acc: any) => {
+    const bankLower = String(acc?.bankName || '').trim().toLowerCase();
+    return bankLower && methodLower.includes(bankLower);
+  });
+
+  if (matchedByBank) {
+    const info = formatAccountInfo(matchedByBank);
+    return {
+      paymentMethodLabel: methodStr || `Transfer ${matchedByBank.bankName}${matchedByBank.accountNumber ? ` (${matchedByBank.accountNumber})` : ''}`,
+      bankInfo: info,
+      bankNameOnly: String(matchedByBank.bankName || 'Bank').trim(),
+      accountNumberOnly: String(matchedByBank.accountNumber || '').trim() || '-',
+      accountHolderOnly: String(matchedByBank.accountHolder || companySettings?.name || 'Coolpro AC Jakarta').trim(),
+      paymentSentence: `Pembayaran dapat ditransfer ke rekening ${info}.`
+    };
+  }
+
+  // 5. General Cash / Tunai fallback
+  if (methodLower.includes('cash') || methodLower.includes('tunai')) {
+    return {
+      paymentMethodLabel: methodStr || 'Cash / Tunai',
+      bankInfo: 'Cash / Tunai',
+      bankNameOnly: 'Cash / Tunai',
+      accountNumberOnly: 'Cash / Tunai',
+      accountHolderOnly: companySettings?.name || 'Coolpro AC Jakarta',
+      paymentSentence: 'Pembayaran dilakukan secara Tunai / Cash melalui teknisi atau kasir.'
+    };
+  }
+
+  // 6. Default to primary bank account
+  const fallbackAcc = sortedAccounts[0];
+  if (fallbackAcc) {
+    const info = formatAccountInfo(fallbackAcc);
+    return {
+      paymentMethodLabel: methodStr || `Transfer ${fallbackAcc.bankName}${fallbackAcc.accountNumber ? ` (${fallbackAcc.accountNumber})` : ''}`,
+      bankInfo: info,
+      bankNameOnly: String(fallbackAcc.bankName || 'Bank').trim(),
+      accountNumberOnly: String(fallbackAcc.accountNumber || '').trim() || '-',
+      accountHolderOnly: String(fallbackAcc.accountHolder || companySettings?.name || 'Coolpro AC Jakarta').trim(),
+      paymentSentence: `Pembayaran dapat ditransfer ke rekening ${info}.`
+    };
+  }
+
+  return {
+    paymentMethodLabel: methodStr || 'Transfer Bank',
+    bankInfo: methodStr || 'Transfer Bank',
+    bankNameOnly: methodStr || 'Bank',
+    accountNumberOnly: methodStr || '-',
+    accountHolderOnly: companySettings?.name || 'Coolpro AC Jakarta',
+    paymentSentence: `Metode pembayaran: ${methodStr || 'Transfer Bank'}.`
+  };
+};
+
+// Apply dynamic payment variables and upgrade legacy/edited hardcoded bank lines at runtime (preserving localStorage)
+const applyPaymentTemplateVars = (
+  content: string,
+  paymentMethod: any,
+  companySettings?: any,
+  options?: { ensurePaymentInfo?: boolean }
+) => {
+  const {
+    paymentMethodLabel,
+    bankInfo,
+    bankNameOnly,
+    accountNumberOnly,
+    accountHolderOnly,
+    paymentSentence
+  } = resolvePaymentInstruction(paymentMethod, companySettings);
+
+  const original = String(content || '');
+  const hadExplicitVar = /\[(METODE_BAYAR|REKENING_PEMBAYARAN|NO_REKENING|NOMOR_REKENING|INFO_PEMBAYARAN|NAMA_BANK|ATAS_NAMA)\]/i.test(original);
+
+  let text = original
+    .replace(/\[METODE_BAYAR\]/g, paymentMethodLabel)
+    .replace(/\[REKENING_PEMBAYARAN\]/g, bankInfo)
+    .replace(/\[NO_REKENING\]/g, accountNumberOnly)
+    .replace(/\[NOMOR_REKENING\]/g, accountNumberOnly)
+    .replace(/\[NAMA_BANK\]/g, bankNameOnly)
+    .replace(/\[ATAS_NAMA\]/g, accountHolderOnly)
+    .replace(/\[INFO_PEMBAYARAN\]/g, paymentSentence);
+
+  let replacedTransferText = false;
+
+  // Replace hardcoded "- Metode Bayar: ..." and "- Rekening: ..." lines when not using template variables
+  if (!/\[METODE_BAYAR\]/i.test(original)) {
+    text = text.replace(/(^|\n)([ \t]*[-•*]?\s*Metode\s*(?:Pembayaran|Bayar)\s*:\s*)([^\n]*)/gi, (_, nl, prefix) => {
+      replacedTransferText = true;
+      return `${nl}${prefix}${paymentMethodLabel}`;
+    });
+  }
+  if (!/\[(REKENING_PEMBAYARAN|NO_REKENING|NOMOR_REKENING)\]/i.test(original)) {
+    text = text.replace(/(^|\n)([ \t]*[-•*]?\s*(?:No\.?\s*|Nomor\s*)?Rekening(?:\s*(?:Tujuan|Pembayaran|Transfer))?\s*:\s*)([^\n]*)/gi, (_, nl, prefix) => {
+      replacedTransferText = true;
+      return `${nl}${prefix}${bankInfo}`;
+    });
+  }
+
+  // Replace ANY hardcoded transfer/payment instruction sentence (even if user previously edited the bank/number in template)
+  if (!/\[INFO_PEMBAYARAN\]/i.test(original)) {
+    const transferSentenceRegex = /(?:Pembayaran\s+(?:dapat\s+|bisa\s+)?(?:di)?transfer\s+ke(?:\s+rekening)?|Pembayaran\s+dapat\s+dilakukan\s+(?:melalui|via)\s+(?:transfer|QRIS|tunai|cash)|Pembayaran\s+dilakukan\s+secara\s+(?:Tunai|Cash)|(?:Silakan|Mohon)\s+(?:di)?transfer\s+ke(?:\s+rekening)?|Transfer\s+ke\s+rekening)\b[^\n]*?(?=\s*(?:\.\s*Terima\s+kasih|Terima\s+kasih|\n|$))/gi;
+    text = text.replace(transferSentenceRegex, () => {
+      replacedTransferText = true;
+      return paymentSentence;
+    });
+    text = text.replace(/\.\.(?=\s|$)/g, '.');
+    text = text.replace(/\.Terima kasih/gi, '. Terima kasih');
+
+    // Also replace any remaining known bank accounts or hardcoded legacy numbers outside full transfer sentences
+    if (!replacedTransferText) {
+      const knownAccounts = [
+        ...(companySettings?.bankAccounts || []),
+        ...INITIAL_COMPANY_SETTINGS.bankAccounts,
+        { bankName: 'BCA', accountNumber: '1234567890' },
+        { bankName: 'BCA', accountNumber: '889-0123456-7' }
+      ];
+      for (const acc of knownAccounts) {
+        const num = String(acc?.accountNumber || '').trim();
+        if (!num || num.length < 4) continue;
+        const escNum = num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escBank = String(acc?.bankName || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (escBank) {
+          const bankAndNumRegex = new RegExp(`(?:Bank\\s+)?${escBank}\\s*(?:No\\.?\\s*)?${escNum}(?:\\s*(?:an\\.?|a\\.n\\.?|a\\/n)\\s*[^\\n.,;!?]+(?:\\s+[^\\n.,;!?]+)?)?`, 'gi');
+          if (bankAndNumRegex.test(text)) {
+            text = text.replace(bankAndNumRegex, bankInfo);
+            replacedTransferText = true;
+          }
+        }
+        const numOnlyRegex = new RegExp(escNum, 'g');
+        if (numOnlyRegex.test(text)) {
+          text = text.replace(numOnlyRegex, accountNumberOnly);
+          replacedTransferText = true;
+        }
+      }
+    }
+  }
+
+  // If this is an invoice/billing message and template had neither payment variables nor transfer lines,
+  // append payment details dynamically so changing Metode Bayar ALWAYS reflects in the WhatsApp preview!
+  if (options?.ensurePaymentInfo && !hadExplicitVar && !replacedTransferText) {
+    const block = `- Metode Bayar: ${paymentMethodLabel}\n${paymentSentence}`;
+    if (/Terima kasih/i.test(text)) {
+      text = text.replace(/(\s*)(Terima kasih)/i, `\n\n${block}\n\n$2`);
+    } else {
+      text = `${text.trim()}\n\n${block}`;
+    }
+  }
+
+  return text;
+};
+
+// ==========================================
+// COLLISION-FREE UNIQUE ID GENERATORS & LOSSLESS DEDUPLICATOR
+// Ensures deleting/reordering records NEVER causes duplicate React keys or ID collisions.
+// ==========================================
+const generateNextSequentialId = (items: any[], prefix: string, padLen = 3): string => {
+  const existingIds = new Set((items || []).map((item: any) => String(item?.id || '')));
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`^${escaped}-(\\d+)$`);
+  let maxNum = 0;
+  for (const id of existingIds) {
+    const match = regex.exec(id);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+    }
+  }
+  let nextNum = maxNum + 1;
+  let candidate = `${prefix}-${String(nextNum).padStart(padLen, '0')}`;
+  while (existingIds.has(candidate)) {
+    nextNum += 1;
+    candidate = `${prefix}-${String(nextNum).padStart(padLen, '0')}`;
+  }
+  return candidate;
+};
+
+const generateNextWoId = (workOrders: any[], rawDate: string): string => {
+  const existingIds = new Set((workOrders || []).map((w: any) => String(w?.id || '')));
+  const datePrefix = `WO-${rawDate}-`;
+  let maxSeq = 0;
+  for (const id of existingIds) {
+    if (id.startsWith(datePrefix)) {
+      const num = parseInt(id.slice(datePrefix.length), 10);
+      if (!Number.isNaN(num) && num > maxSeq) maxSeq = num;
+    }
+  }
+  let nextSeq = Math.max(maxSeq + 1, (workOrders?.length || 0) + 1);
+  let candidate = `${datePrefix}${String(nextSeq).padStart(3, '0')}`;
+  while (existingIds.has(candidate)) {
+    nextSeq += 1;
+    candidate = `${datePrefix}${String(nextSeq).padStart(3, '0')}`;
+  }
+  return candidate;
+};
+
+const generateUniqueTimestampId = (items: any[], prefix: string, digits = 6): string => {
+  const existingIds = new Set((items || []).map((item: any) => String(item?.id || '')));
+  let suffix = Number(Date.now().toString().slice(-digits));
+  let candidate = `${prefix}-${String(suffix).padStart(digits, '0')}`;
+  while (existingIds.has(candidate)) {
+    suffix += 1;
+    candidate = `${prefix}-${String(suffix).padStart(digits, '0')}`;
+  }
+  return candidate;
+};
+
+// Resolves duplicate IDs already present in saved data WITHOUT deleting distinct user records:
+// - Exact byte-for-byte identical clones with the same ID are collapsed losslessly.
+// - Distinct records that collided on the same ID keep the 1st record's ID intact and assign the next free ID to the colliding record.
+const sanitizeUniqueIds = (
+  items: any[],
+  prefix: string,
+  padLen = 3,
+  storageKey?: string
+): any[] => {
+  if (!Array.isArray(items) || items.length === 0) return Array.isArray(items) ? items : [];
+
+  const allIds = new Set<string>();
+  for (const it of items) {
+    if (it && typeof it === 'object' && it.id) {
+      allIds.add(String(it.id));
+    }
+  }
+
+  const seenIds = new Set<string>();
+  const seenPayloadsById = new Map<string, Set<string>>();
+  let changed = false;
+  const result: any[] = [];
+
+  const allocateFreeId = (itemId: string) => {
+    // Preserve WO-YYYYMMDD-NNN style if colliding item is a Work Order
+    const woMatch = /^(WO-\d{8})-(\d+)$/.exec(itemId);
+    if (woMatch) {
+      const basePrefix = woMatch[1];
+      let seq = parseInt(woMatch[2], 10) + 1;
+      let candidate = `${basePrefix}-${String(seq).padStart(3, '0')}`;
+      while (allIds.has(candidate) || seenIds.has(candidate)) {
+        seq += 1;
+        candidate = `${basePrefix}-${String(seq).padStart(3, '0')}`;
+      }
+      return candidate;
+    }
+
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const seqRegex = new RegExp(`^${escaped}-(\\d+)$`);
+    let maxNum = 0;
+    for (const id of allIds) {
+      const m = seqRegex.exec(id);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+      }
+    }
+    let nextNum = maxNum + 1;
+    let candidate = `${prefix}-${String(nextNum).padStart(padLen, '0')}`;
+    while (allIds.has(candidate) || seenIds.has(candidate)) {
+      nextNum += 1;
+      candidate = `${prefix}-${String(nextNum).padStart(padLen, '0')}`;
+    }
+    return candidate;
+  };
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object') {
+      result.push(item);
+      continue;
+    }
+    const origId = item.id ? String(item.id) : '';
+    const serialized = JSON.stringify(item);
+
+    if (origId && !seenIds.has(origId)) {
+      seenIds.add(origId);
+      const set = new Set<string>();
+      set.add(serialized);
+      seenPayloadsById.set(origId, set);
+      result.push(item);
+    } else {
+      const existingPayloads = origId ? seenPayloadsById.get(origId) : undefined;
+      if (existingPayloads && existingPayloads.has(serialized)) {
+        // Exact duplicate clone of already-kept item -> skip losslessly
+        changed = true;
+        continue;
+      }
+      // Distinct record colliding on the same ID -> assign guaranteed free ID while keeping all data
+      const newId = allocateFreeId(origId);
+      allIds.add(newId);
+      seenIds.add(newId);
+      const updatedItem = { ...item, id: newId };
+      const set = new Set<string>();
+      set.add(JSON.stringify(updatedItem));
+      seenPayloadsById.set(newId, set);
+      result.push(updatedItem);
+      changed = true;
+    }
+  }
+
+  if (changed && storageKey) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(result));
+    } catch (e) {
+      console.warn(`Persist sanitized ${storageKey} failed:`, e);
+    }
+  }
+
+  return result;
+};
+
+// ==========================================
+// UNIVERSAL INVOICE GENERATOR & SYNCHRONIZER
+// Automatically creates/syncs official invoices whenever Work Orders are completed ('Selesai')
+// ==========================================
+export const syncInvoiceForCompletedWo = (wo: any, currentInvoices: any[], todayStr?: string) => {
+  const effectiveInvoices = Array.isArray(currentInvoices) ? [...currentInvoices] : [];
+  if (!wo || wo.status !== 'Selesai') return effectiveInvoices;
+
+  const existingIdx = effectiveInvoices.findIndex((i: any) => i.woId === wo.id);
+  const nowStr = todayStr || new Date().toISOString().split('T')[0];
+
+  const subtotal = Number(wo.serviceFee) || 0;
+  const partsFee = Number(wo.partsFee) || 0;
+  const discount = Number(wo.discount) || 0;
+  const total = Number(wo.totalCost) || Math.max(0, subtotal + partsFee - discount);
+  const discountsApplied = Array.isArray(wo.discountsApplied) ? wo.discountsApplied : [];
+
+  if (existingIdx >= 0) {
+    const existing = effectiveInvoices[existingIdx];
+    effectiveInvoices[existingIdx] = {
+      ...existing,
+      customerId: wo.customerId || existing.customerId,
+      subtotal,
+      partsFee,
+      discount,
+      discountsApplied,
+      total,
+      date: existing.date || wo.scheduleDate || nowStr
+    };
+  } else {
+    const existingInvIds = new Set(effectiveInvoices.map((i: any) => String(i?.id || '')));
+    const baseInvId = `INV-2026-${String(wo.id).replace('WO-', '')}`;
+    let invId = baseInvId;
+    let suffix = 2;
+    while (existingInvIds.has(invId)) {
+      invId = `${baseInvId}-${suffix}`;
+      suffix += 1;
+    }
+    const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const newInvoice = {
+      id: invId,
+      woId: wo.id,
+      customerId: wo.customerId,
+      date: wo.scheduleDate || nowStr,
+      dueDate: dueDate,
+      subtotal,
+      partsFee,
+      discount,
+      discountsApplied,
+      total,
+      status: 'Belum Lunas',
+      paymentMethod: 'Transfer BCA / Cash',
+      paymentDate: ''
+    };
+    effectiveInvoices.unshift(newInvoice);
+  }
+
+  try {
+    localStorage.setItem('coolpro_invoices', JSON.stringify(effectiveInvoices));
+  } catch (e) {
+    console.error('Save coolpro_invoices failed:', e);
+  }
+
+  return effectiveInvoices;
+};
+
+export const syncAllCompletedWoInvoices = (wos: any[], currentInvoices: any[], todayStr?: string) => {
+  let updatedInvoices = Array.isArray(currentInvoices) ? [...currentInvoices] : [];
+  let changed = false;
+  const nowStr = todayStr || new Date().toISOString().split('T')[0];
+
+  (wos || []).forEach((wo: any) => {
+    if (wo.status === 'Selesai') {
+      const existingIdx = updatedInvoices.findIndex((i: any) => i.woId === wo.id);
+      const subtotal = Number(wo.serviceFee) || 0;
+      const partsFee = Number(wo.partsFee) || 0;
+      const discount = Number(wo.discount) || 0;
+      const total = Number(wo.totalCost) || Math.max(0, subtotal + partsFee - discount);
+      const discountsApplied = Array.isArray(wo.discountsApplied) ? wo.discountsApplied : [];
+
+      if (existingIdx >= 0) {
+        const existing = updatedInvoices[existingIdx];
+        if (
+          existing.subtotal !== subtotal ||
+          existing.partsFee !== partsFee ||
+          existing.discount !== discount ||
+          existing.total !== total ||
+          !existing.discountsApplied ||
+          existing.discountsApplied.length !== discountsApplied.length
+        ) {
+          updatedInvoices[existingIdx] = {
+            ...existing,
+            customerId: wo.customerId || existing.customerId,
+            subtotal,
+            partsFee,
+            discount,
+            discountsApplied,
+            total,
+            date: existing.date || wo.scheduleDate || nowStr
+          };
+          changed = true;
+        }
+      } else {
+        const existingInvIds = new Set(updatedInvoices.map((i: any) => String(i?.id || '')));
+        const baseInvId = `INV-2026-${String(wo.id).replace('WO-', '')}`;
+        let invId = baseInvId;
+        let suffix = 2;
+        while (existingInvIds.has(invId)) {
+          invId = `${baseInvId}-${suffix}`;
+          suffix += 1;
+        }
+        const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const newInvoice = {
+          id: invId,
+          woId: wo.id,
+          customerId: wo.customerId,
+          date: wo.scheduleDate || nowStr,
+          dueDate: dueDate,
+          subtotal,
+          partsFee,
+          discount,
+          discountsApplied,
+          total,
+          status: 'Belum Lunas',
+          paymentMethod: 'Transfer BCA / Cash',
+          paymentDate: ''
+        };
+        updatedInvoices.unshift(newInvoice);
+        changed = true;
+      }
+    }
+  });
+
+  if (changed) {
+    try {
+      localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
+    } catch (e) {
+      console.error('Save coolpro_invoices failed:', e);
+    }
+  }
+
+  return { updatedInvoices, changed };
+};
+
+// ==========================================
+// 1. DASHBOARD VIEW
+// ==========================================
+function DashboardView({ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }: any) {
+  const currentToday = todayStr || '2026-10-25';
+  const todayJobs = workOrders.filter((w: any) => w.scheduleDate === currentToday);
+  const pendingJobs = workOrders.filter((w: any) => ['Permintaan baru', 'Menunggu penjadwalan', 'Terjadwal', 'Menunggu Persetujuan Pelanggan'].includes(w.status));
+  const inProgressJobs = workOrders.filter((w: any) => ['Konfirmasi', 'Dalam perjalanan', 'Sedang dikerjakan', 'Disetujui Pelanggan'].includes(w.status));
+  const completedJobs = workOrders.filter((w: any) => w.status === 'Selesai');
+
+  const totalRevenue = invoices.filter((i: any) => i.status === 'Lunas').reduce((acc: number, curr: any) => acc + curr.total, 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl shadow-lg">
+        <div>
+          <span className="text-xs uppercase tracking-widest text-cyan-400 font-bold">Dashboard Utama</span>
+          <h2 className="text-2xl font-black mt-1">Sistem Manajemen Coolpro AC Jakarta</h2>
+          <p className="text-slate-300 text-sm mt-1">Kelola operasional teknisi, work order, CRM pelanggan, dan laporan servis HVAC.</p>
+        </div>
+        <div className="flex space-x-3">
+          <button onClick={() => setActiveTab('workorders')} className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center space-x-2">
+            <Plus className="w-4 h-4"/>
+            <span>Buat Work Order Baru</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Live System Time Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center space-x-3">
+          <div className={`p-2.5 rounded-xl ${systemDateInfo?.isRealtime ? 'bg-cyan-50 text-cyan-700' : 'bg-amber-50 text-amber-700'}`}>
+            <Clock className="w-5 h-5 animate-pulse" />
+          </div>
+          <div>
+            <div className="flex items-center space-x-2">
+              <span className="text-xs font-bold text-slate-900">{systemDateInfo?.fullDateLabel || currentToday}</span>
+              <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                systemDateInfo?.isRealtime ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200'
+              }`}>
+                {systemDateInfo?.modeLabel || 'Realtime WIB'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Waktu Operasional: <b className="font-mono text-slate-800"><LiveClockTime isRealtime={systemDateInfo?.isRealtime ?? true} staticTime={systemDateInfo?.timeStr || '12:00:00'} /></b> (Zona Waktu: Asia/Jakarta)
+            </p>
+          </div>
+        </div>
+        <button 
+          onClick={() => setActiveTab('settings')}
+          className="text-xs font-bold text-cyan-700 hover:text-cyan-800 bg-cyan-50 hover:bg-cyan-100 px-3 py-1.5 rounded-xl transition-all flex items-center space-x-1.5 self-start sm:self-auto cursor-pointer"
+        >
+          <Sliders className="w-3.5 h-3.5" />
+          <span>Atur Tanggal & Jam Sistem</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Total Pelanggan</p>
+          <p className="text-2xl font-black text-slate-900">{customers.length}</p>
+          <p className="text-[11px] text-emerald-600 font-semibold">CRM Terdaftar</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Unit AC Terdaftar</p>
+          <p className="text-2xl font-black text-slate-900">{units.length}</p>
+          <p className="text-[11px] text-cyan-600 font-semibold">Indoor & Outdoor</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Pekerjaan Hari Ini</p>
+          <p className="text-2xl font-black text-blue-600">{todayJobs.length}</p>
+          <p className="text-[11px] text-slate-500 font-semibold">{currentToday}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Pendapatan Lunas</p>
+          <p className="text-xl font-black text-emerald-600 truncate">{formatIDR(totalRevenue)}</p>
+          <p className="text-[11px] text-slate-500 font-semibold">Dari Invoice Lunas</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex justify-between items-center">
+            <h3 className="font-bold text-slate-900 text-base">Work Order Terbaru</h3>
+            <button onClick={() => setActiveTab('workorders')} className="text-xs font-bold text-cyan-600 hover:text-cyan-700">Lihat Semua →</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-400 uppercase font-semibold">
+                  <th className="pb-3">No. WO</th>
+                  <th className="pb-3">Pelanggan</th>
+                  <th className="pb-3">Jenis Jasa</th>
+                  <th className="pb-3">Jadwal</th>
+                  <th className="pb-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {workOrders.slice(0, 5).map(wo => {
+                  const cust = customers.find(c => c.id === wo.customerId);
+                  const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+                  return (
+                    <tr key={wo.id} className="hover:bg-slate-50">
+                      <td className="py-3 font-mono font-bold text-cyan-700">{wo.id}</td>
+                      <td className="py-3 font-bold text-slate-800">{cust?.name || '-'}</td>
+                      <td className="py-3 text-slate-600">{jobTypesStr}</td>
+                      <td className="py-3 text-slate-600">{wo.scheduleDate}</td>
+                      <td className="py-3">
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${wo.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : wo.status === 'Menunggu Persetujuan Pelanggan' ? 'bg-amber-100 text-amber-800 animate-pulse' : 'bg-blue-100 text-blue-800'}`}>
+                          {wo.status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <h3 className="font-bold text-slate-900 text-base">Status Ringkasan Tugas</h3>
+          <div className="space-y-3">
+            <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <span className="text-xs font-bold text-slate-700">Pekerjaan Menunggu</span>
+              <span className="text-sm font-black text-amber-600">{pendingJobs.length}</span>
+            </div>
+            <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <span className="text-xs font-bold text-slate-700">Sedang Berlangsung</span>
+              <span className="text-sm font-black text-cyan-600">{inProgressJobs.length}</span>
+            </div>
+            <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <span className="text-xs font-bold text-slate-700">Selesai Dikerjakan</span>
+              <span className="text-sm font-black text-emerald-600">{completedJobs.length}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 2. CUSTOMERS & UNITS VIEW
+// ==========================================
+// 2. CUSTOMERS VIEW (CRM Pelanggan & Database Unit AC with Edit & Delete)
+// ==========================================
+function CustomersView({ customers, units, setCustomers, setUnits, workOrders = [], showToast }: any) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCust, setSelectedCust] = useState<any>(null);
+  const [showAddCustModal, setShowAddCustModal] = useState(false);
+  const [showAddUnitModal, setShowAddUnitModal] = useState(false);
+
+  // Edit and Delete states for Customer
+  const [editingCust, setEditingCust] = useState<any>(null);
+  const [custToDelete, setCustToDelete] = useState<any>(null);
+
+  // Edit and Delete states for AC Unit
+  const [editingUnit, setEditingUnit] = useState<any>(null);
+  const [unitToDelete, setUnitToDelete] = useState<any>(null);
+
+  // Form states
+  const [formCust, setFormCust] = useState({
+    name: '',
+    phone: '',
+    whatsapp: '',
+    address: '',
+    district: '',
+    city: 'Jakarta Selatan',
+    mapLink: '',
+    notes: ''
+  });
+
+  const [formEditCust, setFormEditCust] = useState({
+    id: '',
+    name: '',
+    phone: '',
+    whatsapp: '',
+    address: '',
+    district: '',
+    city: 'Jakarta Selatan',
+    mapLink: '',
+    notes: ''
+  });
+
+  const [formUnit, setFormUnit] = useState({
+    brand: '',
+    model: '',
+    type: 'Split Wall',
+    pk: '1 PK',
+    serialNo: '',
+    location: 'Kamar Utama',
+    installDate: '',
+    warrantyStatus: 'Aktif',
+    warrantyExpiry: '',
+    notes: ''
+  });
+
+  const [formEditUnit, setFormEditUnit] = useState({
+    id: '',
+    customerId: '',
+    brand: '',
+    model: '',
+    type: 'Split Wall',
+    pk: '1 PK',
+    serialNo: '',
+    location: 'Kamar Utama',
+    installDate: '',
+    warrantyStatus: 'Aktif',
+    warrantyExpiry: '',
+    notes: ''
+  });
+
+  const filteredCustomers = customers.filter((c: any) => 
+    c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    c.phone.includes(searchQuery) || 
+    (c.address && c.address.toLowerCase().includes(searchQuery.toLowerCase())) ||
+    (c.district && c.district.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  // Keep selectedCust in sync if customer data changes
+  useEffect(() => {
+    if (selectedCust) {
+      const refreshed = customers.find((c: any) => c.id === selectedCust.id);
+      if (refreshed) {
+        setSelectedCust(refreshed);
+      } else if (customers.length > 0) {
+        setSelectedCust(customers[0]);
+      } else {
+        setSelectedCust(null);
+      }
+    } else if (customers.length > 0 && !selectedCust) {
+      setSelectedCust(customers[0]);
+    }
+  }, [customers]);
+
+  // --- CUSTOMER ACTIONS ---
+  const handleSaveCust = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formCust.name.trim() || !formCust.phone.trim()) {
+      showToast('Nama dan nomor telepon pelanggan wajib diisi!', 'error');
+      return;
+    }
+    const newCust = {
+      id: generateNextSequentialId(customers, 'CUST', 3),
+      name: formCust.name.trim(),
+      phone: formCust.phone.trim(),
+      whatsapp: formCust.whatsapp.trim() || formCust.phone.trim(),
+      address: formCust.address.trim(),
+      district: formCust.district.trim(),
+      city: formCust.city.trim() || 'Jakarta Selatan',
+      mapLink: formCust.mapLink.trim(),
+      notes: formCust.notes.trim(),
+      createdAt: new Date().toISOString().split('T')[0]
+    };
+    const updated = [newCust, ...customers];
+    setCustomers(updated);
+    setSelectedCust(newCust);
+    setShowAddCustModal(false);
+    setFormCust({ name: '', phone: '', whatsapp: '', address: '', district: '', city: 'Jakarta Selatan', mapLink: '', notes: '' });
+    showToast(`Pelanggan "${newCust.name}" berhasil ditambahkan!`);
+  };
+
+  const handleOpenEditCust = (cust: any) => {
+    setEditingCust(cust);
+    setFormEditCust({
+      id: cust.id,
+      name: cust.name || '',
+      phone: cust.phone || '',
+      whatsapp: cust.whatsapp || cust.phone || '',
+      address: cust.address || '',
+      district: cust.district || '',
+      city: cust.city || 'Jakarta Selatan',
+      mapLink: cust.mapLink || '',
+      notes: cust.notes || ''
+    });
+  };
+
+  const handleSaveEditCust = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formEditCust.name.trim() || !formEditCust.phone.trim()) {
+      showToast('Nama dan nomor telepon pelanggan wajib diisi!', 'error');
+      return;
+    }
+    const updated = customers.map((c: any) => {
+      if (c.id === formEditCust.id) {
+        return {
+          ...c,
+          name: formEditCust.name.trim(),
+          phone: formEditCust.phone.trim(),
+          whatsapp: formEditCust.whatsapp.trim() || formEditCust.phone.trim(),
+          address: formEditCust.address.trim(),
+          district: formEditCust.district.trim(),
+          city: formEditCust.city.trim(),
+          mapLink: formEditCust.mapLink.trim(),
+          notes: formEditCust.notes.trim()
+        };
+      }
+      return c;
+    });
+    setCustomers(updated);
+    if (selectedCust?.id === formEditCust.id) {
+      setSelectedCust({
+        ...selectedCust,
+        name: formEditCust.name.trim(),
+        phone: formEditCust.phone.trim(),
+        whatsapp: formEditCust.whatsapp.trim() || formEditCust.phone.trim(),
+        address: formEditCust.address.trim(),
+        district: formEditCust.district.trim(),
+        city: formEditCust.city.trim(),
+        mapLink: formEditCust.mapLink.trim(),
+        notes: formEditCust.notes.trim()
+      });
+    }
+    setEditingCust(null);
+    showToast(`Data pelanggan "${formEditCust.name}" berhasil diperbarui!`);
+  };
+
+  const handleConfirmDeleteCust = () => {
+    if (!custToDelete) return;
+    const targetId = custToDelete.id;
+    const targetName = custToDelete.name;
+
+    // Remove customer
+    const updatedCusts = customers.filter((c: any) => c.id !== targetId);
+    setCustomers(updatedCusts);
+
+    // Also remove associated units of this customer
+    const updatedUnits = units.filter((u: any) => u.customerId !== targetId);
+    setUnits(updatedUnits);
+
+    if (selectedCust?.id === targetId) {
+      setSelectedCust(updatedCusts.length > 0 ? updatedCusts[0] : null);
+    }
+    setCustToDelete(null);
+    showToast(`Pelanggan "${targetName}" dan unit terkait berhasil dihapus.`, 'info');
+  };
+
+  // --- AC UNIT ACTIONS ---
+  const handleSaveUnit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCust || !formUnit.brand.trim()) {
+      showToast('Pilih pelanggan dan tentukan merek AC!', 'error');
+      return;
+    }
+    const newUnit = {
+      id: generateNextSequentialId(units, 'UNIT', 3),
+      customerId: selectedCust.id,
+      brand: formUnit.brand.trim(),
+      model: formUnit.model.trim() || 'Standar',
+      type: formUnit.type,
+      pk: formUnit.pk,
+      serialNo: formUnit.serialNo.trim(),
+      location: formUnit.location.trim() || 'Kamar Utama',
+      installDate: formUnit.installDate || new Date().toISOString().split('T')[0],
+      warrantyStatus: formUnit.warrantyStatus || 'Aktif',
+      warrantyExpiry: formUnit.warrantyExpiry || new Date(Date.now() + 365*3*24*60*60*1000).toISOString().split('T')[0],
+      notes: formUnit.notes.trim()
+    };
+    setUnits([...units, newUnit]);
+    setShowAddUnitModal(false);
+    setFormUnit({
+      brand: '',
+      model: '',
+      type: 'Split Wall',
+      pk: '1 PK',
+      serialNo: '',
+      location: 'Kamar Utama',
+      installDate: '',
+      warrantyStatus: 'Aktif',
+      warrantyExpiry: '',
+      notes: ''
+    });
+    showToast(`Unit AC ${newUnit.brand} (${newUnit.location}) berhasil didaftarkan!`);
+  };
+
+  const handleOpenEditUnit = (unit: any) => {
+    setEditingUnit(unit);
+    setFormEditUnit({
+      id: unit.id,
+      customerId: unit.customerId,
+      brand: unit.brand || '',
+      model: unit.model || '',
+      type: unit.type || 'Split Wall',
+      pk: unit.pk || '1 PK',
+      serialNo: unit.serialNo || '',
+      location: unit.location || 'Kamar Utama',
+      installDate: unit.installDate || '',
+      warrantyStatus: unit.warrantyStatus || 'Aktif',
+      warrantyExpiry: unit.warrantyExpiry || '',
+      notes: unit.notes || ''
+    });
+  };
+
+  const handleSaveEditUnit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formEditUnit.brand.trim()) {
+      showToast('Merek AC wajib diisi!', 'error');
+      return;
+    }
+    const updated = units.map((u: any) => {
+      if (u.id === formEditUnit.id) {
+        return {
+          ...u,
+          brand: formEditUnit.brand.trim(),
+          model: formEditUnit.model.trim() || 'Standar',
+          type: formEditUnit.type,
+          pk: formEditUnit.pk,
+          serialNo: formEditUnit.serialNo.trim(),
+          location: formEditUnit.location.trim() || 'Kamar Utama',
+          installDate: formEditUnit.installDate,
+          warrantyStatus: formEditUnit.warrantyStatus,
+          warrantyExpiry: formEditUnit.warrantyExpiry,
+          notes: formEditUnit.notes.trim()
+        };
+      }
+      return u;
+    });
+    setUnits(updated);
+    setEditingUnit(null);
+    showToast(`Spesifikasi Unit AC "${formEditUnit.brand} - ${formEditUnit.location}" berhasil diperbarui!`);
+  };
+
+  const handleConfirmDeleteUnit = () => {
+    if (!unitToDelete) return;
+    const targetId = unitToDelete.id;
+    const targetBrand = unitToDelete.brand;
+    const targetLoc = unitToDelete.location;
+
+    const updated = units.filter((u: any) => u.id !== targetId);
+    setUnits(updated);
+    setUnitToDelete(null);
+    showToast(`Unit AC ${targetBrand} (${targetLoc}) berhasil dihapus.`, 'info');
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header and Statistics Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">CRM Pelanggan & Database Unit AC</h2>
+          <p className="text-xs text-slate-500">
+            Kelola data pelanggan, perbarui kontak & alamat, serta kelola inventaris unit AC terpasang.
+          </p>
+        </div>
+        <div className="flex items-center space-x-2">
+          <button 
+            type="button"
+            onClick={() => setShowAddCustModal(true)} 
+            className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4"/>
+            <span>Tambah Pelanggan Baru</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Customer Directory */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+              Daftar Pelanggan ({customers.length})
+            </span>
+            <span className="text-[11px] font-semibold text-cyan-700 bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-200">
+              {units.length} Total Unit AC
+            </span>
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"/>
+            <input 
+              type="text" 
+              placeholder="Cari nama, telp, alamat, kecamatan..." 
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none focus:border-cyan-500 font-medium"
+            />
+          </div>
+
+          <div className="space-y-2.5 max-h-[580px] overflow-y-auto pr-1">
+            {filteredCustomers.length === 0 ? (
+              <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <p className="text-slate-400 text-xs">Tidak ada data pelanggan yang cocok.</p>
+              </div>
+            ) : (
+              filteredCustomers.map((cust: any) => {
+                const custUnitCount = units.filter((u: any) => u.customerId === cust.id).length;
+                const isSelected = selectedCust?.id === cust.id;
+                return (
+                  <div 
+                    key={cust.id} 
+                    onClick={() => setSelectedCust(cust)}
+                    className={`p-3.5 rounded-xl border transition-all cursor-pointer relative group ${
+                      isSelected 
+                        ? 'bg-cyan-50/80 border-cyan-500 shadow-sm ring-1 ring-cyan-500/30' 
+                        : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div className="pr-2">
+                        <h4 className="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
+                          <span>{cust.name}</span>
+                        </h4>
+                        <p className="text-xs text-slate-500 font-medium mt-0.5">{cust.phone}</p>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-cyan-700 bg-white border border-cyan-200 px-2 py-0.5 rounded shrink-0">
+                        {cust.id}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 mt-2 line-clamp-1">
+                      {cust.address ? `${cust.address}, ${cust.district || ''}` : 'Alamat belum diisi'}
+                    </p>
+
+                    <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                        {custUnitCount} Unit AC
+                      </span>
+
+                      {/* Quick Action Buttons on Card */}
+                      <div className="flex items-center space-x-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenEditCust(cust);
+                          }}
+                          className="p-1.5 text-slate-500 hover:text-cyan-700 hover:bg-cyan-100/70 rounded-lg transition-all cursor-pointer"
+                          title="Edit Pelanggan Ini"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCustToDelete(cust);
+                          }}
+                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-100/70 rounded-lg transition-all cursor-pointer"
+                          title="Hapus Pelanggan Ini"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Customer Details & AC Unit Database */}
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+          {selectedCust ? (
+            <div className="space-y-6">
+              {/* Customer Profile Header */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between pb-5 border-b border-slate-200 gap-4">
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded border border-cyan-200">
+                      {selectedCust.id}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Terdaftar: {selectedCust.createdAt || 'Aktif'}
+                    </span>
+                  </div>
+                  <h3 className="text-2xl font-black text-slate-900 mt-2">{selectedCust.name}</h3>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-600">
+                    <span className="flex items-center space-x-1 font-medium">
+                      <Phone className="w-3.5 h-3.5 text-cyan-600" />
+                      <span>{selectedCust.phone}</span>
+                    </span>
+                    {selectedCust.whatsapp && selectedCust.whatsapp !== selectedCust.phone && (
+                      <span className="text-slate-400">| WA: {selectedCust.whatsapp}</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-600 mt-1.5 flex items-start space-x-1">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <span>{selectedCust.address}, {selectedCust.district}, {selectedCust.city}</span>
+                  </p>
+                  {selectedCust.notes && (
+                    <div className="mt-2 text-xs bg-amber-50 text-amber-900 border border-amber-200 p-2.5 rounded-xl font-medium">
+                      <span className="font-bold">Catatan Pelanggan:</span> {selectedCust.notes}
+                    </div>
+                  )}
+                </div>
+
+                {/* Header Action Buttons */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a 
+                    href={`https://wa.me/${formatWhatsAppNumber(selectedCust.whatsapp || selectedCust.phone)}?text=Halo%20${encodeURIComponent(selectedCust.name)},%20kami%20dari%20Coolpro%20AC%20Jakarta.`} 
+                    target="_blank" 
+                    rel="noreferrer" 
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-sm transition-all"
+                  >
+                    <Phone className="w-3.5 h-3.5"/>
+                    <span>WhatsApp</span>
+                  </a>
+                  {selectedCust.mapLink && (
+                    <a 
+                      href={selectedCust.mapLink} 
+                      target="_blank" 
+                      rel="noreferrer" 
+                      className="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-sm transition-all"
+                    >
+                      <MapPin className="w-3.5 h-3.5"/>
+                      <span>Shareloc</span>
+                    </a>
+                  )}
+                  {/* EDIT CUSTOMER BUTTON */}
+                  <button 
+                    type="button"
+                    onClick={() => handleOpenEditCust(selectedCust)}
+                    className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer"
+                    title="Edit Profil & Kontak Pelanggan"
+                  >
+                    <Edit2 className="w-3.5 h-3.5"/>
+                    <span>Edit Data</span>
+                  </button>
+                  {/* DELETE CUSTOMER BUTTON */}
+                  <button 
+                    type="button"
+                    onClick={() => setCustToDelete(selectedCust)}
+                    className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer"
+                    title="Hapus Pelanggan & Unit Terdaftar"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600"/>
+                    <span>Hapus Pelanggan</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* AC Units Section */}
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-base">
+                      Daftar Unit AC Milik Pelanggan ({units.filter((u: any) => u.customerId === selectedCust.id).length})
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Semua unit AC terdaftar akan otomatis muncul saat membuat Work Order baru, SPK, dan Invoice.
+                    </p>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => setShowAddUnitModal(true)} 
+                    className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer self-start sm:self-auto"
+                  >
+                    <Plus className="w-4 h-4 text-cyan-400"/>
+                    <span>Tambah Unit AC</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {units.filter((u: any) => u.customerId === selectedCust.id).length === 0 ? (
+                    <div className="col-span-full p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 space-y-2">
+                      <p className="text-slate-500 text-xs font-medium">
+                        Belum ada unit AC terdaftar untuk pelanggan ini.
+                      </p>
+                      <button 
+                        type="button" 
+                        onClick={() => setShowAddUnitModal(true)} 
+                        className="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-bold inline-flex items-center space-x-1.5 shadow-sm cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Daftarkan Unit AC Pertama</span>
+                      </button>
+                    </div>
+                  ) : (
+                    units.filter((u: any) => u.customerId === selectedCust.id).map((unit: any) => (
+                      <div 
+                        key={unit.id} 
+                        className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3 hover:border-slate-300 transition-all flex flex-col justify-between"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-mono font-bold text-cyan-700 bg-cyan-100/60 px-2 py-0.5 rounded border border-cyan-200">
+                                  {unit.id}
+                                </span>
+                                {(unit.isPurchasedFromStore || unit.purchaseSource === 'Beli di Coolpro AC') && (
+                                  <span className="text-[9.5px] font-bold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300 flex items-center space-x-1">
+                                    <span>🛒 Beli di Coolpro AC</span>
+                                    {unit.purchaseCategory && <span className="opacity-75">({unit.purchaseCategory})</span>}
+                                  </span>
+                                )}
+                              </div>
+                              <h5 className="font-bold text-slate-900 text-sm mt-1">
+                                {unit.brand} {unit.model ? `— ${unit.model}` : ''}
+                              </h5>
+                            </div>
+                            <span className="text-xs bg-cyan-100 text-cyan-800 px-2.5 py-0.5 rounded-full font-bold border border-cyan-200">
+                              {unit.pk || '1 PK'}
+                            </span>
+                          </div>
+
+                          <div className="text-xs text-slate-600 space-y-1">
+                            <p>
+                              Lokasi: <b className="text-slate-900">{unit.location || 'Kamar Utama'}</b>{' '}
+                              <span className="text-slate-500">({unit.type || 'Split Wall'})</span>
+                            </p>
+                            {unit.serialNo && (
+                              <p className="text-slate-500 font-mono text-[11px]">
+                                SN: <span className="text-slate-700">{unit.serialNo}</span>
+                              </p>
+                            )}
+                            {unit.installDate && (
+                              <p className="text-slate-500 text-[11px]">
+                                Tgl Pasang: <span className="text-slate-800 font-medium">{unit.installDate}</span>
+                              </p>
+                            )}
+                            <div className="flex items-center space-x-2 text-[11px] pt-0.5">
+                              <span className={`px-2 py-0.5 rounded font-bold ${
+                                unit.warrantyStatus === 'Aktif' 
+                                  ? 'bg-emerald-100 text-emerald-800' 
+                                  : 'bg-slate-200 text-slate-700'
+                              }`}>
+                                Garansi: {unit.warrantyStatus || 'Aktif'}
+                              </span>
+                              {unit.warrantyExpiry && (
+                                <span className="text-slate-500 font-medium">s.d {unit.warrantyExpiry}</span>
+                              )}
+                            </div>
+                            {unit.notes && (
+                              <p className="text-[11px] text-slate-600 italic bg-white p-2 rounded-lg border border-slate-200 mt-1">
+                                Catatan: {unit.notes}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* AC Unit Card Action Footer */}
+                        <div className="pt-3 border-t border-slate-200 flex items-center justify-end space-x-2">
+                          <button 
+                            type="button"
+                            onClick={() => handleOpenEditUnit(unit)}
+                            className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs flex items-center space-x-1.5 transition-all cursor-pointer shadow-xs"
+                            title="Edit Spesifikasi Unit AC"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-cyan-600"/>
+                            <span>Edit Unit</span>
+                          </button>
+                          <button 
+                            type="button"
+                            onClick={() => setUnitToDelete(unit)}
+                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs flex items-center space-x-1.5 transition-all cursor-pointer shadow-xs"
+                            title="Hapus Unit AC Ini"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600"/>
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-16 text-center space-y-3">
+              <Users className="w-12 h-12 text-slate-300 mx-auto"/>
+              <p className="text-slate-700 font-bold text-sm">
+                Pilih salah satu pelanggan di daftar sebelah kiri untuk melihat profil lengkap dan database unit AC.
+              </p>
+              <p className="text-xs text-slate-400">
+                Atau klik "Tambah Pelanggan Baru" untuk menambahkan data klien baru.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* 1. MODAL TAMBAH PELANGGAN BARU */}
+      {/* ======================================================== */}
+      {showAddCustModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveCust} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold">
+                  <UserPlus className="w-4 h-4" />
+                </div>
+                <h3 className="font-black text-slate-900 text-lg">Tambah Pelanggan Baru</h3>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setShowAddCustModal(false)} 
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+            <div className="space-y-3 text-xs max-h-[70vh] overflow-y-auto pr-1">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Lengkap Pelanggan *</label>
+                <input 
+                  type="text" 
+                  required 
+                  placeholder="Contoh: Ibu Sandra Wijaya / PT Mitra Abadi"
+                  value={formCust.name} 
+                  onChange={e => setFormCust({...formCust, name: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">No. Telepon / HP *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="08123456789"
+                    value={formCust.phone} 
+                    onChange={e => setFormCust({...formCust, phone: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">No. WhatsApp</label>
+                  <input 
+                    type="text" 
+                    placeholder="Sama dengan no HP"
+                    value={formCust.whatsapp} 
+                    onChange={e => setFormCust({...formCust, whatsapp: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Alamat Lengkap</label>
+                <textarea 
+                  rows={2} 
+                  placeholder="Jl. Thamrin No. 10, RT 02 / RW 05"
+                  value={formCust.address} 
+                  onChange={e => setFormCust({...formCust, address: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kecamatan</label>
+                  <input 
+                    type="text" 
+                    placeholder="Kebayoran Baru"
+                    value={formCust.district} 
+                    onChange={e => setFormCust({...formCust, district: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kota / Wilayah</label>
+                  <input 
+                    type="text" 
+                    placeholder="Jakarta Selatan"
+                    value={formCust.city} 
+                    onChange={e => setFormCust({...formCust, city: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Link Shareloc Google Maps (URL)</label>
+                <input 
+                  type="text" 
+                  placeholder="https://maps.google.com/?q=..." 
+                  value={formCust.mapLink} 
+                  onChange={e => setFormCust({...formCust, mapLink: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Khusus Pelanggan / Patokan Rumah</label>
+                <textarea 
+                  rows={2} 
+                  placeholder="Contoh: Rumah pagar hitam samping masjid, parkir di garasi dalam"
+                  value={formCust.notes} 
+                  onChange={e => setFormCust({...formCust, notes: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setShowAddCustModal(false)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="submit" 
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all"
+              >
+                Simpan Pelanggan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 2. MODAL EDIT DATA PELANGGAN */}
+      {/* ======================================================== */}
+      {editingCust && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditCust} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+                  <Edit2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-lg">Edit Data Pelanggan</h3>
+                  <span className="text-[11px] font-mono text-cyan-700 font-bold">{formEditCust.id}</span>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setEditingCust(null)} 
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+            <div className="space-y-3 text-xs max-h-[70vh] overflow-y-auto pr-1">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Lengkap Pelanggan *</label>
+                <input 
+                  type="text" 
+                  required 
+                  value={formEditCust.name} 
+                  onChange={e => setFormEditCust({...formEditCust, name: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">No. Telepon / HP *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    value={formEditCust.phone} 
+                    onChange={e => setFormEditCust({...formEditCust, phone: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">No. WhatsApp</label>
+                  <input 
+                    type="text" 
+                    value={formEditCust.whatsapp} 
+                    onChange={e => setFormEditCust({...formEditCust, whatsapp: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Alamat Lengkap</label>
+                <textarea 
+                  rows={2} 
+                  value={formEditCust.address} 
+                  onChange={e => setFormEditCust({...formEditCust, address: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kecamatan</label>
+                  <input 
+                    type="text" 
+                    value={formEditCust.district} 
+                    onChange={e => setFormEditCust({...formEditCust, district: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kota / Wilayah</label>
+                  <input 
+                    type="text" 
+                    value={formEditCust.city} 
+                    onChange={e => setFormEditCust({...formEditCust, city: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Link Shareloc Google Maps (URL)</label>
+                <input 
+                  type="text" 
+                  value={formEditCust.mapLink} 
+                  onChange={e => setFormEditCust({...formEditCust, mapLink: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Khusus Pelanggan</label>
+                <textarea 
+                  rows={2} 
+                  value={formEditCust.notes} 
+                  onChange={e => setFormEditCust({...formEditCust, notes: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setEditingCust(null)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="submit" 
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 3. MODAL KONFIRMASI HAPUS PELANGGAN */}
+      {/* ======================================================== */}
+      {custToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Konfirmasi Hapus Pelanggan</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Tindakan ini tidak dapat dibatalkan</p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setCustToDelete(null)} 
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2.5">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <span className="font-mono font-bold text-cyan-700 text-sm">{custToDelete.id}</span>
+                <span className="font-bold text-slate-900">{custToDelete.name}</span>
+              </div>
+              <p className="text-slate-600">Telepon: <b>{custToDelete.phone}</b></p>
+              <p className="text-slate-600">Alamat: {custToDelete.address || '-'}, {custToDelete.district || ''}</p>
+
+              {/* Linked units count warning */}
+              {(() => {
+                const linkedUnits = units.filter((u: any) => u.customerId === custToDelete.id);
+                const linkedWos = workOrders.filter((w: any) => w.customerId === custToDelete.id);
+                return (
+                  <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 space-y-1">
+                    <p className="font-bold flex items-center space-x-1.5 text-rose-700">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>Data yang Akan Terhapus:</span>
+                    </p>
+                    <ul className="list-disc list-inside text-[11px] text-rose-800 space-y-0.5 pl-1">
+                      <li>Profil CRM & kontak pelanggan <b>{custToDelete.name}</b></li>
+                      <li><b>{linkedUnits.length} Unit AC</b> yang terdaftar atas nama pelanggan ini</li>
+                      {linkedWos.length > 0 && (
+                        <li>{linkedWos.length} riwayat Work Order yang terhubung</li>
+                      )}
+                    </ul>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setCustToDelete(null)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="button" 
+                onClick={handleConfirmDeleteCust}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Pelanggan & Unit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 4. MODAL TAMBAH UNIT AC BARU */}
+      {/* ======================================================== */}
+      {showAddUnitModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveUnit} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold">
+                  <Plus className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-lg">Tambah Unit AC Baru</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Untuk Pelanggan: <b className="text-slate-800">{selectedCust?.name}</b> ({selectedCust?.id})
+                  </p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setShowAddUnitModal(false)} 
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+            <div className="space-y-3 text-xs max-h-[70vh] overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Merek AC *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="Daikin / Panasonic / Sharp / LG" 
+                    value={formUnit.brand} 
+                    onChange={e => setFormUnit({...formUnit, brand: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Model / Tipe Produk</label>
+                  <input 
+                    type="text" 
+                    placeholder="FTM25NV14 / Inverter Flash" 
+                    value={formUnit.model} 
+                    onChange={e => setFormUnit({...formUnit, model: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Jenis / Kategori AC</label>
+                  <select 
+                    value={formUnit.type} 
+                    onChange={e => setFormUnit({...formUnit, type: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="Split Wall">Split Wall</option>
+                    <option value="Inverter Standard">Inverter Standard</option>
+                    <option value="Cassette">Cassette</option>
+                    <option value="Standing Floor">Standing Floor</option>
+                    <option value="Ceiling Suspended">Ceiling Suspended</option>
+                    <option value="Ducting / Central">Ducting / Central</option>
+                    <option value="Portable">Portable</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kapasitas PK</label>
+                  <select 
+                    value={formUnit.pk} 
+                    onChange={e => setFormUnit({...formUnit, pk: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="0.5 PK">0.5 PK (1/2 PK)</option>
+                    <option value="0.75 PK">0.75 PK (3/4 PK)</option>
+                    <option value="1 PK">1 PK</option>
+                    <option value="1.5 PK">1.5 PK</option>
+                    <option value="2 PK">2 PK</option>
+                    <option value="2.5 PK">2.5 PK</option>
+                    <option value="3 PK+">3 PK ke atas</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Lokasi Pemasangan Unit</label>
+                  <input 
+                    type="text" 
+                    placeholder="Kamar Utama / Ruang Tamu / Lantai 2" 
+                    value={formUnit.location} 
+                    onChange={e => setFormUnit({...formUnit, location: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nomor Seri (Serial No.)</label>
+                  <input 
+                    type="text" 
+                    placeholder="DK9982341 (opsional)" 
+                    value={formUnit.serialNo} 
+                    onChange={e => setFormUnit({...formUnit, serialNo: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Status Garansi Unit</label>
+                  <select 
+                    value={formUnit.warrantyStatus} 
+                    onChange={e => setFormUnit({...formUnit, warrantyStatus: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Habis">Habis</option>
+                    <option value="Garansi Toko">Garansi Toko</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal Berakhir Garansi</label>
+                  <input 
+                    type="date" 
+                    value={formUnit.warrantyExpiry} 
+                    onChange={e => setFormUnit({...formUnit, warrantyExpiry: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Khusus Unit (Pipa/Freon/Kondisi)</label>
+                <textarea 
+                  rows={2} 
+                  placeholder="Contoh: Pipa panjang 8 meter, menggunakan freon R32, outdoor di dak lantai 3"
+                  value={formUnit.notes} 
+                  onChange={e => setFormUnit({...formUnit, notes: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setShowAddUnitModal(false)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="submit" 
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all"
+              >
+                Simpan Unit AC
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 5. MODAL EDIT DATA UNIT AC */}
+      {/* ======================================================== */}
+      {editingUnit && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditUnit} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold">
+                  <Edit2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-lg">Edit Spesifikasi Unit AC</h3>
+                  <span className="text-[11px] font-mono text-cyan-700 font-bold">{formEditUnit.id}</span>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setEditingUnit(null)} 
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+            <div className="space-y-3 text-xs max-h-[70vh] overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Merek AC *</label>
+                  <input 
+                    type="text" 
+                    required 
+                    value={formEditUnit.brand} 
+                    onChange={e => setFormEditUnit({...formEditUnit, brand: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Model / Tipe Produk</label>
+                  <input 
+                    type="text" 
+                    value={formEditUnit.model} 
+                    onChange={e => setFormEditUnit({...formEditUnit, model: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Jenis / Kategori AC</label>
+                  <select 
+                    value={formEditUnit.type} 
+                    onChange={e => setFormEditUnit({...formEditUnit, type: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="Split Wall">Split Wall</option>
+                    <option value="Inverter Standard">Inverter Standard</option>
+                    <option value="Cassette">Cassette</option>
+                    <option value="Standing Floor">Standing Floor</option>
+                    <option value="Ceiling Suspended">Ceiling Suspended</option>
+                    <option value="Ducting / Central">Ducting / Central</option>
+                    <option value="Portable">Portable</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kapasitas PK</label>
+                  <select 
+                    value={formEditUnit.pk} 
+                    onChange={e => setFormEditUnit({...formEditUnit, pk: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="0.5 PK">0.5 PK (1/2 PK)</option>
+                    <option value="0.75 PK">0.75 PK (3/4 PK)</option>
+                    <option value="1 PK">1 PK</option>
+                    <option value="1.5 PK">1.5 PK</option>
+                    <option value="2 PK">2 PK</option>
+                    <option value="2.5 PK">2.5 PK</option>
+                    <option value="3 PK+">3 PK ke atas</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Lokasi Pemasangan</label>
+                  <input 
+                    type="text" 
+                    value={formEditUnit.location} 
+                    onChange={e => setFormEditUnit({...formEditUnit, location: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nomor Seri (Serial No.)</label>
+                  <input 
+                    type="text" 
+                    value={formEditUnit.serialNo} 
+                    onChange={e => setFormEditUnit({...formEditUnit, serialNo: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Status Garansi</label>
+                  <select 
+                    value={formEditUnit.warrantyStatus} 
+                    onChange={e => setFormEditUnit({...formEditUnit, warrantyStatus: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Habis">Habis</option>
+                    <option value="Garansi Toko">Garansi Toko</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal Berakhir Garansi</label>
+                  <input 
+                    type="date" 
+                    value={formEditUnit.warrantyExpiry} 
+                    onChange={e => setFormEditUnit({...formEditUnit, warrantyExpiry: e.target.value})} 
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Khusus Unit</label>
+                <textarea 
+                  rows={2} 
+                  value={formEditUnit.notes} 
+                  onChange={e => setFormEditUnit({...formEditUnit, notes: e.target.value})} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                ></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setEditingUnit(null)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="submit" 
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all"
+              >
+                Simpan Perubahan Unit
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 6. MODAL KONFIRMASI HAPUS UNIT AC */}
+      {/* ======================================================== */}
+      {unitToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Konfirmasi Hapus Unit AC</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Tindakan ini akan menghapus aset unit dari pelanggan</p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setUnitToDelete(null)} 
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2.5">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <span className="font-mono font-bold text-cyan-700 text-sm">{unitToDelete.id}</span>
+                <span className="font-bold text-slate-900">{unitToDelete.brand} — {unitToDelete.model || 'Standar'}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-slate-700">
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Kapasitas</span>
+                  <span className="font-bold text-slate-900">{unitToDelete.pk || '1 PK'} ({unitToDelete.type || 'Split Wall'})</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Lokasi Pemasangan</span>
+                  <span className="font-bold text-slate-900">{unitToDelete.location || 'Kamar Utama'}</span>
+                </div>
+              </div>
+              {unitToDelete.serialNo && (
+                <p className="text-slate-600">Nomor Seri: <span className="font-mono">{unitToDelete.serialNo}</span></p>
+              )}
+
+              {/* Work Order Association check */}
+              {(() => {
+                const linkedWos = workOrders.filter((w: any) => 
+                  w.unitId === unitToDelete.id || 
+                  (w.units && w.units.some((u: any) => u.unitId === unitToDelete.id))
+                );
+                if (linkedWos.length > 0) {
+                  return (
+                    <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-[11px]">
+                      <b>Catatan:</b> Unit AC ini terhubung dengan <b>{linkedWos.length} Work Order</b> di riwayat servis. Data riwayat servis tetap tersimpan namun unit tidak lagi dapat dipilih untuk WO baru.
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button 
+                type="button" 
+                onClick={() => setUnitToDelete(null)} 
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button 
+                type="button" 
+                onClick={handleConfirmDeleteUnit}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Unit AC</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 3. SERVICES VIEW (Master Jasa Layanan with Warranty Duration)
+// ==========================================
+function ServicesView({ serviceTypes, setServiceTypes, showToast, formatIDR }) {
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [form, setForm] = useState({ name: '', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: '' });
+
+  const handleOpenAdd = () => {
+    setEditItem(null);
+    setForm({ name: '', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: '' });
+    setShowModal(true);
+  };
+
+  const handleOpenEdit = (srv) => {
+    setEditItem(srv);
+    setForm({ name: srv.name, category: srv.category, defaultFee: srv.defaultFee, warrantyDays: srv.warrantyDays || 30, description: srv.description });
+    setShowModal(true);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!form.name || !form.defaultFee) {
+      showToast('Nama layanan dan tarif wajib diisi!', 'error');
+      return;
+    }
+    if (editItem) {
+      setServiceTypes(serviceTypes.map(s => s.id === editItem.id ? { ...s, ...form, defaultFee: Number(form.defaultFee), warrantyDays: Number(form.warrantyDays) } : s));
+      showToast('Layanan berhasil diperbarui!');
+    } else {
+      const newSrv = {
+        id: generateNextSequentialId(serviceTypes, 'SRV', 2),
+        ...form,
+        defaultFee: Number(form.defaultFee),
+        warrantyDays: Number(form.warrantyDays)
+      };
+      setServiceTypes([...serviceTypes, newSrv]);
+      showToast('Layanan baru berhasil ditambahkan!');
+    }
+    setShowModal(false);
+  };
+
+  const handleDelete = (id) => {
+    setServiceTypes(serviceTypes.filter(s => s.id !== id));
+    showToast('Layanan berhasil dihapus.');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Master Jasa Layanan HVAC & Durasi Garansi</h2>
+          <p className="text-xs text-slate-500">Kelola daftar layanan servis, kategori, tarif standar, dan durasi garansi manual.</p>
+        </div>
+        <button onClick={handleOpenAdd} className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2">
+          <Plus className="w-4 h-4"/>
+          <span>Tambah Layanan Baru</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {serviceTypes.map(srv => (
+          <div key={srv.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 relative">
+            <div className="flex justify-between items-start">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded">{srv.id}</span>
+                <h3 className="font-bold text-slate-900 text-base mt-1">{srv.name}</h3>
+              </div>
+              <span className="text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full font-bold">{srv.category}</span>
+            </div>
+            <p className="text-xs text-slate-600">{srv.description || 'Tidak ada deskripsi.'}</p>
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
+              <span className="text-slate-500">Durasi Garansi:</span>
+              <span className="font-bold text-cyan-700">{srv.warrantyDays || 30} Hari</span>
+            </div>
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase font-bold text-slate-400">Tarif Standar</p>
+                <p className="text-base font-black text-emerald-600">{formatIDR(srv.defaultFee)}</p>
+              </div>
+              <div className="flex space-x-2">
+                <button onClick={() => handleOpenEdit(srv)} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"><Edit2 className="w-3.5 h-3.5"/></button>
+                <button onClick={() => handleDelete(srv.id)} className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl"><Trash2 className="w-3.5 h-3.5"/></button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">{editItem ? 'Edit Jasa Layanan' : 'Tambah Jasa Layanan'}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Layanan *</label>
+                <input type="text" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kategori</label>
+                  <select value={form.category} onChange={e => setForm({...form, category: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="Cuci">Cuci</option>
+                    <option value="Repair">Repair / Perbaikan</option>
+                    <option value="Instalasi">Instalasi</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tarif Standar (IDR) *</label>
+                  <input type="number" required value={form.defaultFee} onChange={e => setForm({...form, defaultFee: Number(e.target.value)})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Durasi Garansi Manual (Hari) *</label>
+                <input type="number" required placeholder="Contoh: 30 atau 90 hari" value={form.warrantyDays} onChange={e => setForm({...form, warrantyDays: Number(e.target.value)})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                <p className="text-[10px] text-slate-400 mt-1">Masukkan jumlah hari masa garansi pengerjaan berlaku secara otomatis setelah servis selesai.</p>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Deskripsi Layanan</label>
+                <textarea rows={2} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-cyan-600 text-white rounded-xl font-bold text-xs shadow-md">Simpan</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 3.5. MASTER DATA DISKON VIEW (Tambah, Edit, Hapus, & Simulasi Diskon)
+// ==========================================
+function DiscountsView({ discounts = [], setDiscounts, showToast, formatIDR }: any) {
+  const [filterTab, setFilterTab] = useState<'all' | 'active' | 'percentage' | 'nominal'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState<any>(null);
+  const [discountToDelete, setDiscountToDelete] = useState<any>(null);
+
+  // Form State for Add / Edit
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    type: 'percentage' as 'percentage' | 'nominal',
+    value: 10,
+    minSpend: 150000,
+    maxDiscount: 50000,
+    description: '',
+    active: true
+  });
+
+  // Simulator test amount
+  const [simAmount, setSimAmount] = useState<number>(200000);
+
+  const calculateDiscount = (disc: any, subtotal: number) => {
+    if (!disc || !disc.active) return 0;
+    if (disc.minSpend > 0 && subtotal < disc.minSpend) return 0;
+    let cut = 0;
+    if (disc.type === 'percentage') {
+      cut = Math.round(subtotal * (Number(disc.value) / 100));
+      if (disc.maxDiscount && disc.maxDiscount > 0) {
+        cut = Math.min(cut, disc.maxDiscount);
+      }
+    } else {
+      cut = Number(disc.value) || 0;
+    }
+    return Math.min(cut, subtotal);
+  };
+
+  const handleOpenAdd = () => {
+    setEditItem(null);
+    setForm({
+      code: '',
+      name: '',
+      type: 'percentage',
+      value: 10,
+      minSpend: 100000,
+      maxDiscount: 50000,
+      description: '',
+      active: true
+    });
+    setShowModal(true);
+  };
+
+  const handleOpenEdit = (item: any) => {
+    setEditItem(item);
+    setForm({
+      code: item.code || '',
+      name: item.name || '',
+      type: item.type || 'percentage',
+      value: item.value || 0,
+      minSpend: item.minSpend || 0,
+      maxDiscount: item.maxDiscount || 0,
+      description: item.description || '',
+      active: item.active !== false
+    });
+    setShowModal(true);
+  };
+
+  const handleToggleStatus = (id: string) => {
+    const updated = discounts.map((d: any) => {
+      if (d.id === id) {
+        const nextActive = !d.active;
+        showToast(`Diskon ${d.code} sekarang ${nextActive ? 'AKTIF' : 'NONAKTIF'}.`);
+        return { ...d, active: nextActive };
+      }
+      return d;
+    });
+    setDiscounts(updated);
+    try {
+      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanCode = form.code.trim().toUpperCase().replace(/\s+/g, '-');
+    if (!cleanCode) {
+      showToast('Kode promo tidak boleh kosong!', 'error');
+      return;
+    }
+    if (!form.name.trim()) {
+      showToast('Nama diskon tidak boleh kosong!', 'error');
+      return;
+    }
+    if (form.value <= 0) {
+      showToast('Nilai diskon harus lebih dari 0!', 'error');
+      return;
+    }
+    if (form.type === 'percentage' && form.value > 100) {
+      showToast('Persentase diskon tidak boleh melebihi 100%!', 'error');
+      return;
+    }
+
+    // Check duplicate code
+    const isDuplicate = discounts.some((d: any) => d.code.toUpperCase() === cleanCode && (!editItem || d.id !== editItem.id));
+    if (isDuplicate) {
+      showToast(`Kode diskon "${cleanCode}" sudah digunakan! Gunakan kode lain.`, 'error');
+      return;
+    }
+
+    let updated: any[];
+    if (editItem) {
+      updated = discounts.map((d: any) => {
+        if (d.id === editItem.id) {
+          return {
+            ...d,
+            ...form,
+            code: cleanCode,
+            value: Number(form.value),
+            minSpend: Number(form.minSpend || 0),
+            maxDiscount: form.type === 'percentage' ? Number(form.maxDiscount || 0) : 0
+          };
+        }
+        return d;
+      });
+      showToast(`Diskon "${cleanCode}" berhasil diperbarui!`);
+    } else {
+      const newDisc = {
+        id: generateUniqueTimestampId(discounts, 'DISC', 6),
+        ...form,
+        code: cleanCode,
+        value: Number(form.value),
+        minSpend: Number(form.minSpend || 0),
+        maxDiscount: form.type === 'percentage' ? Number(form.maxDiscount || 0) : 0,
+        createdAt: new Date().toISOString().split('T')[0]
+      };
+      updated = [newDisc, ...discounts];
+      showToast(`Diskon "${cleanCode}" berhasil ditambahkan ke Master Data!`);
+    }
+
+    setDiscounts(updated);
+    try {
+      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
+    } catch (e) {
+      console.warn(e);
+    }
+    setShowModal(false);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!discountToDelete) return;
+    const updated = discounts.filter((d: any) => d.id !== discountToDelete.id);
+    setDiscounts(updated);
+    try {
+      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
+    } catch (e) {
+      console.warn(e);
+    }
+    showToast(`Diskon "${discountToDelete.code}" berhasil dihapus.`);
+    setDiscountToDelete(null);
+  };
+
+  const handleCopyCode = (code: string) => {
+    try {
+      navigator.clipboard.writeText(code);
+      showToast(`Kode promo "${code}" berhasil disalin!`);
+    } catch {
+      showToast(`Kode promo: ${code}`);
+    }
+  };
+
+  // Filtered items
+  const filteredDiscounts = discounts.filter((d: any) => {
+    const matchesSearch =
+      (d.code && d.code.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (d.name && d.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (d.description && d.description.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    if (!matchesSearch) return false;
+    if (filterTab === 'active') return d.active;
+    if (filterTab === 'percentage') return d.type === 'percentage';
+    if (filterTab === 'nominal') return d.type === 'nominal';
+    return true;
+  });
+
+  const totalCount = discounts.length;
+  const activeCount = discounts.filter((d: any) => d.active).length;
+  const percentageCount = discounts.filter((d: any) => d.type === 'percentage').length;
+  const nominalCount = discounts.filter((d: any) => d.type === 'nominal').length;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-2">
+            <span className="p-2 bg-cyan-100 text-cyan-800 rounded-xl">
+              <Tag className="w-5 h-5" />
+            </span>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Master Data Diskon & Promo</h1>
+          </div>
+          <p className="text-slate-500 text-xs sm:text-sm mt-1">
+            Kelola kode promo, potongan harga persentase / nominal, syarat belanja, dan otomatisasi di Work Order.
+          </p>
+        </div>
+        <button
+          onClick={handleOpenAdd}
+          className="flex items-center justify-center space-x-2 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-cyan-600/20 transition-all cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Tambah Diskon Baru</span>
+        </button>
+      </div>
+
+      {/* Metrics Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Kupon Diskon</p>
+          <div className="flex items-baseline justify-between mt-2">
+            <span className="text-2xl font-black text-slate-900">{totalCount}</span>
+            <span className="text-xs text-slate-500 font-semibold">Master Data</span>
+          </div>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider">Diskon Aktif</p>
+          <div className="flex items-baseline justify-between mt-2">
+            <span className="text-2xl font-black text-emerald-700">{activeCount}</span>
+            <span className="text-xs text-emerald-600 font-semibold">Siap Digunakan</span>
+          </div>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <p className="text-xs font-bold text-cyan-600 uppercase tracking-wider">Tipe Persentase (%)</p>
+          <div className="flex items-baseline justify-between mt-2">
+            <span className="text-2xl font-black text-cyan-700">{percentageCount}</span>
+            <span className="text-xs text-cyan-600 font-semibold">Kupon %</span>
+          </div>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">Tipe Nominal (Rp)</p>
+          <div className="flex items-baseline justify-between mt-2">
+            <span className="text-2xl font-black text-amber-700">{nominalCount}</span>
+            <span className="text-xs text-amber-600 font-semibold">Potongan Tetap</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center space-x-1 overflow-x-auto pb-1 md:pb-0">
+          <button
+            onClick={() => setFilterTab('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${filterTab === 'all' ? 'bg-cyan-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+          >
+            Semua ({totalCount})
+          </button>
+          <button
+            onClick={() => setFilterTab('active')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${filterTab === 'active' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+          >
+            Aktif ({activeCount})
+          </button>
+          <button
+            onClick={() => setFilterTab('percentage')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${filterTab === 'percentage' ? 'bg-cyan-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+          >
+            Persentase % ({percentageCount})
+          </button>
+          <button
+            onClick={() => setFilterTab('nominal')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${filterTab === 'nominal' ? 'bg-amber-600 text-white shadow-xs' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+          >
+            Nominal Rp ({nominalCount})
+          </button>
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Cari kode promo atau nama..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 rounded-xl text-xs font-medium focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+      </div>
+
+      {/* Discounts Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filteredDiscounts.map((item: any) => {
+          const isPercent = item.type === 'percentage';
+          return (
+            <div
+              key={item.id}
+              className={`bg-white rounded-2xl border p-5 space-y-4 shadow-xs relative transition-all ${item.active ? 'border-slate-200 hover:border-cyan-300' : 'border-slate-200/60 opacity-75 bg-slate-50/50'}`}
+            >
+              {/* Card Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="inline-flex items-center space-x-1.5 font-mono font-black text-sm bg-cyan-50 border border-cyan-200 text-cyan-800 px-2.5 py-1 rounded-xl">
+                      <Tag className="w-3.5 h-3.5 text-cyan-600" />
+                      <span>{item.code}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCode(item.code)}
+                      className="p-1 text-slate-400 hover:text-cyan-700 hover:bg-cyan-50 rounded-lg transition-all cursor-pointer"
+                      title="Salin Kode Promo"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-base leading-snug">{item.name}</h3>
+                </div>
+
+                {/* Active Toggle Switch */}
+                <button
+                  type="button"
+                  onClick={() => handleToggleStatus(item.id)}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-all shrink-0 ${item.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
+                  title="Klik untuk mengubah status aktif/nonaktif"
+                >
+                  {item.active ? '● Aktif' : '○ Nonaktif'}
+                </button>
+              </div>
+
+              {/* Description */}
+              <p className="text-xs text-slate-600 min-h-[32px] line-clamp-2">
+                {item.description || 'Tidak ada catatan tambahan untuk kupon ini.'}
+              </p>
+
+              {/* Detail Badges & Stats */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Besar Potongan</span>
+                  <div className="font-black text-emerald-600 text-base mt-0.5">
+                    {isPercent ? `${item.value}%` : formatIDR(item.value)}
+                  </div>
+                  {isPercent && item.maxDiscount > 0 && (
+                    <span className="text-[10px] text-slate-500 block">Maks. {formatIDR(item.maxDiscount)}</span>
+                  )}
+                </div>
+
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Syarat Belanja</span>
+                  <div className="font-bold text-slate-800 text-xs mt-1">
+                    {item.minSpend > 0 ? `Min. ${formatIDR(item.minSpend)}` : 'Tanpa Minimum'}
+                  </div>
+                  <span className="text-[10px] text-cyan-600 font-medium block">
+                    {isPercent ? 'Diskon Persen' : 'Diskon Nominal'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-[10px] text-slate-400 font-mono">ID: {item.id}</span>
+                <div className="flex space-x-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(item)}
+                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer"
+                    title="Edit Diskon"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiscountToDelete(item)}
+                    className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-all cursor-pointer"
+                    title="Hapus Diskon"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {filteredDiscounts.length === 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 space-y-3">
+          <Tag className="w-12 h-12 text-slate-300 mx-auto" />
+          <h3 className="font-bold text-slate-700 text-base">Tidak ada kupon diskon ditemukan</h3>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            {searchQuery ? `Tidak ada hasil pencarian untuk "${searchQuery}".` : 'Belum ada data diskon yang terdaftar.'}
+          </p>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="px-4 py-2 bg-cyan-600 text-white rounded-xl font-bold text-xs shadow-sm hover:bg-cyan-700 cursor-pointer"
+          >
+            Tambah Diskon Baru Sekarang
+          </button>
+        </div>
+      )}
+
+      {/* Add / Edit Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSave}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-8 h-8 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                  <Tag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">
+                    {editItem ? 'Edit Master Data Diskon' : 'Tambah Kupon Diskon Baru'}
+                  </h3>
+                  <p className="text-xs text-slate-500">Kupon ini dapat dipilih saat membuat Work Order baru.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kode Promo / Kupon *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: HEMAT10"
+                    value={form.code}
+                    onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold tracking-wider uppercase focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Otomatis huruf besar tanpa spasi.</p>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tipe Diskon *</label>
+                  <select
+                    value={form.type}
+                    onChange={e => setForm({ ...form, type: e.target.value as any })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="percentage">Persentase (%)</option>
+                    <option value="nominal">Nominal Rupiah Tetap (IDR)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Diskon / Program Promo *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: Diskon Pelanggan Setia 10%"
+                  value={form.name}
+                  onChange={e => setForm({ ...form, name: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    {form.type === 'percentage' ? 'Besar Persen (%) *' : 'Nominal Potongan (IDR) *'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      max={form.type === 'percentage' ? 100 : undefined}
+                      value={form.value}
+                      onChange={e => setForm({ ...form, value: Number(e.target.value) })}
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none focus:border-cyan-500"
+                    />
+                    <span className="absolute right-3 top-2.5 font-bold text-slate-400">
+                      {form.type === 'percentage' ? '%' : 'IDR'}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Minimal Transaksi (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0 jika tanpa minimum"
+                    value={form.minSpend}
+                    onChange={e => setForm({ ...form, minSpend: Number(e.target.value) })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Syarat total belanja agar diskon berlaku.</p>
+                </div>
+              </div>
+
+              {form.type === 'percentage' && (
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Maksimal Nominal Diskon (IDR)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Contoh: 50000 (0 jika tanpa batas)"
+                    value={form.maxDiscount}
+                    onChange={e => setForm({ ...form, maxDiscount: Number(e.target.value) })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Batas plafon pemotongan maksimal untuk tipe persentase.</p>
+                </div>
+              )}
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Keterangan / Syarat Promo</label>
+                <textarea
+                  rows={2}
+                  placeholder="Keterangan singkat mengenai promo ini..."
+                  value={form.description}
+                  onChange={e => setForm({ ...form, description: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="disc-active"
+                  checked={form.active}
+                  onChange={e => setForm({ ...form, active: e.target.checked })}
+                  className="w-4 h-4 text-cyan-600 rounded border-slate-300 focus:ring-cyan-500 cursor-pointer"
+                />
+                <label htmlFor="disc-active" className="font-bold text-slate-700 cursor-pointer">
+                  Kupon ini aktif dan dapat langsung dipilih saat membuat Work Order baru
+                </label>
+              </div>
+
+              {/* Live Simulation Box */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 text-xs flex items-center space-x-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
+                    <span>Simulasi Penerapan Diskon</span>
+                  </span>
+                  <div className="flex items-center space-x-1">
+                    <span className="text-[11px] text-slate-500">Test Belanja:</span>
+                    <input
+                      type="number"
+                      value={simAmount}
+                      onChange={e => setSimAmount(Number(e.target.value))}
+                      className="w-24 bg-white border border-slate-300 px-2 py-0.5 rounded text-[11px] font-bold text-right"
+                    />
+                  </div>
+                </div>
+
+                {(() => {
+                  const cut = calculateDiscount({ ...form, active: true }, simAmount);
+                  const isEligible = form.minSpend <= 0 || simAmount >= form.minSpend;
+                  const finalPay = Math.max(0, simAmount - cut);
+                  return (
+                    <div className="text-[11px] space-y-1 pt-1 border-t border-slate-200">
+                      {!isEligible ? (
+                        <p className="text-amber-600 font-semibold">
+                          ⚠️ Belanja {formatIDR(simAmount)} belum memenuhi minimal {formatIDR(form.minSpend)}. Diskon: Rp 0.
+                        </p>
+                      ) : (
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-600">
+                            Subtotal {formatIDR(simAmount)} - Diskon{' '}
+                            <span className="text-emerald-600 font-bold">(-{formatIDR(cut)})</span>:
+                          </span>
+                          <span className="font-black text-cyan-700 text-xs">
+                            Bayar: {formatIDR(finalPay)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer"
+              >
+                Simpan Diskon
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {discountToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Hapus Kupon Diskon</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Tindakan ini tidak dapat dibatalkan</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDiscountToDelete(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="font-mono font-bold text-cyan-700 text-sm">{discountToDelete.code}</span>
+                <span className="font-black text-emerald-600">
+                  {discountToDelete.type === 'percentage' ? `${discountToDelete.value}%` : formatIDR(discountToDelete.value)}
+                </span>
+              </div>
+              <p className="font-bold text-slate-800">{discountToDelete.name}</p>
+              <p className="text-slate-500 text-[11px]">{discountToDelete.description}</p>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Apakah Anda yakin ingin menghapus diskon <strong>{discountToDelete.code}</strong> dari Master Data?
+            </p>
+
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setDiscountToDelete(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer"
+              >
+                Ya, Hapus Diskon
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 4. REMINDERS VIEW (Pengingat Cuci 3 Bulan Dari Selesai Cuci Terakhir)
+// ==========================================
+function RemindersView({ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }: any) {
+  const currentToday = todayStr || '2026-10-25';
+  const [showWaModal, setShowWaModal] = useState(false);
+  const [activeItemForWa, setActiveItemForWa] = useState<any>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(whatsappTemplates[1]?.id || whatsappTemplates[0]?.id || '');
+  const [filterTab, setFilterTab] = useState<'all' | 'overdue' | 'soon' | 'safe'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Helper: check if a work order is a wash/cleaning or periodic maintenance job
+  const isWashJob = (wo: any) => {
+    if (!wo) return false;
+    const types = Array.isArray(wo.jobTypes) ? wo.jobTypes : [wo.jobType || ''];
+    const text = (types.join(' ') + ' ' + (wo.action || '') + ' ' + (wo.complaint || '') + ' ' + (wo.diagnosis || '')).toLowerCase();
+    return text.includes('cuci') || text.includes('clean') || text.includes('perawatan') || text.includes('maintenance');
+  };
+
+  const unitsWithReminder = units.map((unit: any) => {
+    // 1. Find all COMPLETED wash work orders specifically for this unit
+    const completedWashWos = workOrders
+      .filter((w: any) => w.unitId === unit.id && w.status === 'Selesai' && isWashJob(w))
+      .sort((a: any, b: any) => new Date(b.scheduleDate).getTime() - new Date(a.scheduleDate).getTime());
+
+    const lastWashWo = completedWashWos[0];
+    let lastWashDate = '';
+    let lastWashSource = '';
+    let lastWashWoId = '';
+
+    if (lastWashWo) {
+      lastWashDate = lastWashWo.scheduleDate;
+      const jobLabel = Array.isArray(lastWashWo.jobTypes) && lastWashWo.jobTypes.length > 0 
+        ? lastWashWo.jobTypes.join(', ') 
+        : (lastWashWo.jobType || 'Cuci AC');
+      lastWashSource = `WO Selesai: ${lastWashWo.id} (${jobLabel})`;
+      lastWashWoId = lastWashWo.id;
+    } else if (unit.lastWashDate) {
+      lastWashDate = unit.lastWashDate;
+      lastWashSource = 'Data Cuci Awal Unit';
+    } else if (unit.installDate) {
+      lastWashDate = unit.installDate;
+      lastWashSource = `Pemasangan Baru Unit (${unit.installDate})`;
+    } else {
+      lastWashDate = currentToday;
+      lastWashSource = 'Belum Ada Riwayat Cuci';
+    }
+
+    // 2. Compute Due Date = Exactly +3 Months from Last Wash Date
+    const [y, m, d] = lastWashDate.split('-').map(Number);
+    const dueDateObj = new Date(y, (m - 1) + 3, d);
+    const dueYear = dueDateObj.getFullYear();
+    const dueMonth = String(dueDateObj.getMonth() + 1).padStart(2, '0');
+    const dueDay = String(dueDateObj.getDate()).padStart(2, '0');
+    const dueDateStr = `${dueYear}-${dueMonth}-${dueDay}`;
+
+    // 3. Diff in days compared to System Today
+    const todayParts = currentToday.split('-').map(Number);
+    const todayObj = new Date(todayParts[0], todayParts[1] - 1, todayParts[2]);
+    const diffDays = Math.round((dueDateObj.getTime() - todayObj.getTime()) / (1000 * 60 * 60 * 24));
+
+    let statusBadge = 'Aman';
+    let badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+    let urgencyLevel: 'overdue' | 'today' | 'soon' | 'safe' = 'safe';
+
+    if (diffDays < 0) {
+      statusBadge = `Lewat Jadwal (${Math.abs(diffDays)} Hari Lalu)`;
+      badgeColor = 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
+      urgencyLevel = 'overdue';
+    } else if (diffDays === 0) {
+      statusBadge = 'Jatuh Tempo Hari Ini!';
+      badgeColor = 'bg-amber-100 text-amber-900 border-amber-400 font-black animate-pulse';
+      urgencyLevel = 'today';
+    } else if (diffDays <= 7) {
+      statusBadge = `Mendesak (${diffDays} hari lagi)`;
+      badgeColor = 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
+      urgencyLevel = 'soon';
+    } else if (diffDays <= 14) {
+      statusBadge = `Jatuh tempo dlm ${diffDays} hari`;
+      badgeColor = 'bg-yellow-100 text-yellow-800 border-yellow-300 font-semibold';
+      urgencyLevel = 'soon';
+    } else {
+      statusBadge = `Aman (${diffDays} hari lagi)`;
+      badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+      urgencyLevel = 'safe';
+    }
+
+    return {
+      unit,
+      customer: customers.find((c: any) => c.id === unit.customerId),
+      lastWashDate,
+      lastWashSource,
+      lastWashWoId,
+      dueDate: dueDateStr,
+      diffDays,
+      statusBadge,
+      badgeColor,
+      urgencyLevel
+    };
+  });
+
+  // Counters
+  const overdueCount = unitsWithReminder.filter(u => u.urgencyLevel === 'overdue').length;
+  const soonCount = unitsWithReminder.filter(u => u.urgencyLevel === 'soon' || u.urgencyLevel === 'today').length;
+  const safeCount = unitsWithReminder.filter(u => u.urgencyLevel === 'safe').length;
+
+  // Filtered List
+  const filteredUnits = unitsWithReminder.filter(item => {
+    if (filterTab === 'overdue' && item.urgencyLevel !== 'overdue') return false;
+    if (filterTab === 'soon' && item.urgencyLevel !== 'soon' && item.urgencyLevel !== 'today') return false;
+    if (filterTab === 'safe' && item.urgencyLevel !== 'safe') return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchCust = item.customer?.name?.toLowerCase().includes(q) || item.customer?.phone?.includes(q);
+      const matchBrand = item.unit.brand?.toLowerCase().includes(q) || item.unit.model?.toLowerCase().includes(q);
+      const matchLoc = item.unit.location?.toLowerCase().includes(q);
+      return matchCust || matchBrand || matchLoc;
+    }
+    return true;
+  });
+
+  const openWaReminderModal = (item: any) => {
+    setActiveItemForWa(item);
+    setSelectedTemplateId(whatsappTemplates.find((t: any) => t.id === 'TMP-02')?.id || whatsappTemplates[0]?.id || '');
+    setShowWaModal(true);
+  };
+
+  const sendReminderWa = () => {
+    if (!activeItemForWa) return;
+    const { unit, customer } = activeItemForWa;
+    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
+    if (!customer || !tmp) return;
+
+    let message = tmp.content
+      .replace(/\[NAMA_PELANGGAN\]/g, customer.name || '')
+      .replace(/\[JENIS_JASA\]/g, 'Cuci Berkala 3 Bulan')
+      .replace(/\[MEREK_UNIT\]/g, `${unit.brand} (${unit.model})` || '')
+      .replace(/\[LOKASI_UNIT\]/g, unit.location || '')
+      .replace(/\[TANGGAL\]/g, activeItemForWa.dueDate || '')
+      .replace(/\[ALAMAT_PELANGGAN\]/g, customer.address || '');
+
+    const phoneNum = formatWhatsAppNumber(customer.whatsapp || customer.phone);
+    const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    setShowWaModal(false);
+    showToast(`Membuka WhatsApp untuk mengirim pengingat cuci ke ${customer.name}...`);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header View */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl shadow-lg">
+        <div>
+          <div className="flex items-center space-x-2">
+            <span className="text-[10px] uppercase tracking-widest text-cyan-400 font-bold bg-cyan-950/60 border border-cyan-800/80 px-2.5 py-0.5 rounded-full">
+              Siklus Perawatan Rutin 3 Bulan
+            </span>
+          </div>
+          <h2 className="text-2xl font-black mt-1">Pengingat Jadwal Cuci AC (3 Bulan)</h2>
+          <p className="text-slate-300 text-xs mt-1">
+            Jadwal jatuh tempo dihitung otomatis <b>+3 bulan ke depan</b> sejak tanggal cuci terakhir (dari Work Order 'Cuci AC / Perawatan' selesai atau tanggal instalasi unit).
+          </p>
+        </div>
+        <div className="flex items-center space-x-2 bg-slate-800/90 border border-slate-700 p-3 rounded-xl text-xs">
+          <Clock className="w-4 h-4 text-cyan-400 shrink-0" />
+          <div>
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Acuan Tanggal Sistem Saat Ini:</p>
+            <p className="font-bold text-white text-xs">{systemDateInfo?.fullDateLabel || currentToday}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div 
+          onClick={() => setFilterTab('all')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            filterTab === 'all' ? 'bg-cyan-50 border-cyan-500 ring-2 ring-cyan-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-400 uppercase">Total Unit AC</p>
+          <p className="text-2xl font-black text-slate-900 mt-1">{unitsWithReminder.length}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5 font-semibold">Semua unit terdaftar</p>
+        </div>
+
+        <div 
+          onClick={() => setFilterTab('overdue')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            filterTab === 'overdue' ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-[11px] font-bold text-rose-500 uppercase">Lewat Jadwal (&gt; 3 Bln)</p>
+            {overdueCount > 0 && <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>}
+          </div>
+          <p className="text-2xl font-black text-rose-600 mt-1">{overdueCount}</p>
+          <p className="text-[10px] text-rose-700 font-semibold mt-0.5">Harus segera dicuci</p>
+        </div>
+
+        <div 
+          onClick={() => setFilterTab('soon')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            filterTab === 'soon' ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <p className="text-[11px] font-bold text-amber-500 uppercase">Jatuh Tempo dlm 14 Hari</p>
+          <p className="text-2xl font-black text-amber-600 mt-1">{soonCount}</p>
+          <p className="text-[10px] text-amber-700 font-semibold mt-0.5">Kirim pengingat WA</p>
+        </div>
+
+        <div 
+          onClick={() => setFilterTab('safe')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            filterTab === 'safe' ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <p className="text-[11px] font-bold text-emerald-600 uppercase">Jadwal Aman</p>
+          <p className="text-2xl font-black text-emerald-600 mt-1">{safeCount}</p>
+          <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">Masih &gt; 14 hari lagi</p>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Search Bar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <button
+            onClick={() => setFilterTab('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              filterTab === 'all' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Semua Unit ({unitsWithReminder.length})
+          </button>
+          <button
+            onClick={() => setFilterTab('overdue')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              filterTab === 'overdue' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+            }`}
+          >
+            Lewat Jadwal ({overdueCount})
+          </button>
+          <button
+            onClick={() => setFilterTab('soon')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              filterTab === 'soon' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+            }`}
+          >
+            Mendekati / Hari Ini ({soonCount})
+          </button>
+          <button
+            onClick={() => setFilterTab('safe')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              filterTab === 'safe' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+            }`}
+          >
+            Aman ({safeCount})
+          </button>
+        </div>
+
+        <div className="relative min-w-[240px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Cari pelanggan / merek AC..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-200 pl-9 pr-3 py-1.5 rounded-xl text-xs font-medium focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+      </div>
+
+      {/* Reminders Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 text-slate-400 uppercase font-semibold">
+              <th className="pb-3">Unit AC</th>
+              <th className="pb-3">Pelanggan & Kontak</th>
+              <th className="pb-3">Lokasi / PK</th>
+              <th className="pb-3">Selesai Cuci Terakhir</th>
+              <th className="pb-3">Jatuh Tempo (+3 Bulan)</th>
+              <th className="pb-3">Status Pengingat</th>
+              <th className="pb-3 text-right">Aksi WhatsApp</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {filteredUnits.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-8 text-center text-slate-400">
+                  Tidak ada unit AC yang sesuai dengan kriteria filter saat ini.
+                </td>
+              </tr>
+            ) : (
+              filteredUnits.map((item, idx) => {
+                const { unit, customer, lastWashDate, lastWashSource, dueDate, statusBadge, badgeColor } = item;
+                return (
+                  <tr key={unit.id || idx} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-3.5">
+                      <p className="font-bold text-slate-900">{unit.brand} ({unit.model})</p>
+                      <p className="text-[10px] text-slate-400 font-mono">SN: {unit.serialNo || '-'}</p>
+                    </td>
+                    <td className="py-3.5">
+                      <p className="font-bold text-slate-800">{customer?.name || '-'}</p>
+                      <p className="text-slate-500 text-[11px] font-mono">{customer?.phone || customer?.whatsapp || '-'}</p>
+                    </td>
+                    <td className="py-3.5 text-slate-600">
+                      <span className="font-semibold text-slate-800">{unit.location}</span>
+                      <span className="text-[11px] text-slate-400 block">{unit.pk} • {unit.type}</span>
+                    </td>
+                    <td className="py-3.5">
+                      <div className="font-mono font-bold text-slate-800">{lastWashDate}</div>
+                      <div className="text-[10px] text-slate-500 truncate max-w-[180px]" title={lastWashSource}>
+                        {lastWashSource}
+                      </div>
+                    </td>
+                    <td className="py-3.5">
+                      <div className="font-mono font-black text-cyan-700 text-sm">{dueDate}</div>
+                      <div className="text-[10px] text-slate-400 font-semibold">+3 Bulan Otomatis</div>
+                    </td>
+                    <td className="py-3.5">
+                      <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] border ${badgeColor}`}>
+                        {statusBadge}
+                      </span>
+                    </td>
+                    <td className="py-3.5 text-right">
+                      <button 
+                        onClick={() => openWaReminderModal(item)} 
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-sm inline-flex items-center space-x-1.5 transition-all cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5"/>
+                        <span>Kirim WA</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {showWaModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">Kirim Pengingat Cuci 3 Bulan</h3>
+                <p className="text-xs text-slate-500">Pemberitahuan ramah via WhatsApp ke pelanggan resmi.</p>
+              </div>
+              <button type="button" onClick={() => setShowWaModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div className="bg-cyan-50 p-3 rounded-xl border border-cyan-200 space-y-1">
+                <p className="text-[10px] uppercase font-bold text-cyan-800">Rincian Unit & Siklus Cuci:</p>
+                <p className="font-bold text-slate-900">{activeItemForWa?.customer?.name} — {activeItemForWa?.unit.brand} ({activeItemForWa?.unit.location})</p>
+                <p className="text-slate-600 text-[11px]">
+                  Terakhir Cuci: <b>{activeItemForWa?.lastWashDate}</b> • Jatuh Tempo 3 Bulan: <b className="text-cyan-700">{activeItemForWa?.dueDate}</b>
+                </p>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Template Pesan WhatsApp</label>
+                <select value={selectedTemplateId} onChange={e => setSelectedTemplateId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 text-xs">
+                  {whatsappTemplates.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pratinjau Pesan yang Akan Terkirim:</label>
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto shadow-inner">
+                  {(() => {
+                    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
+                    if (!tmp || !activeItemForWa) return '';
+                    const { unit, customer } = activeItemForWa;
+                    return tmp.content
+                      .replace(/\[NAMA_PELANGGAN\]/g, customer?.name || '')
+                      .replace(/\[JENIS_JASA\]/g, 'Cuci Berkala 3 Bulan')
+                      .replace(/\[MEREK_UNIT\]/g, `${unit.brand} (${unit.model})` || '')
+                      .replace(/\[LOKASI_UNIT\]/g, unit.location || '')
+                      .replace(/\[TANGGAL\]/g, activeItemForWa.dueDate || '')
+                      .replace(/\[ALAMAT_PELANGGAN\]/g, customer?.address || '');
+                  })()}
+                </div>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowWaModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer">Batal</button>
+              <button type="button" onClick={sendReminderWa} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer">
+                <MessageSquare className="w-4 h-4"/>
+                <span>Buka WhatsApp Sekarang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 5. WHATSAPP TEMPLATE MANAGER VIEW
+// ==========================================
+function WhatsappTemplatesView({ whatsappTemplates, setWhatsappTemplates, showToast }) {
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [form, setForm] = useState({ title: '', content: '' });
+
+  const handleOpenAdd = () => {
+    setEditItem(null);
+    setForm({ title: '', content: '' });
+    setShowModal(true);
+  };
+
+  const handleOpenEdit = (tmp) => {
+    setEditItem(tmp);
+    setForm({ title: tmp.title, content: tmp.content });
+    setShowModal(true);
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!form.title || !form.content) {
+      showToast('Judul dan isi template wajib diisi!', 'error');
+      return;
+    }
+    if (editItem) {
+      setWhatsappTemplates(whatsappTemplates.map(t => t.id === editItem.id ? { ...t, ...form } : t));
+      showToast('Template WhatsApp berhasil diperbarui!');
+    } else {
+      const newTmp = {
+        id: generateNextSequentialId(whatsappTemplates, 'TMP', 2),
+        ...form
+      };
+      setWhatsappTemplates([...whatsappTemplates, newTmp]);
+      showToast('Template WhatsApp baru berhasil ditambahkan!');
+    }
+    setShowModal(false);
+  };
+
+  const handleDelete = (id) => {
+    setWhatsappTemplates(whatsappTemplates.filter(t => t.id !== id));
+    showToast('Template berhasil dihapus.');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Template Pesan WhatsApp & Kepuasan Pelanggan</h2>
+          <p className="text-xs text-slate-500">Kelola template pesan pengingat, notifikasi, dan penilaian kepuasan untuk dikirimkan ke pelanggan.</p>
+        </div>
+        <button onClick={handleOpenAdd} className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2">
+          <Plus className="w-4 h-4"/>
+          <span>Tambah Template Baru</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {whatsappTemplates.map(tmp => (
+          <div key={tmp.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 relative">
+            <div className="flex justify-between items-start">
+              <div>
+                <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{tmp.id}</span>
+                <h3 className="font-bold text-slate-900 text-base mt-1">{tmp.title}</h3>
+              </div>
+              <div className="flex space-x-1.5">
+                <button onClick={() => handleOpenEdit(tmp)} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"><Edit2 className="w-3.5 h-3.5"/></button>
+                <button onClick={() => handleDelete(tmp.id)} className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl"><Trash2 className="w-3.5 h-3.5"/></button>
+              </div>
+            </div>
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap font-mono">
+              {tmp.content}
+            </div>
+            <p className="text-[10px] text-slate-400 italic">Variabel: [NAMA_PELANGGAN], [JENIS_JASA], [MEREK_UNIT], [LOKASI_UNIT], [TANGGAL], [JAM_MULAI], [NAMA_TEKNISI], [CATATAN_LAPANGAN], [BIAYA_JASA], [NAMA_SPAREPART], [BIAYA_SPAREPART], [TOTAL_BIAYA], [NOMOR_INVOICE], [STATUS_INVOICE], [METODE_BAYAR], [REKENING_PEMBAYARAN], [NO_REKENING], [INFO_PEMBAYARAN]</p>
+          </div>
+        ))}
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">{editItem ? 'Edit Template WhatsApp' : 'Tambah Template WhatsApp'}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Judul / Nama Template *</label>
+                <input type="text" required placeholder="Contoh: Permintaan Penilaian Pelanggan" value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Isi Pesan Template *</label>
+                <textarea rows={5} required value={form.content} onChange={e => setForm({...form, content: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-xs focus:outline-none focus:border-cyan-500" placeholder="Halo [NAMA_PELANGGAN]..."></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-cyan-600 text-white rounded-xl font-bold text-xs shadow-md">Simpan Template</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 6. MASTER TECHNICIANS & STAFF VIEW
+// ==========================================
+function TechniciansView({ technicians, setTechnicians, workOrders, showToast }) {
+  const [showModal, setShowModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    username: '',
+    password: 'password123',
+    roleType: 'Teknisi Spesialis Cuci',
+    specialty: 'cuci',
+    active: true,
+    performanceNotes: ''
+  });
+
+  const generateAutoUsername = () => {
+    const randNum = Math.floor(10000 + Math.random() * 90000);
+    return `USR${randNum}`;
+  };
+
+  const handleOpenAdd = () => {
+    setEditItem(null);
+    setForm({
+      name: '',
+      phone: '',
+      username: generateAutoUsername(),
+      password: 'password123',
+      roleType: 'Teknisi Spesialis Cuci',
+      specialty: 'cuci',
+      active: true,
+      performanceNotes: 'Karyawan / Teknisi baru'
+    });
+    setShowModal(true);
+  };
+
+  const handleOpenEdit = (tech) => {
+    setEditItem(tech);
+    setForm({
+      name: tech.name,
+      phone: tech.phone,
+      username: tech.username || generateAutoUsername(),
+      password: tech.password || 'password123',
+      roleType: tech.roleType || 'Teknisi Spesialis Cuci',
+      specialty: tech.specialty || 'cuci',
+      active: tech.active,
+      performanceNotes: tech.performanceNotes || ''
+    });
+    setShowModal(true);
+  };
+
+  const handleRoleTypeChange = (roleType) => {
+    let specialty = 'cuci';
+    if (roleType === 'Teknisi Spesialis Repair') specialty = 'repair';
+    else if (roleType.includes('Helper')) specialty = 'helper';
+    else if (roleType === 'Admin') specialty = 'admin';
+    else if (roleType === 'Karyawan') specialty = 'staff';
+    else if (roleType === 'Manager') specialty = 'manager';
+    else specialty = 'cuci';
+
+    setForm({ ...form, roleType, specialty });
+  };
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (!form.name || !form.phone || !form.username || !form.password) {
+      showToast('Semua kolom wajib diisi (Nama, Telp, Username, Password)!', 'error');
+      return;
+    }
+
+    if (editItem) {
+      setTechnicians(technicians.map(t => t.id === editItem.id ? { ...t, ...form } : t));
+      showToast('Data staf/teknisi berhasil diperbarui!');
+    } else {
+      const prefix = form.roleType.includes('Manager') ? 'MGR' : form.roleType.includes('Admin') ? 'STAFF' : form.roleType.includes('Helper') ? 'HELP' : form.roleType.includes('Repair') ? 'TECH-REP' : 'TECH';
+      const newTech = {
+        id: generateNextSequentialId(technicians, prefix, 2),
+        ...form,
+        jobsCompleted: 0
+      };
+      setTechnicians([...technicians, newTech]);
+      showToast('Staf atau teknisi baru berhasil ditambahkan!');
+    }
+    setShowModal(false);
+  };
+
+  const handleDelete = (id) => {
+    setTechnicians(technicians.filter(t => t.id !== id));
+    showToast('Staf/teknisi berhasil dihapus.');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Master Teknisi & Karyawan (Akses Login)</h2>
+          <p className="text-xs text-slate-500">Kelola daftar teknisi, admin, karyawan, dan manager beserta username 8-karakter & password manual.</p>
+        </div>
+        <button onClick={handleOpenAdd} className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2">
+          <UserPlus className="w-4 h-4"/>
+          <span>Tambah Staf / Teknisi Baru</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {technicians.map(tech => {
+          const techJobs = workOrders.filter(w => w.technicianId === tech.id || w.helperId === tech.id);
+          const completedCount = techJobs.filter(w => w.status === 'Selesai').length;
+          return (
+            <div key={tech.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 relative">
+              <div className="flex justify-between items-start">
+                <div>
+                  <span className="text-[10px] font-mono font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded">{tech.id}</span>
+                  <h3 className="font-bold text-slate-900 text-base mt-1">{tech.name}</h3>
+                </div>
+                <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase ${
+                  tech.roleType?.includes('Repair')
+                    ? 'bg-rose-100 text-rose-800'
+                    : tech.roleType?.includes('Helper')
+                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                    : tech.roleType?.includes('Cuci')
+                    ? 'bg-cyan-100 text-cyan-800'
+                    : 'bg-purple-100 text-purple-800'
+                }`}>
+                  {tech.roleType || tech.specialty}
+                </span>
+              </div>
+              
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1 font-mono">
+                <p className="text-slate-600 flex items-center space-x-1">
+                  <Lock className="w-3.5 h-3.5 text-slate-400"/>
+                  <span>Username: <b>{tech.username || 'USR12345'}</b></span>
+                </p>
+                <p className="text-slate-600 flex items-center space-x-1">
+                  <Key className="w-3.5 h-3.5 text-slate-400"/>
+                  <span>Password: <b>{tech.password || '••••••••'}</b></span>
+                </p>
+              </div>
+
+              <p className="text-xs text-slate-600">Telp/WA: <b>{tech.phone}</b></p>
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+                <p className="text-slate-500">Total Tugas: <b className="text-slate-800">{techJobs.length}</b></p>
+                <p className="text-slate-500">Selesai: <b className="text-emerald-600">{completedCount}</b></p>
+              </div>
+              <p className="text-[11px] text-slate-500 italic">Catatan: {tech.performanceNotes}</p>
+              <div className="pt-3 border-t border-slate-100 flex justify-end space-x-2">
+                <button onClick={() => handleOpenEdit(tech)} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"><Edit2 className="w-3.5 h-3.5"/></button>
+                <button onClick={() => handleDelete(tech.id)} className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl"><Trash2 className="w-3.5 h-3.5"/></button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">{editItem ? 'Edit Staf / Teknisi' : 'Tambah Staf / Teknisi Baru'}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Lengkap *</label>
+                <input type="text" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Username Login (Otomatis 8 Karakter)</label>
+                  <input type="text" required value={form.username} onChange={e => setForm({...form, username: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-cyan-700 focus:outline-none focus:border-cyan-500"/>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Password Manual (Dapat Diubah) *</label>
+                  <input type="text" required value={form.password} onChange={e => setForm({...form, password: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:border-cyan-500"/>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">No. Telepon / WhatsApp *</label>
+                  <input type="text" required value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Pilih Jabatan / Role *</label>
+                  <select value={form.roleType} onChange={e => handleRoleTypeChange(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="Teknisi Spesialis Cuci">Teknisi Spesialis Cuci</option>
+                    <option value="Teknisi Spesialis Repair">Teknisi Spesialis Repair</option>
+                    <option value="Helper">Helper (Asisten Teknisi)</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Karyawan">Karyawan</option>
+                    <option value="Manager">Manager</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Performa / Keterangan</label>
+                <textarea rows={2} value={form.performanceNotes} onChange={e => setForm({...form, performanceNotes: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-cyan-600 text-white rounded-xl font-bold text-xs shadow-md">Simpan Staf</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 7. SCHEDULE VIEW
+// ==========================================
+function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
+  const currentToday = todayStr || '2026-10-25';
+  const [selectedDate, setSelectedDate] = useState(currentToday);
+  const dateJobs = workOrders.filter((w: any) => w.scheduleDate === selectedDate);
+
+  useEffect(() => {
+    if (todayStr) {
+      setSelectedDate(todayStr);
+    }
+  }, [todayStr]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Jadwal Kunjungan Teknisi & Kalender</h2>
+          <p className="text-xs text-slate-500">Pantau jadwal harian dan cegah tumpang tindih penugasan.</p>
+        </div>
+        <div>
+          <input 
+            type="date" 
+            value={selectedDate} 
+            onChange={e => setSelectedDate(e.target.value)}
+            className="bg-white border border-slate-200 px-3 py-2 rounded-xl text-xs font-bold shadow-sm focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h3 className="font-bold text-slate-900 text-base">Jadwal Tanggal: {selectedDate}</h3>
+        {dateJobs.length === 0 ? (
+          <p className="text-xs text-slate-500 py-8 text-center">Tidak ada jadwal kunjungan pada tanggal ini.</p>
+        ) : (
+          <div className="space-y-3">
+            {dateJobs.map(wo => {
+              const cust = customers.find(c => c.id === wo.customerId);
+              const tech = technicians.find(t => t.id === wo.technicianId);
+              const helper = technicians.find(t => t.id === wo.helperId);
+              const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+              return (
+                <div key={wo.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-xs font-mono font-bold text-cyan-700">{wo.id}</span>
+                    <h4 className="font-bold text-slate-900 text-sm mt-0.5">{jobTypesStr} — {cust?.name}</h4>
+                    <p className="text-xs text-slate-500 mt-0.5">{cust?.address} ({wo.startTime} - {wo.endTime} WIB)</p>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <span className="text-xs bg-slate-200 px-3 py-1 rounded-lg font-bold text-slate-700">
+                      Teknisi: {tech?.name || '-'}{helper ? ` | Helper: ${helper.name}` : ''}
+                    </span>
+                    <span className="text-xs bg-cyan-100 text-cyan-800 px-3 py-1 rounded-lg font-bold">{wo.status}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 8. WORK ORDERS VIEW (With Multiple Service Types Selection & Admin Invoice Sender)
+// ==========================================
+// 8. WORK ORDERS VIEW (With Multiple Service Types, Admin Manual Delete & WA Invoicing)
+// ==========================================
+// Memoized Work Orders Table: prevents table re-renders while typing/editing in the Create/Edit WO modal
+const WorkOrdersTable = memo(function WorkOrdersTable({
+  filteredWorkOrders,
+  customersMap,
+  techniciansMap,
+  unitsMap,
+  formatIDR,
+  searchTerm,
+  statusFilter,
+  onResetFilter,
+  actionsRef
+}: any) {
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 text-slate-400 uppercase font-semibold">
+            <th className="pb-3">No. WO</th>
+            <th className="pb-3">Pelanggan</th>
+            <th className="pb-3">Jenis Jasa (Multiple)</th>
+            <th className="pb-3">Permintaan Tindakan (On-Site)</th>
+            <th className="pb-3">Total Biaya</th>
+            <th className="pb-3">Status</th>
+            <th className="pb-3 text-right">Aksi / Opsi Admin</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {filteredWorkOrders.map((wo: any) => {
+            const cust = customersMap.get(wo.customerId);
+            const tech = techniciansMap.get(wo.technicianId);
+            const helper = wo.helperId ? techniciansMap.get(wo.helperId) : null;
+            const unit = wo.unitId ? unitsMap.get(wo.unitId) : null;
+            const hasUnreadRequest = wo.onSiteRequestNotes && !wo.onSiteRequestRead;
+            const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+
+            return (
+              <tr key={wo.id} className={`hover:bg-slate-50 transition-colors ${hasUnreadRequest ? 'bg-rose-50/70' : ''}`}>
+                <td className="py-3 font-mono font-bold text-cyan-700">{wo.id}</td>
+                <td className="py-3 font-bold text-slate-900">
+                  <div>{cust?.name || '-'}</div>
+                  <div className="text-[10px] text-slate-500 font-normal mt-0.5 flex flex-wrap items-center gap-1">
+                    <span>Teknisi: <b className="text-slate-700">{tech?.name || '-'}</b></span>
+                    {helper && (
+                      <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold text-[9px] border border-amber-200">
+                        Helper: {helper.name}
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td className="py-3 text-slate-600 font-medium">
+                  {wo.units && wo.units.length > 1 ? (
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-1.5">
+                        <span className="bg-cyan-100 text-cyan-800 font-black text-[10px] px-2 py-0.5 rounded border border-cyan-200 shrink-0">
+                          {wo.units.length} Unit AC
+                        </span>
+                        <span className="text-slate-900 font-bold text-xs truncate max-w-[200px]">{jobTypesStr}</span>
+                      </div>
+                      <div className="space-y-0.5 pl-0.5">
+                        {wo.units.map((uItem: any, i: number) => {
+                          const uObj = unitsMap.get(uItem.unitId);
+                          return (
+                            <div key={i} className="text-[10.5px] text-slate-500 leading-tight">
+                              • <span className="font-semibold text-slate-700">{uObj ? `${uObj.brand} (${uObj.location || uObj.pk || '1 PK'})` : uItem.unitId}:</span>{' '}
+                              <span className="text-cyan-700 font-medium">{uItem.serviceNames?.join(', ') || '-'}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="font-bold text-slate-900">{jobTypesStr}</div>
+                      {unit && (
+                        <div className="text-[10.5px] text-slate-500 mt-0.5">
+                          Unit: <span className="font-semibold text-slate-700">{unit.brand} {unit.model ? `(${unit.model})` : ''}</span> • {unit.location} ({unit.pk || '1 PK'})
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {wo.partsUsed && Array.isArray(wo.partsUsed) && wo.partsUsed.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {wo.partsUsed.map((p: any, pIdx: number) => (
+                        <span key={pIdx} className="inline-flex items-center space-x-1 text-[9.5px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
+                          <Package className="w-2.5 h-2.5 text-cyan-600" />
+                          <span>{p.name} ({p.qty} {p.unit})</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </td>
+                <td className="py-3">
+                  {wo.onSiteRequestNotes ? (
+                    <div className="flex items-center space-x-1.5">
+                      {hasUnreadRequest && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0" title="Belum dibaca Admin"></span>
+                      )}
+                      <span className={`font-medium ${hasUnreadRequest ? 'text-rose-900 font-bold' : 'text-slate-700'}`}>
+                        {wo.onSiteRequestNotes}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-slate-400 italic">Tidak ada permintaan</span>
+                  )}
+                </td>
+                <td className="py-3">
+                  <div className="font-bold text-slate-900">{formatIDR(wo.totalCost)}</div>
+                  {wo.partsFee > 0 && (
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      Jasa {formatIDR(wo.serviceFee)} + Part {formatIDR(wo.partsFee)}
+                    </div>
+                  )}
+                  {Number(wo.discount) > 0 && (
+                    <div className="mt-0.5 space-y-0.5">
+                      <div className="inline-flex items-center space-x-1 text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
+                        <Tag className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                        <span>-{formatIDR(wo.discount)}</span>
+                        {wo.discountsApplied && wo.discountsApplied.length > 1 && (
+                          <span className="bg-emerald-600 text-white text-[8.5px] px-1 rounded-full font-black">
+                            {wo.discountsApplied.length} Kupon
+                          </span>
+                        )}
+                      </div>
+                      {wo.discountsApplied && wo.discountsApplied.length > 1 && (
+                        <div className="text-[9.5px] text-slate-500 font-mono truncate max-w-[140px]" title={wo.discountsApplied.map((d: any) => `[${d.code}] ${d.name}: -${formatIDR(d.amount)}`).join(' | ')}>
+                          {wo.discountsApplied.map((d: any) => d.code).join(' + ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </td>
+                <td className="py-3">
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${wo.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : wo.status === 'Menunggu Persetujuan Pelanggan' ? 'bg-amber-100 text-amber-800 animate-pulse' : 'bg-blue-100 text-blue-800'}`}>
+                    {wo.status}
+                  </span>
+                </td>
+                <td className="py-3 text-right">
+                  <div className="flex items-center justify-end space-x-1.5">
+                    {wo.onSiteRequestNotes && !wo.adminApprovedForTech && (
+                      <button onClick={() => actionsRef.current.onApprove(wo)} className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-sm text-[10px] flex items-center space-x-1 cursor-pointer" title="Setujui Tindakan & Beri Izin Teknisi">
+                        <CheckCircle2 className="w-3.5 h-3.5"/>
+                        <span>Setujui</span>
+                      </button>
+                    )}
+                    {/* Tombol Cetak Otomatis SPK Fisik ke Printer */}
+                    <button
+                      type="button"
+                      onClick={() => actionsRef.current.onPrintSpk(wo)}
+                      className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-cyan-400 hover:text-white rounded-lg shadow-xs flex items-center space-x-1 text-[11px] font-bold cursor-pointer transition-all"
+                      title="Cetak Otomatis SPK Fisik (A4) ke Printer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                      <span className="hidden xl:inline">Cetak SPK</span>
+                    </button>
+
+                    {/* Tombol Cepat Selesaikan WO & Buat Invoice Otomatis */}
+                    {wo.status !== 'Selesai' && (
+                      <button
+                        type="button"
+                        onClick={() => actionsRef.current.onQuickComplete(wo)}
+                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center space-x-1 text-[11px] font-bold cursor-pointer transition-all"
+                        title="Tandai Selesai & Terbitkan Invoice Fisik Otomatis"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                        <span className="hidden xl:inline">Selesai & Inv</span>
+                      </button>
+                    )}
+
+                    <button onClick={() => actionsRef.current.onEdit(wo)} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-sm cursor-pointer" title="Edit Work Order">
+                      <Edit2 className="w-3.5 h-3.5"/>
+                    </button>
+                    <button onClick={() => actionsRef.current.onOpenWa(wo)} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-sm flex items-center space-x-1 cursor-pointer" title="Kirim Invoice / Info via WhatsApp">
+                      <Send className="w-3.5 h-3.5"/>
+                      <span className="hidden sm:inline">WA Invoice</span>
+                    </button>
+                    {/* Manual Delete Button for Admin */}
+                    <button
+                      type="button"
+                      onClick={() => actionsRef.current.onRequestDelete(wo)}
+                      className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 rounded-lg shadow-sm border border-rose-200 hover:border-rose-300 transition-all cursor-pointer"
+                      title="Hapus Work Order Secara Manual (Admin)"
+                    >
+                      <Trash2 className="w-3.5 h-3.5"/>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+
+          {filteredWorkOrders.length === 0 && (
+            <tr>
+              <td colSpan={7} className="py-12 text-center text-slate-400">
+                <div className="max-w-xs mx-auto space-y-2">
+                  <FileText className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="font-bold text-slate-700 text-sm">Tidak ada Work Order ditemukan</p>
+                  <p className="text-xs text-slate-500">Coba ubah kata kunci pencarian atau ganti filter status.</p>
+                  {(searchTerm || statusFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={onResetFilter}
+                      className="mt-2 px-3 py-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-bold rounded-lg text-xs cursor-pointer"
+                    >
+                      Reset Filter
+                    </button>
+                  )}
+                </div>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+
+function WorkOrdersView({
+  workOrders,
+  setWorkOrders,
+  customers,
+  units,
+  setUnits,
+  technicians,
+  serviceTypes,
+  whatsappTemplates,
+  inventory = [],
+  setInventory = null,
+  checkScheduleConflict,
+  showToast,
+  formatIDR,
+  role = 'Admin',
+  invoices = [],
+  setInvoices = null,
+  todayStr,
+  systemDateInfo,
+  discounts = [],
+  companySettings = {},
+  handleRefreshData = null,
+  isRefreshing = false
+}: any) {
+  const currentToday = todayStr || '2026-10-25';
+  const [showModal, setShowModal] = useState(false);
+  const [editWoItem, setEditWoItem] = useState<any>(null);
+  const [showWaModal, setShowWaModal] = useState(false);
+  const [activeWoForWa, setActiveWoForWa] = useState<any>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(whatsappTemplates[0]?.id || '');
+
+  // Quick Print SPK & Invoice Modal states
+  const [quickSpkWo, setQuickSpkWo] = useState<any>(null);
+  const [showPrinterGuide, setShowPrinterGuide] = useState(false);
+  const quickSpkSheetRef = useRef<HTMLDivElement>(null);
+
+  // Filter & Search
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+
+  // Manual Delete Confirmation State
+  const [woToDelete, setWoToDelete] = useState<any>(null);
+  const [deleteLinkedInvoice, setDeleteLinkedInvoice] = useState(true);
+
+  // Quick Add Unit State
+  const [showNewUnitForm, setShowNewUnitForm] = useState(false);
+  const [newUnitBrand, setNewUnitBrand] = useState('Daikin');
+  const [newUnitModel, setNewUnitModel] = useState('');
+  const [newUnitPk, setNewUnitPk] = useState('1 PK');
+  const [newUnitType, setNewUnitType] = useState('Split Wall');
+  const [newUnitLocation, setNewUnitLocation] = useState('Kamar Tamu');
+
+  // Purchasing AC from Store States (Customer buys unit from Coolpro)
+  const initialCustId = customers[0]?.id || '';
+  const initialCustUnits = units.filter((u: any) => u.customerId === initialCustId);
+  const initialDefaultSrv = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
+  const initialInstallSrv = serviceTypes.find((s: any) => s.category === 'Instalasi' || s.name.toLowerCase().includes('instalasi')) || { name: 'Instalasi AC Baru', defaultFee: 350000, warrantyDays: 90 };
+
+  const [isBuyingNewUnit, setIsBuyingNewUnit] = useState(initialCustUnits.length === 0);
+  const [selectedInventoryUnitId, setSelectedInventoryUnitId] = useState('');
+  const [purchasedUnitBrand, setPurchasedUnitBrand] = useState('Daikin');
+  const [purchasedUnitModel, setPurchasedUnitModel] = useState('Split Inverter');
+  const [purchasedUnitPk, setPurchasedUnitPk] = useState('1 PK');
+  const [purchasedUnitType, setPurchasedUnitType] = useState('Split Wall');
+  const [purchasedUnitLocation, setPurchasedUnitLocation] = useState('Ruang Tamu');
+  const [purchasedUnitSerial, setPurchasedUnitSerial] = useState('');
+  const [purchasedUnitCondition, setPurchasedUnitCondition] = useState<'baru' | 'second'>('baru');
+  const [purchasedUnitWarrantyDays, setPurchasedUnitWarrantyDays] = useState(365);
+  const [purchasedUnitServices, setPurchasedUnitServices] = useState<string[]>([initialInstallSrv.name]);
+
+  // Spare Parts Addition State inside WO Modal
+  const [selectedPartIdToAdd, setSelectedPartIdToAdd] = useState(inventory[0]?.id || '');
+  const [selectedPartQtyToAdd, setSelectedPartQtyToAdd] = useState(1);
+  
+  const getServiceWarrantyDays = (srv: any): number => {
+    if (srv && srv.warrantyDays !== undefined && srv.warrantyDays !== null && srv.warrantyDays !== '') {
+      const parsed = Number(srv.warrantyDays);
+      if (!Number.isNaN(parsed) && parsed >= 0) return parsed;
+    }
+    return 30;
+  };
+
+  const [form, setForm] = useState({
+    customerId: initialCustId,
+    unitId: initialCustUnits[0]?.id || '',
+    selectedUnits: initialCustUnits.length > 0 ? [{
+      unitId: initialCustUnits[0].id,
+      serviceNames: [initialDefaultSrv.name],
+      serviceFee: initialDefaultSrv.defaultFee,
+      notes: ''
+    }] : [] as any[],
+    jobTypes: initialCustUnits.length > 0 ? [initialDefaultSrv.name] : [initialInstallSrv.name],
+    complaint: initialCustUnits.length === 0 ? 'Pelanggan membeli unit AC baru di Coolpro & meminta jasa instalasi pemasangan.' : '',
+    diagnosis: '',
+    serviceFee: initialCustUnits.length > 0 ? initialDefaultSrv.defaultFee : initialInstallSrv.defaultFee,
+    partsUsed: [] as any[],
+    partsFee: 0,
+    selectedDiscountIds: [] as string[],
+    customDiscountValue: 0,
+    discountsApplied: [] as any[],
+    discountId: '',
+    discountCode: '',
+    discountType: 'none',
+    discountValue: 0,
+    discount: 0,
+    status: 'Terjadwal',
+    warrantyDays: (initialCustUnits.length > 0 ? getServiceWarrantyDays(initialDefaultSrv) : getServiceWarrantyDays(initialInstallSrv)) as number | string,
+    technicianId: technicians.find((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair')?.id || technicians[0]?.id || '',
+    helperId: '',
+    scheduleDate: currentToday,
+    startTime: '09:00',
+    endTime: '11:00',
+    adminNotes: ''
+  });
+
+  // Calculate live discount details (Support Multiple Discounts)
+  const currentSubtotal = (Number(form.serviceFee) || 0) + (Number(form.partsFee) || 0);
+
+  const calculateMultiDiscounts = (
+    selectedIds: string[] = form.selectedDiscountIds || [],
+    customVal: number = form.customDiscountValue || 0,
+    subtotal: number = currentSubtotal
+  ) => {
+    let appliedList: any[] = [];
+
+    (selectedIds || []).forEach((dId) => {
+      if (dId === 'custom') {
+        const val = Math.max(0, Number(customVal) || 0);
+        if (val > 0) {
+          const cut = Math.min(val, subtotal);
+          appliedList.push({
+            id: 'custom',
+            code: 'MANUAL',
+            name: 'Diskon Manual Kustom',
+            type: 'nominal',
+            value: val,
+            amount: cut,
+            valid: true,
+            msg: `Diskon manual senilai ${formatIDR(cut)}`
+          });
+        }
+      } else {
+        const d = discounts.find((disc: any) => disc.id === dId);
+        if (!d) return;
+
+        if (!d.active) {
+          appliedList.push({
+            id: d.id,
+            code: d.code,
+            name: d.name,
+            type: d.type,
+            value: d.value,
+            amount: 0,
+            valid: false,
+            msg: `Kupon "${d.code}" saat ini berstatus nonaktif`
+          });
+          return;
+        }
+
+        if (d.minSpend > 0 && subtotal < d.minSpend) {
+          appliedList.push({
+            id: d.id,
+            code: d.code,
+            name: d.name,
+            type: d.type,
+            value: d.value,
+            amount: 0,
+            valid: false,
+            msg: `Belum capai min. belanja ${formatIDR(d.minSpend)} (kurang ${formatIDR(d.minSpend - subtotal)})`
+          });
+          return;
+        }
+
+        let cut = 0;
+        if (d.type === 'percentage') {
+          cut = Math.round(subtotal * (Number(d.value) / 100));
+          if (d.maxDiscount && d.maxDiscount > 0) {
+            cut = Math.min(cut, d.maxDiscount);
+          }
+        } else {
+          cut = Number(d.value) || 0;
+        }
+
+        cut = Math.min(cut, subtotal);
+        const reachedMax = d.type === 'percentage' && d.maxDiscount > 0 && cut >= d.maxDiscount;
+        appliedList.push({
+          id: d.id,
+          code: d.code,
+          name: d.name,
+          type: d.type,
+          value: d.value,
+          amount: cut,
+          valid: true,
+          msg: `Kupon ${d.code} aktif! Potongan ${formatIDR(cut)}${reachedMax ? ' (Maksimal tercapai)' : ''}`
+        });
+      }
+    });
+
+    const validDiscounts = appliedList.filter(item => item.valid && item.amount > 0);
+    const rawTotal = validDiscounts.reduce((acc, item) => acc + item.amount, 0);
+    const totalDiscount = Math.min(subtotal, rawTotal);
+    const grandTotal = Math.max(0, subtotal - totalDiscount);
+
+    return {
+      appliedList,
+      validDiscounts,
+      totalDiscount,
+      rawTotal,
+      grandTotal
+    };
+  };
+
+  const getDiscountDetails = (dId = form.discountId, dVal = form.discountValue, subtotal = currentSubtotal) => {
+    if (!dId) {
+      return { amount: 0, msg: 'Tidak ada kupon diskon yang dipilih.' };
+    }
+    if (dId === 'custom') {
+      const val = Math.min(subtotal, Math.max(0, Number(dVal) || 0));
+      return { 
+        amount: val, 
+        msg: val > 0 ? `Diskon kustom manual senilai ${formatIDR(val)} diterapkan.` : 'Masukkan nominal diskon manual.' 
+      };
+    }
+    const d = discounts.find((disc: any) => disc.id === dId);
+    if (!d) return { amount: 0, msg: 'Kupon promo tidak ditemukan.' };
+    if (!d.active) return { amount: 0, msg: `⚠️ Kupon "${d.code}" saat ini berstatus nonaktif.` };
+    if (d.minSpend > 0 && subtotal < d.minSpend) {
+      return {
+        amount: 0,
+        msg: `⚠️ Belum memenuhi minimal transaksi ${formatIDR(d.minSpend)} (kurang ${formatIDR(d.minSpend - subtotal)}).`
+      };
+    }
+    let cut = 0;
+    if (d.type === 'percentage') {
+      cut = Math.round(subtotal * (Number(d.value) / 100));
+      if (d.maxDiscount && d.maxDiscount > 0) {
+        cut = Math.min(cut, d.maxDiscount);
+      }
+    } else {
+      cut = Number(d.value) || 0;
+    }
+    cut = Math.min(cut, subtotal);
+    const reachedMax = d.type === 'percentage' && d.maxDiscount > 0 && cut >= d.maxDiscount;
+    return {
+      amount: cut,
+      msg: `✓ Kupon ${d.code} aktif! Potongan ${formatIDR(cut)}${reachedMax ? ' (Maksimal tercapai)' : ''}.`
+    };
+  };
+
+  const handleToggleDiscount = (dId: string) => {
+    const currentSelected = form.selectedDiscountIds || [];
+    let updated: string[] = [];
+
+    if (currentSelected.includes(dId)) {
+      updated = currentSelected.filter(id => id !== dId);
+    } else {
+      updated = [...currentSelected, dId];
+    }
+
+    const { validDiscounts, totalDiscount } = calculateMultiDiscounts(updated, form.customDiscountValue, currentSubtotal);
+
+    setForm(prev => ({
+      ...prev,
+      selectedDiscountIds: updated,
+      discountsApplied: validDiscounts,
+      discount: totalDiscount,
+      discountId: updated.join(','),
+      discountCode: validDiscounts.map(d => d.code).join(' + '),
+      discountValue: totalDiscount,
+      discountType: validDiscounts.length > 1 ? 'multi' : (validDiscounts[0]?.type || 'none')
+    }));
+  };
+
+  const handleCustomDiscountToggle = (enabled: boolean) => {
+    let currentSelected = form.selectedDiscountIds || [];
+    if (enabled) {
+      if (!currentSelected.includes('custom')) {
+        currentSelected = [...currentSelected, 'custom'];
+      }
+    } else {
+      currentSelected = currentSelected.filter(id => id !== 'custom');
+    }
+
+    const { validDiscounts, totalDiscount } = calculateMultiDiscounts(currentSelected, form.customDiscountValue, currentSubtotal);
+
+    setForm(prev => ({
+      ...prev,
+      selectedDiscountIds: currentSelected,
+      discountsApplied: validDiscounts,
+      discount: totalDiscount,
+      discountId: currentSelected.join(','),
+      discountCode: validDiscounts.map(d => d.code).join(' + '),
+      discountValue: totalDiscount,
+      discountType: validDiscounts.length > 1 ? 'multi' : (validDiscounts[0]?.type || 'none')
+    }));
+  };
+
+  const handleCustomDiscountAmountChange = (val: number) => {
+    const safeVal = Math.max(0, val);
+    let currentSelected = form.selectedDiscountIds || [];
+    if (safeVal > 0 && !currentSelected.includes('custom')) {
+      currentSelected = [...currentSelected, 'custom'];
+    } else if (safeVal === 0 && currentSelected.includes('custom')) {
+      currentSelected = currentSelected.filter(id => id !== 'custom');
+    }
+
+    const { validDiscounts, totalDiscount } = calculateMultiDiscounts(currentSelected, safeVal, currentSubtotal);
+
+    setForm(prev => ({
+      ...prev,
+      customDiscountValue: safeVal,
+      selectedDiscountIds: currentSelected,
+      discountsApplied: validDiscounts,
+      discount: totalDiscount,
+      discountId: currentSelected.join(','),
+      discountCode: validDiscounts.map(d => d.code).join(' + '),
+      discountValue: totalDiscount,
+      discountType: validDiscounts.length > 1 ? 'multi' : (validDiscounts[0]?.type || 'none')
+    }));
+  };
+
+  const handleSelectDiscount = (dId: string) => {
+    if (!dId) {
+      setForm(prev => ({
+        ...prev,
+        selectedDiscountIds: [],
+        discountsApplied: [],
+        discountId: '',
+        discountCode: '',
+        discountType: 'none',
+        discountValue: 0,
+        discount: 0
+      }));
+      return;
+    }
+    handleToggleDiscount(dId);
+  };
+
+  const handleCustomDiscountChange = (val: number) => {
+    handleCustomDiscountAmountChange(val);
+  };
+
+  const handleOpenAdd = () => {
+    setEditWoItem(null);
+    const initialService = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
+    const defaultCustId = customers[0]?.id || '';
+    const custUnits = units.filter((u: any) => u.customerId === defaultCustId);
+    const installSrv = serviceTypes.find((s: any) => s.category === 'Instalasi' || s.name.toLowerCase().includes('instalasi')) || { name: 'Instalasi AC Baru', defaultFee: 350000, warrantyDays: 90 };
+
+    if (custUnits.length === 0) {
+      setIsBuyingNewUnit(true);
+      setPurchasedUnitServices([installSrv.name]);
+      const firstAcItem = inventory.find((i: any) => i.category === 'AC Baru' || i.category === 'AC Second');
+      let initialPartsUsed: any[] = [];
+      let initialPartsFee = 0;
+      if (firstAcItem) {
+        setSelectedInventoryUnitId(firstAcItem.id);
+        const isSec = firstAcItem.category === 'AC Second';
+        setPurchasedUnitCondition(isSec ? 'second' : 'baru');
+        setPurchasedUnitWarrantyDays(isSec ? 90 : 365);
+        if (firstAcItem.name.toLowerCase().includes('daikin')) setPurchasedUnitBrand('Daikin');
+        else if (firstAcItem.name.toLowerCase().includes('panasonic')) setPurchasedUnitBrand('Panasonic');
+        else if (firstAcItem.name.toLowerCase().includes('sharp')) setPurchasedUnitBrand('Sharp');
+        else if (firstAcItem.name.toLowerCase().includes('lg')) setPurchasedUnitBrand('LG');
+        setPurchasedUnitModel(firstAcItem.name);
+        initialPartsUsed = [{
+          partId: firstAcItem.id,
+          code: firstAcItem.code,
+          name: firstAcItem.name,
+          category: firstAcItem.category,
+          unit: firstAcItem.unit || 'Unit',
+          qty: 1,
+          price: Number(firstAcItem.sellPrice) || 0
+        }];
+        initialPartsFee = Number(firstAcItem.sellPrice) || 0;
+      } else {
+        setSelectedInventoryUnitId('');
+      }
+
+      setForm({
+        customerId: defaultCustId,
+        unitId: '',
+        selectedUnits: [],
+        jobTypes: [installSrv.name],
+        complaint: 'Pelanggan membeli unit AC baru di Coolpro & meminta instalasi pemasangan baru.',
+        diagnosis: '',
+        serviceFee: installSrv.defaultFee,
+        partsUsed: initialPartsUsed,
+        partsFee: initialPartsFee,
+        selectedDiscountIds: [],
+        customDiscountValue: 0,
+        discountsApplied: [],
+        discountId: '',
+        discountCode: '',
+        discountType: 'none',
+        discountValue: 0,
+        discount: 0,
+        status: 'Terjadwal',
+        warrantyDays: getServiceWarrantyDays(installSrv),
+        technicianId: technicians.find((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair')?.id || technicians[0]?.id || '',
+        helperId: '',
+        scheduleDate: currentToday,
+        startTime: '09:00',
+        endTime: '11:00',
+        adminNotes: ''
+      });
+    } else {
+      setIsBuyingNewUnit(false);
+      setSelectedInventoryUnitId('');
+      const initialSelectedUnits = [{
+        unitId: custUnits[0].id,
+        serviceNames: [initialService.name],
+        serviceFee: initialService.defaultFee,
+        notes: ''
+      }];
+      const totalFee = initialSelectedUnits.reduce((acc: number, u: any) => acc + (u.serviceFee || 0), 0) || initialService.defaultFee;
+
+      setForm({
+        customerId: defaultCustId,
+        unitId: custUnits[0]?.id || '',
+        selectedUnits: initialSelectedUnits,
+        jobTypes: [initialService.name],
+        complaint: '',
+        diagnosis: '',
+        serviceFee: totalFee,
+        partsUsed: [],
+        partsFee: 0,
+        selectedDiscountIds: [],
+        customDiscountValue: 0,
+        discountsApplied: [],
+        discountId: '',
+        discountCode: '',
+        discountType: 'none',
+        discountValue: 0,
+        discount: 0,
+        status: 'Terjadwal',
+        warrantyDays: getServiceWarrantyDays(initialService),
+        technicianId: technicians.find((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair')?.id || technicians[0]?.id || '',
+        helperId: '',
+        scheduleDate: currentToday,
+        startTime: '09:00',
+        endTime: '11:00',
+        adminNotes: ''
+      });
+    }
+    setSelectedPartIdToAdd(inventory[0]?.id || '');
+    setSelectedPartQtyToAdd(1);
+    setShowNewUnitForm(false);
+    setShowModal(true);
+  };
+
+  const handleOpenEdit = (wo: any) => {
+    setEditWoItem(wo);
+    setIsBuyingNewUnit(false);
+    setSelectedInventoryUnitId('');
+    const custUnits = units.filter((u: any) => u.customerId === wo.customerId);
+    let parsedSelectedUnits: any[] = [];
+    if (wo.units && Array.isArray(wo.units) && wo.units.length > 0) {
+      parsedSelectedUnits = wo.units.map((u: any) => ({
+        unitId: u.unitId,
+        serviceNames: u.serviceNames && u.serviceNames.length > 0 ? u.serviceNames : (wo.jobTypes || [wo.jobType || 'Cuci AC']),
+        serviceFee: u.serviceFee || 0,
+        notes: u.notes || ''
+      }));
+    } else {
+      const resolvedUId = wo.unitId || custUnits[0]?.id || '';
+      const jTypes = wo.jobTypes && wo.jobTypes.length > 0 ? wo.jobTypes : (wo.jobType ? [wo.jobType] : [serviceTypes[0]?.name || 'Cuci AC']);
+      parsedSelectedUnits = [{
+        unitId: resolvedUId,
+        serviceNames: jTypes,
+        serviceFee: wo.serviceFee || 150000,
+        notes: ''
+      }];
+    }
+
+    const allJobs = Array.from(new Set(parsedSelectedUnits.flatMap((u: any) => u.serviceNames)));
+    const existingParts = wo.partsUsed && Array.isArray(wo.partsUsed) ? wo.partsUsed : [];
+    const pFee = wo.partsFee || existingParts.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+
+    const existingDiscount = Number(wo.discount) || 0;
+    let initSelectedDiscountIds: string[] = [];
+    let initCustomVal = 0;
+    let initDiscountsApplied: any[] = [];
+
+    if (wo.discountsApplied && Array.isArray(wo.discountsApplied) && wo.discountsApplied.length > 0) {
+      initDiscountsApplied = wo.discountsApplied;
+      initSelectedDiscountIds = wo.discountsApplied.map((d: any) => d.id);
+      const customItem = wo.discountsApplied.find((d: any) => d.id === 'custom');
+      if (customItem) initCustomVal = Number(customItem.value) || 0;
+    } else if (wo.discountId) {
+      const ids = String(wo.discountId).split(',').filter(Boolean);
+      initSelectedDiscountIds = ids;
+      if (ids.includes('custom')) {
+        initCustomVal = Number(wo.discountValue) || existingDiscount;
+      }
+    } else if (existingDiscount > 0) {
+      initSelectedDiscountIds = ['custom'];
+      initCustomVal = existingDiscount;
+    }
+
+    const hasSavedWarranty = wo.warrantyDays !== undefined && wo.warrantyDays !== null && wo.warrantyDays !== '' && !Number.isNaN(Number(wo.warrantyDays));
+    let derivedWarranty = 30;
+    if (allJobs.length > 0) {
+      let maxW: number | null = null;
+      allJobs.forEach((name: string) => {
+        const match = serviceTypes.find((s: any) => s.name === name);
+        const srvD = getServiceWarrantyDays(match);
+        if (maxW === null || srvD > maxW) maxW = srvD;
+      });
+      if (maxW !== null) derivedWarranty = maxW;
+    }
+
+    setForm({
+      customerId: wo.customerId,
+      unitId: parsedSelectedUnits[0]?.unitId || wo.unitId || '',
+      selectedUnits: parsedSelectedUnits,
+      jobTypes: allJobs.length > 0 ? allJobs : (wo.jobTypes || [wo.jobType || 'Cuci AC']),
+      complaint: wo.complaint || '',
+      diagnosis: wo.diagnosis || '',
+      serviceFee: wo.serviceFee || 150000,
+      partsUsed: existingParts,
+      partsFee: pFee,
+      selectedDiscountIds: initSelectedDiscountIds,
+      customDiscountValue: initCustomVal,
+      discountsApplied: initDiscountsApplied,
+      discountId: initSelectedDiscountIds.join(','),
+      discountCode: wo.discountCode || '',
+      discountType: wo.discountType || (initSelectedDiscountIds.length > 1 ? 'multi' : 'none'),
+      discountValue: wo.discountValue || existingDiscount,
+      discount: existingDiscount,
+      status: wo.status || 'Terjadwal',
+      warrantyDays: hasSavedWarranty ? Number(wo.warrantyDays) : derivedWarranty,
+      technicianId: wo.technicianId,
+      helperId: wo.helperId || '',
+      scheduleDate: wo.scheduleDate || currentToday,
+      startTime: wo.startTime || '09:00',
+      endTime: wo.endTime || '11:00',
+      adminNotes: wo.adminNotes || ''
+    });
+    setSelectedPartIdToAdd(inventory[0]?.id || '');
+    setSelectedPartQtyToAdd(1);
+    setShowNewUnitForm(false);
+    setShowModal(true);
+  };
+
+  const handleAddPartToWo = () => {
+    if (!selectedPartIdToAdd) {
+      showToast('Pilih suku cadang terlebih dahulu!', 'error');
+      return;
+    }
+    const invItem = inventory.find((item: any) => item.id === selectedPartIdToAdd);
+    if (!invItem) {
+      showToast('Suku cadang tidak ditemukan dalam inventaris!', 'error');
+      return;
+    }
+    const qty = Number(selectedPartQtyToAdd) || 1;
+    if (qty <= 0) {
+      showToast('Jumlah suku cadang harus lebih dari 0!', 'error');
+      return;
+    }
+
+    const existingInForm = form.partsUsed.find((p: any) => p.partId === invItem.id);
+    const currentInFormQty = existingInForm ? Number(existingInForm.qty) || 0 : 0;
+    const totalRequestedQty = currentInFormQty + qty;
+
+    // Check available stock (in edit mode, consider previously allocated qty in editWoItem)
+    const previouslyAllocated = editWoItem?.partsUsed?.find((p: any) => p.partId === invItem.id)?.qty || 0;
+    const effectiveStockAvailable = invItem.stock + previouslyAllocated;
+
+    if (totalRequestedQty > effectiveStockAvailable) {
+      showToast(`Stok tidak mencukupi! Stok ${invItem.name} yang tersedia saat ini hanya ${invItem.stock} ${invItem.unit}.`, 'error');
+      return;
+    }
+
+    let updatedPartsUsed: any[] = [];
+    if (existingInForm) {
+      updatedPartsUsed = form.partsUsed.map((p: any) => {
+        if (p.partId === invItem.id) {
+          return {
+            ...p,
+            qty: totalRequestedQty
+          };
+        }
+        return p;
+      });
+    } else {
+      updatedPartsUsed = [
+        ...form.partsUsed,
+        {
+          partId: invItem.id,
+          code: invItem.code,
+          name: invItem.name,
+          category: invItem.category,
+          unit: invItem.unit,
+          qty: qty,
+          price: Number(invItem.sellPrice) || 0
+        }
+      ];
+    }
+
+    const newPartsFee = updatedPartsUsed.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+
+    setForm(prev => ({
+      ...prev,
+      partsUsed: updatedPartsUsed,
+      partsFee: newPartsFee
+    }));
+
+    setSelectedPartQtyToAdd(1);
+    showToast(`${invItem.name} (${qty} ${invItem.unit}) ditambahkan ke rincian WO!`);
+  };
+
+  const handleRemovePartFromWo = (partId: string) => {
+    const updatedPartsUsed = form.partsUsed.filter((p: any) => p.partId !== partId);
+    const newPartsFee = updatedPartsUsed.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+
+    setForm(prev => ({
+      ...prev,
+      partsUsed: updatedPartsUsed,
+      partsFee: newPartsFee
+    }));
+  };
+
+  const handleCustomerChangeInForm = (newCustId: string) => {
+    const custUnits = units.filter((u: any) => u.customerId === newCustId);
+    const initialService = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
+    const installSrv = serviceTypes.find((s: any) => s.category === 'Instalasi' || s.name.toLowerCase().includes('instalasi')) || { name: 'Instalasi AC Baru', defaultFee: 350000, warrantyDays: 90 };
+
+    if (custUnits.length === 0) {
+      setIsBuyingNewUnit(true);
+      setPurchasedUnitServices([installSrv.name]);
+      const firstAcItem = inventory.find((i: any) => i.category === 'AC Baru' || i.category === 'AC Second');
+      let initialPartsUsed: any[] = [];
+      let initialPartsFee = 0;
+      if (firstAcItem) {
+        setSelectedInventoryUnitId(firstAcItem.id);
+        const isSec = firstAcItem.category === 'AC Second';
+        setPurchasedUnitCondition(isSec ? 'second' : 'baru');
+        setPurchasedUnitWarrantyDays(isSec ? 90 : 365);
+        if (firstAcItem.name.toLowerCase().includes('daikin')) setPurchasedUnitBrand('Daikin');
+        else if (firstAcItem.name.toLowerCase().includes('panasonic')) setPurchasedUnitBrand('Panasonic');
+        else if (firstAcItem.name.toLowerCase().includes('sharp')) setPurchasedUnitBrand('Sharp');
+        else if (firstAcItem.name.toLowerCase().includes('lg')) setPurchasedUnitBrand('LG');
+        setPurchasedUnitModel(firstAcItem.name);
+        initialPartsUsed = [{
+          partId: firstAcItem.id,
+          code: firstAcItem.code,
+          name: firstAcItem.name,
+          category: firstAcItem.category,
+          unit: firstAcItem.unit || 'Unit',
+          qty: 1,
+          price: Number(firstAcItem.sellPrice) || 0
+        }];
+        initialPartsFee = Number(firstAcItem.sellPrice) || 0;
+      } else {
+        setSelectedInventoryUnitId('');
+      }
+
+      setForm(prev => ({
+        ...prev,
+        customerId: newCustId,
+        unitId: '',
+        selectedUnits: [],
+        jobTypes: [installSrv.name],
+        complaint: 'Pelanggan membeli unit AC baru di Coolpro & meminta instalasi pemasangan baru.',
+        serviceFee: installSrv.defaultFee,
+        partsUsed: initialPartsUsed,
+        partsFee: initialPartsFee,
+        warrantyDays: getServiceWarrantyDays(installSrv)
+      }));
+    } else {
+      setIsBuyingNewUnit(false);
+      setSelectedInventoryUnitId('');
+      const newSelectedUnits = [{
+        unitId: custUnits[0].id,
+        serviceNames: [initialService.name],
+        serviceFee: initialService.defaultFee,
+        notes: ''
+      }];
+      const totalFee = newSelectedUnits.reduce((acc: number, u: any) => acc + (u.serviceFee || 0), 0);
+
+      // Remove any AC unit item from partsUsed if switching to existing unit
+      const nonAcParts = form.partsUsed.filter((p: any) => p.category !== 'AC Baru' && p.category !== 'AC Second');
+      const nonAcFee = nonAcParts.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+
+      setForm(prev => ({
+        ...prev,
+        customerId: newCustId,
+        unitId: custUnits[0]?.id || '',
+        selectedUnits: newSelectedUnits,
+        jobTypes: [initialService.name],
+        serviceFee: totalFee > 0 ? totalFee : initialService.defaultFee,
+        partsUsed: nonAcParts,
+        partsFee: nonAcFee,
+        warrantyDays: getServiceWarrantyDays(initialService)
+      }));
+    }
+  };
+
+  const handleSelectInventoryUnit = (itemId: string) => {
+    setSelectedInventoryUnitId(itemId);
+    if (!itemId) {
+      // Remove AC unit from partsUsed
+      const updatedParts = form.partsUsed.filter((p: any) => p.category !== 'AC Baru' && p.category !== 'AC Second');
+      const newFee = updatedParts.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+      setForm(prev => ({ ...prev, partsUsed: updatedParts, partsFee: newFee }));
+      return;
+    }
+    const invItem = inventory.find((i: any) => i.id === itemId);
+    if (!invItem) return;
+
+    const isSecond = invItem.category === 'AC Second';
+    setPurchasedUnitCondition(isSecond ? 'second' : 'baru');
+    setPurchasedUnitWarrantyDays(isSecond ? 90 : 365);
+    setPurchasedUnitModel(invItem.name);
+
+    if (invItem.name.toLowerCase().includes('daikin')) setPurchasedUnitBrand('Daikin');
+    else if (invItem.name.toLowerCase().includes('panasonic')) setPurchasedUnitBrand('Panasonic');
+    else if (invItem.name.toLowerCase().includes('sharp')) setPurchasedUnitBrand('Sharp');
+    else if (invItem.name.toLowerCase().includes('lg')) setPurchasedUnitBrand('LG');
+    else if (invItem.name.toLowerCase().includes('gree')) setPurchasedUnitBrand('Gree');
+
+    if (invItem.name.toLowerCase().includes('0.5 pk') || invItem.name.toLowerCase().includes('1/2 pk')) setPurchasedUnitPk('0.5 PK');
+    else if (invItem.name.toLowerCase().includes('0.75 pk') || invItem.name.toLowerCase().includes('3/4 pk')) setPurchasedUnitPk('0.75 PK');
+    else if (invItem.name.toLowerCase().includes('1.5 pk')) setPurchasedUnitPk('1.5 PK');
+    else if (invItem.name.toLowerCase().includes('2 pk')) setPurchasedUnitPk('2 PK');
+    else if (invItem.name.toLowerCase().includes('1 pk')) setPurchasedUnitPk('1 PK');
+
+    // Replace or add AC unit in partsUsed
+    const withoutAc = form.partsUsed.filter((p: any) => p.category !== 'AC Baru' && p.category !== 'AC Second');
+    const updatedPartsUsed = [
+      ...withoutAc,
+      {
+        partId: invItem.id,
+        code: invItem.code,
+        name: invItem.name,
+        category: invItem.category,
+        unit: invItem.unit || 'Unit',
+        qty: 1,
+        price: Number(invItem.sellPrice) || 0
+      }
+    ];
+    const newPartsFee = updatedPartsUsed.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+
+    setForm(prev => ({
+      ...prev,
+      partsUsed: updatedPartsUsed,
+      partsFee: newPartsFee
+    }));
+    showToast(`${invItem.name} dipilih! Otomatis masuk ke rincian invoice & stok suku cadang.`);
+  };
+
+  const syncFormTotals = (
+    selectedUnitsList: any[],
+    buyingNewMode: boolean,
+    purchasedServicesList: string[]
+  ) => {
+    const existingFee = selectedUnitsList.reduce((acc: number, u: any) => acc + (Number(u.serviceFee) || 0), 0);
+    let purchasedFee = 0;
+    if (buyingNewMode) {
+      purchasedServicesList.forEach(sName => {
+        const sObj = serviceTypes.find((s: any) => s.name === sName);
+        purchasedFee += (sObj?.defaultFee || 350000);
+      });
+    }
+    const combinedFee = existingFee + purchasedFee;
+    const allJobs = Array.from(
+      new Set([
+        ...(buyingNewMode ? purchasedServicesList : []),
+        ...selectedUnitsList.flatMap((u: any) => u.serviceNames || [])
+      ])
+    );
+    let maxWarranty: number | null = null;
+    allJobs.forEach((name: string) => {
+      const match = serviceTypes.find((s: any) => s.name === name);
+      const srvDays = getServiceWarrantyDays(match);
+      if (maxWarranty === null || srvDays > maxWarranty) {
+        maxWarranty = srvDays;
+      }
+    });
+    return { combinedFee, allJobs, maxWarranty: maxWarranty !== null ? maxWarranty : 0 };
+  };
+
+  const handleSwitchUnitMode = (buyingNew: boolean) => {
+    if (buyingNew) {
+      const installSrv = serviceTypes.find((s: any) => s.category === 'Instalasi' || s.name.toLowerCase().includes('instalasi')) || { name: 'Instalasi AC Baru', defaultFee: 350000 };
+      const nextServices = purchasedUnitServices.length > 0 ? purchasedUnitServices : [installSrv.name];
+      if (purchasedUnitServices.length === 0) {
+        setPurchasedUnitServices(nextServices);
+      }
+      setIsBuyingNewUnit(true);
+      const { combinedFee, allJobs, maxWarranty } = syncFormTotals(form.selectedUnits, true, nextServices);
+      setForm(prev => ({
+        ...prev,
+        jobTypes: allJobs,
+        serviceFee: combinedFee,
+        warrantyDays: maxWarranty
+      }));
+    } else {
+      setIsBuyingNewUnit(false);
+      // Remove auto-added AC unit from partsUsed if user switches back to registered units only
+      const nonAcParts = form.partsUsed.filter((p: any) => p.category !== 'AC Baru' && p.category !== 'AC Second');
+      const nonAcFee = nonAcParts.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+      setSelectedInventoryUnitId('');
+      const { combinedFee, allJobs, maxWarranty } = syncFormTotals(form.selectedUnits, false, purchasedUnitServices);
+      setForm(prev => ({
+        ...prev,
+        jobTypes: allJobs,
+        serviceFee: combinedFee,
+        partsUsed: nonAcParts,
+        partsFee: nonAcFee,
+        warrantyDays: maxWarranty
+      }));
+    }
+  };
+
+  const handleClearRegisteredUnitsChecklist = () => {
+    const { combinedFee, allJobs, maxWarranty } = syncFormTotals([], isBuyingNewUnit, purchasedUnitServices);
+    setForm(prev => ({
+      ...prev,
+      unitId: '',
+      selectedUnits: [],
+      jobTypes: allJobs,
+      serviceFee: combinedFee,
+      warrantyDays: maxWarranty
+    }));
+    showToast('Checklist & layanan unit yang sudah terdaftar berhasil dikosongkan.', 'info');
+  };
+
+  const handleTogglePurchasedUnitService = (srvName: string) => {
+    let updated = [...purchasedUnitServices];
+    if (updated.includes(srvName)) {
+      if (updated.length === 1 && form.selectedUnits.length === 0) {
+        showToast('Pilih minimal 1 jasa layanan untuk unit AC yang dibeli!', 'error');
+        return;
+      }
+      updated = updated.filter(s => s !== srvName);
+    } else {
+      updated.push(srvName);
+    }
+    setPurchasedUnitServices(updated);
+
+    const { combinedFee, allJobs, maxWarranty } = syncFormTotals(form.selectedUnits, true, updated);
+    setForm(prev => ({
+      ...prev,
+      jobTypes: allJobs,
+      serviceFee: combinedFee,
+      warrantyDays: maxWarranty
+    }));
+  };
+
+  const handleToggleUnitSelection = (unitId: string) => {
+    const isCurrentlySelected = form.selectedUnits.some((su: any) => su.unitId === unitId);
+    let updatedSelectedUnits = [...form.selectedUnits];
+
+    if (isCurrentlySelected) {
+      updatedSelectedUnits = updatedSelectedUnits.filter((su: any) => su.unitId !== unitId);
+    } else {
+      const defaultSrv = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
+      updatedSelectedUnits.push({
+        unitId,
+        serviceNames: [defaultSrv.name],
+        serviceFee: defaultSrv.defaultFee,
+        notes: ''
+      });
+    }
+
+    const { combinedFee, allJobs, maxWarranty } = syncFormTotals(updatedSelectedUnits, isBuyingNewUnit, purchasedUnitServices);
+
+    setForm(prev => ({
+      ...prev,
+      unitId: updatedSelectedUnits[0]?.unitId || '',
+      selectedUnits: updatedSelectedUnits,
+      jobTypes: allJobs,
+      serviceFee: combinedFee,
+      warrantyDays: maxWarranty
+    }));
+  };
+
+  const handleToggleServiceForUnit = (unitId: string, srvName: string) => {
+    const unitIndex = form.selectedUnits.findIndex((su: any) => su.unitId === unitId);
+    if (unitIndex === -1) return;
+
+    const unitItem = form.selectedUnits[unitIndex];
+    let updatedServices = [...unitItem.serviceNames];
+
+    if (updatedServices.includes(srvName)) {
+      updatedServices = updatedServices.filter((s: string) => s !== srvName);
+    } else {
+      updatedServices.push(srvName);
+    }
+
+    let updatedSelectedUnits = [...form.selectedUnits];
+    if (updatedServices.length === 0) {
+      // Unchecking the last service clears & unchecks this registered unit
+      updatedSelectedUnits = updatedSelectedUnits.filter((su: any) => su.unitId !== unitId);
+    } else {
+      let unitFee = 0;
+      updatedServices.forEach((sName: string) => {
+        const sObj = serviceTypes.find((s: any) => s.name === sName);
+        if (sObj) unitFee += sObj.defaultFee;
+      });
+      updatedSelectedUnits[unitIndex] = {
+        ...unitItem,
+        serviceNames: updatedServices,
+        serviceFee: unitFee
+      };
+    }
+
+    const { combinedFee, allJobs, maxWarranty } = syncFormTotals(updatedSelectedUnits, isBuyingNewUnit, purchasedUnitServices);
+
+    setForm(prev => ({
+      ...prev,
+      unitId: updatedSelectedUnits[0]?.unitId || '',
+      selectedUnits: updatedSelectedUnits,
+      jobTypes: allJobs,
+      serviceFee: combinedFee,
+      warrantyDays: maxWarranty
+    }));
+  };
+
+  const handleUpdateUnitNotes = (unitId: string, notes: string) => {
+    setForm(prev => ({
+      ...prev,
+      selectedUnits: prev.selectedUnits.map((su: any) => su.unitId === unitId ? { ...su, notes } : su)
+    }));
+  };
+
+  const handleAddNewUnitToCustomer = () => {
+    if (!newUnitBrand.trim()) {
+      showToast('Masukkan merek AC terlebih dahulu!', 'error');
+      return;
+    }
+    const newUnitId = generateUniqueTimestampId(units, 'UNIT', 6);
+    const newUnitObj = {
+      id: newUnitId,
+      customerId: form.customerId,
+      brand: newUnitBrand.trim(),
+      model: newUnitModel.trim() || 'Standard',
+      type: newUnitType || 'Split Wall',
+      pk: newUnitPk || '1 PK',
+      serialNo: `SN-${Date.now().toString().slice(-6)}`,
+      location: newUnitLocation.trim() || 'Ruangan',
+      installDate: currentToday,
+      warrantyStatus: 'Aktif',
+      warrantyExpiry: '2028-01-01',
+      notes: 'Ditambahkan via Work Order'
+    };
+
+    if (setUnits) {
+      setUnits((prev: any[]) => {
+        const updated = [...prev, newUnitObj];
+        try {
+          localStorage.setItem('coolpro_units', JSON.stringify(updated));
+        } catch (e) {}
+        return updated;
+      });
+    }
+
+    const defaultSrv = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
+    const updatedSelectedUnits = [
+      ...form.selectedUnits,
+      {
+        unitId: newUnitId,
+        serviceNames: [defaultSrv.name],
+        serviceFee: defaultSrv.defaultFee,
+        notes: ''
+      }
+    ];
+
+    const { combinedFee, allJobs, maxWarranty } = syncFormTotals(
+      updatedSelectedUnits,
+      isBuyingNewUnit,
+      purchasedUnitServices
+    );
+
+    setForm(prev => ({
+      ...prev,
+      unitId: updatedSelectedUnits[0]?.unitId || '',
+      selectedUnits: updatedSelectedUnits,
+      jobTypes: allJobs,
+      serviceFee: combinedFee,
+      warrantyDays: maxWarranty
+    }));
+
+    setShowNewUnitForm(false);
+    setNewUnitBrand('Daikin');
+    setNewUnitModel('');
+    setNewUnitLocation('Kamar Tamu');
+    showToast(`Unit AC ${newUnitObj.brand} (${newUnitObj.location}) berhasil didaftarkan dan dipilih!`);
+  };
+
+  const handleSaveWO = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if ((!form.selectedUnits || form.selectedUnits.length === 0) && !isBuyingNewUnit) {
+      showToast('Pilih minimal 1 Unit AC pelanggan atau aktifkan opsi Pembelian Unit AC di Kita!', 'error');
+      return;
+    }
+
+    let effectiveSelectedUnits = [...form.selectedUnits];
+    let primaryUnitId = form.selectedUnits[0]?.unitId || form.unitId || '';
+    let pendingNewPurchasedUnitObj: any = null;
+
+    // Prepare newly purchased unit details if buying new unit from Coolpro
+    if (isBuyingNewUnit) {
+      const newUnitId = generateUniqueTimestampId(units, 'UNIT', 6);
+      const chosenInvUnit = inventory.find((i: any) => i.id === selectedInventoryUnitId);
+      const isSecond = purchasedUnitCondition === 'second' || chosenInvUnit?.category === 'AC Second';
+      const effectiveWarrantyDays = isSecond ? 90 : (purchasedUnitWarrantyDays || 365);
+      
+      const expDate = new Date();
+      expDate.setDate(expDate.getDate() + effectiveWarrantyDays);
+      const warrantyExpStr = expDate.toISOString().split('T')[0];
+
+      pendingNewPurchasedUnitObj = {
+        id: newUnitId,
+        customerId: form.customerId,
+        brand: purchasedUnitBrand.trim() || (chosenInvUnit ? chosenInvUnit.name.split(' ')[2] : 'Daikin'),
+        model: purchasedUnitModel.trim() || (chosenInvUnit ? chosenInvUnit.name : 'Split Wall Inverter'),
+        type: purchasedUnitType || 'Split Wall',
+        pk: purchasedUnitPk || '1 PK',
+        serialNo: purchasedUnitSerial.trim() || `SN-CP-${Date.now().toString().slice(-6)}`,
+        location: purchasedUnitLocation.trim() || 'Ruangan',
+        installDate: form.scheduleDate || currentToday,
+        warrantyStatus: 'Aktif',
+        warrantyExpiry: warrantyExpStr,
+        isPurchasedFromStore: true,
+        purchaseSource: 'Beli di Coolpro AC',
+        purchaseCategory: isSecond ? 'AC Second' : 'AC Baru',
+        inventoryItemId: selectedInventoryUnitId || '',
+        status: 'Aktif',
+        notes: `Dibeli di Coolpro AC (${chosenInvUnit ? chosenInvUnit.name : purchasedUnitBrand}) - Pemasangan & Garansi Resmi.`
+      };
+
+      let purchasedSrvFee = 0;
+      purchasedUnitServices.forEach(sName => {
+        const sObj = serviceTypes.find((s: any) => s.name === sName);
+        purchasedSrvFee += (sObj?.defaultFee || 350000);
+      });
+
+      const purchasedUnitItem = {
+        unitId: newUnitId,
+        serviceNames: purchasedUnitServices.length > 0 ? purchasedUnitServices : ['Instalasi AC Baru'],
+        serviceFee: purchasedSrvFee > 0 ? purchasedSrvFee : 350000,
+        notes: `Pembelian Unit AC ${isSecond ? 'Second' : 'Baru'} di Coolpro AC & Pemasangan`
+      };
+
+      effectiveSelectedUnits = [purchasedUnitItem, ...effectiveSelectedUnits];
+      primaryUnitId = newUnitId;
+    }
+
+    const tech = technicians.find((t: any) => t.id === form.technicianId);
+    const allServices = Array.from(new Set(effectiveSelectedUnits.flatMap((u: any) => u.serviceNames)));
+    const hasRepair = allServices.some((j: string) => j.toLowerCase().includes('perbaikan') || j.toLowerCase().includes('repair') || j.toLowerCase().includes('instalasi') || j.toLowerCase().includes('bongkar'));
+    if (tech && (tech.roleType?.includes('Cuci') || tech.specialty === 'cuci') && hasRepair) {
+      showToast(`Aturan Spesialisasi Dilanggar: Teknisi ${tech.name} adalah Teknisi Spesialis Cuci dan hanya boleh ditugaskan untuk layanan Cuci AC / Perawatan Berkala!`, 'error');
+      return;
+    }
+
+    const excludeId = editWoItem ? editWoItem.id : null;
+    const conflict = checkScheduleConflict(form.technicianId, form.scheduleDate, form.startTime, form.endTime, excludeId);
+    if (conflict) {
+      showToast(`Jadwal Bentrok: Teknisi ${tech?.name} sudah memiliki tugas pada jam yang sama (${conflict.startTime} - ${conflict.endTime})!`, 'error');
+      return;
+    }
+
+    // All validations passed: register the newly purchased AC unit into customer's unit database
+    if (pendingNewPurchasedUnitObj && setUnits) {
+      setUnits((prev: any[]) => {
+        const updated = [...prev, pendingNewPurchasedUnitObj];
+        try {
+          localStorage.setItem('coolpro_units', JSON.stringify(updated));
+        } catch (e) {}
+        return updated;
+      });
+    }
+
+    const totalSrvFee = effectiveSelectedUnits.reduce((acc: number, u: any) => acc + (Number(u.serviceFee) || 0), 0);
+    const finalPartsFee = form.partsUsed.reduce((acc: number, p: any) => acc + ((Number(p.qty) || 0) * (Number(p.price) || 0)), 0);
+    const subtotalCost = totalSrvFee + finalPartsFee;
+
+    // Calculate applied discounts (supports single, multiple coupons, and custom manual discounts)
+    const multiDiscResult = calculateMultiDiscounts(
+      form.selectedDiscountIds || [],
+      form.customDiscountValue || 0,
+      subtotalCost
+    );
+    const finalDiscountToApply = multiDiscResult.totalDiscount;
+    const finalTotalCost = multiDiscResult.grandTotal;
+    const finalDiscountsApplied = multiDiscResult.validDiscounts;
+    const finalDiscountCode = finalDiscountsApplied.map(d => d.code).join(' + ') || form.discountCode || '';
+
+    // Deduct / synchronize stock with inventory
+    if (setInventory) {
+      setInventory((prevInv: any[]) => {
+        const oldParts = editWoItem?.partsUsed || [];
+        const newParts = form.partsUsed || [];
+        const updated = prevInv.map(invItem => {
+          const oldUsed = oldParts.find((p: any) => p.partId === invItem.id || p.code === invItem.code);
+          const newUsed = newParts.find((p: any) => p.partId === invItem.id || p.code === invItem.code);
+          const oldQty = oldUsed ? Number(oldUsed.qty) || 0 : 0;
+          const newQty = newUsed ? Number(newUsed.qty) || 0 : 0;
+          const stockDiff = oldQty - newQty;
+          return {
+            ...invItem,
+            stock: Math.max(0, invItem.stock + stockDiff)
+          };
+        });
+        try {
+          localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
+        } catch (e) {}
+        return updated;
+      });
+    }
+
+    const resolvedWarrantyToSave =
+      form.warrantyDays !== '' &&
+      form.warrantyDays !== undefined &&
+      form.warrantyDays !== null &&
+      !Number.isNaN(Number(form.warrantyDays))
+        ? Math.max(0, Number(form.warrantyDays))
+        : syncFormTotals(effectiveSelectedUnits, isBuyingNewUnit, purchasedUnitServices).maxWarranty;
+
+    if (editWoItem) {
+      const targetStatus = form.status || editWoItem.status || 'Terjadwal';
+      const updatedWoItem = {
+        ...editWoItem,
+        ...form,
+        unitId: primaryUnitId,
+        units: effectiveSelectedUnits,
+        jobTypes: allServices,
+        jobType: allServices.join(', '),
+        serviceFee: totalSrvFee,
+        partsUsed: form.partsUsed,
+        partsFee: finalPartsFee,
+        selectedDiscountIds: form.selectedDiscountIds || [],
+        customDiscountValue: form.customDiscountValue || 0,
+        discountsApplied: finalDiscountsApplied,
+        discount: finalDiscountToApply,
+        discountId: (form.selectedDiscountIds || []).join(','),
+        discountCode: finalDiscountCode,
+        discountType: finalDiscountsApplied.length > 1 ? 'multi' : (finalDiscountsApplied[0]?.type || 'none'),
+        discountValue: finalDiscountsApplied.length === 1 ? finalDiscountsApplied[0].value : finalDiscountToApply,
+        totalCost: finalTotalCost,
+        status: targetStatus,
+        warrantyDays: resolvedWarrantyToSave
+      };
+
+      const updatedWos = workOrders.map((w: any) => {
+        if (w.id === editWoItem.id) {
+          return updatedWoItem;
+        }
+        return w;
+      });
+      setWorkOrders(updatedWos);
+      try {
+        localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
+      } catch (e) {}
+
+      // If status is 'Selesai', automatically create or update the official invoice!
+      if (targetStatus === 'Selesai') {
+        const updatedInvs = syncInvoiceForCompletedWo(updatedWoItem, invoices, currentToday);
+        if (setInvoices) {
+          setInvoices(updatedInvs);
+        }
+      }
+
+      setShowModal(false);
+      showToast(targetStatus === 'Selesai' 
+        ? `Work Order berhasil disimpan sebagai Selesai! Invoice resmi INV-2026-${editWoItem.id.replace('WO-', '')} otomatis diterbitkan dan tersimpan.` 
+        : 'Work Order berhasil diperbarui dengan rincian unit, suku cadang & multi-diskon!'
+      );
+    } else {
+      const rawDate = (form.scheduleDate || currentToday).replace(/-/g, '');
+      const targetStatus = form.status || 'Terjadwal';
+      const newWo = {
+        id: generateNextWoId(workOrders, rawDate),
+        orderDate: currentToday,
+        ...form,
+        unitId: primaryUnitId,
+        units: effectiveSelectedUnits,
+        jobTypes: allServices,
+        jobType: allServices.join(', '),
+        serviceFee: totalSrvFee,
+        partsUsed: form.partsUsed,
+        partsFee: finalPartsFee,
+        selectedDiscountIds: form.selectedDiscountIds || [],
+        customDiscountValue: form.customDiscountValue || 0,
+        discountsApplied: finalDiscountsApplied,
+        discount: finalDiscountToApply,
+        discountId: (form.selectedDiscountIds || []).join(','),
+        discountCode: finalDiscountCode,
+        discountType: finalDiscountsApplied.length > 1 ? 'multi' : (finalDiscountsApplied[0]?.type || 'none'),
+        discountValue: finalDiscountsApplied.length === 1 ? finalDiscountsApplied[0].value : finalDiscountToApply,
+        totalCost: finalTotalCost,
+        status: targetStatus,
+        isNewUnitPurchase: isBuyingNewUnit,
+        purchasedUnitId: isBuyingNewUnit ? primaryUnitId : undefined,
+        rating: 0,
+        customerReview: '',
+        warrantyDays: resolvedWarrantyToSave,
+        warrantyUsed: false,
+        statusHistory: [{ status: targetStatus, time: new Date().toLocaleString() }]
+      };
+      const updatedWos = [newWo, ...workOrders];
+      setWorkOrders(updatedWos);
+      try {
+        localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
+      } catch (e) {}
+
+      // If status is 'Selesai', automatically create official invoice!
+      if (targetStatus === 'Selesai') {
+        const updatedInvs = syncInvoiceForCompletedWo(newWo, invoices, currentToday);
+        if (setInvoices) {
+          setInvoices(updatedInvs);
+        }
+      }
+
+      setShowModal(false);
+      showToast(targetStatus === 'Selesai'
+        ? `Work Order berhasil dibuat & berstatus Selesai!${isBuyingNewUnit ? ' Unit AC baru otomatis ditambahkan ke daftar unit pelanggan &' : ''} Invoice resmi otomatis diterbitkan.`
+        : isBuyingNewUnit
+          ? `Work Order berhasil dibuat! Unit AC baru otomatis ditambahkan ke daftar unit AC milik pelanggan.`
+          : `Work Order berhasil dibuat! Multi-diskon tersimpan & data aman di sistem.`
+      );
+    }
+  };
+
+  const handleQuickCompleteWo = (wo: any) => {
+    const updatedWo = {
+      ...wo,
+      status: 'Selesai',
+      statusHistory: [...(wo.statusHistory || []), { status: 'Selesai', time: new Date().toLocaleString() }]
+    };
+    const updatedWos = workOrders.map((w: any) => w.id === wo.id ? updatedWo : w);
+    setWorkOrders(updatedWos);
+    try {
+      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
+    } catch (e) {}
+
+    const updatedInvs = syncInvoiceForCompletedWo(updatedWo, invoices, currentToday);
+    if (setInvoices) {
+      setInvoices(updatedInvs);
+    }
+    showToast(`Work Order ${wo.id} berhasil diselesaikan! Invoice resmi INV-2026-${wo.id.replace('WO-', '')} otomatis dibuat & tersimpan.`);
+  };
+
+  const handleOpenWaModalAndMarkRead = (wo: any) => {
+    if (wo.onSiteRequestNotes && !wo.onSiteRequestRead) {
+      setWorkOrders(workOrders.map((w: any) => w.id === wo.id ? { ...w, onSiteRequestRead: true } : w));
+    }
+    openWaModal(wo);
+  };
+
+  const handleApproveCustomerAndTech = (wo: any) => {
+    setWorkOrders(workOrders.map((w: any) => {
+      if (w.id === wo.id) {
+        return {
+          ...w,
+          status: 'Disetujui Pelanggan',
+          customerApproved: true,
+          adminApprovedForTech: true,
+          onSiteRequestRead: true,
+          statusHistory: [...(w.statusHistory || []), { status: 'Disetujui Pelanggan & Disetujui Admin untuk Teknisi', time: new Date().toLocaleString() }]
+        };
+      }
+      return w;
+    }));
+    showToast(`Persetujuan dicatat! Teknisi kini mendapat notifikasi hijau untuk mulai perbaikan dan notifikasi merah permintaan hilang.`);
+  };
+
+  const liveActiveWoForWa = useMemo(
+    () => (activeWoForWa ? (workOrders.find((w: any) => w.id === activeWoForWa.id) || activeWoForWa) : null),
+    [workOrders, activeWoForWa]
+  );
+
+  const woBankPaymentOptions = useMemo(
+    () => buildBankPaymentOptions(companySettings),
+    [companySettings]
+  );
+
+  const handleChangeWoWaPaymentMethod = (woId: string, newMethod: string) => {
+    const linkedInv = invoices.find((inv: any) => inv.woId === woId);
+    if (linkedInv && setInvoices) {
+      const updatedInvs = invoices.map((inv: any) => inv.id === linkedInv.id ? { ...inv, paymentMethod: newMethod } : inv);
+      setInvoices(updatedInvs);
+      try {
+        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvs));
+      } catch (e) {}
+    }
+    const updatedWos = workOrders.map((w: any) => w.id === woId ? { ...w, paymentMethod: newMethod } : w);
+    setWorkOrders(updatedWos);
+    try {
+      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
+    } catch (e) {}
+    if (activeWoForWa?.id === woId) {
+      setActiveWoForWa({ ...activeWoForWa, paymentMethod: newMethod });
+    }
+    showToast(`Metode pembayaran diubah ke: ${newMethod}`);
+  };
+
+  const openWaModal = (wo: any) => {
+    setActiveWoForWa(wo);
+    const hasRepairOrParts = (wo.jobTypes && wo.jobTypes.some((j: string) => j.includes('Repair'))) || wo.partsFee > 0 || wo.onSiteRequestNotes;
+    const defaultTmp = hasRepairOrParts ? (whatsappTemplates.find((t: any) => t.id === 'TMP-03')?.id || whatsappTemplates[0]?.id) : (whatsappTemplates.find((t: any) => t.id === 'TMP-04')?.id || whatsappTemplates[0]?.id);
+    setSelectedTemplateId(defaultTmp);
+    setShowWaModal(true);
+  };
+
+  const buildWoWaMessage = (wo: any, tmp: any) => {
+    if (!wo || !tmp) return '';
+    const cust = customers.find((c: any) => c.id === wo.customerId);
+    const unit = units.find((u: any) => u.id === wo.unitId);
+    const tech = technicians.find((t: any) => t.id === wo.technicianId);
+    const linkedInv = invoices.find((inv: any) => inv.woId === wo.id);
+
+    const sparepartName = wo.partsUsed?.map((p: any) => `${p.name} (x${p.qty})`).join(', ') || 'Belum ada sparepart';
+    const sparepartFeeStr = formatIDR(wo.partsFee || 0);
+    const serviceFeeStr = formatIDR(wo.serviceFee || 0);
+    const totalCostStr = formatIDR(linkedInv?.total ?? wo.totalCost ?? 0);
+    const fieldNotes = wo.onSiteRequestNotes || wo.diagnosis || 'Pemeriksaan standar on-site.';
+    const hasMultiUnits = wo.units && wo.units.length > 1;
+    const unitNamesStr = hasMultiUnits
+      ? `${wo.units.length} Unit: ` + wo.units.map((ui: any) => {
+          const u = units.find((x: any) => x.id === ui.unitId);
+          return `${u ? u.brand : 'AC'} (${u?.location || u?.pk || 'Unit'})`;
+        }).join(', ')
+      : (unit ? `${unit.brand} (${unit.model || unit.pk || 'Unit AC'})` : 'Unit AC');
+
+    const jobTypesStr = hasMultiUnits
+      ? wo.units.map((ui: any) => {
+          const u = units.find((x: any) => x.id === ui.unitId);
+          return `${u ? u.brand : 'AC'}: ${ui.serviceNames?.join(', ') || 'Servis'}`;
+        }).join('; ')
+      : (wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || ''));
+
+    const invoiceNum = linkedInv?.id || `INV-2026-${wo.id.replace('WO-', '')}`;
+    const invoiceStatus = linkedInv?.status || (wo.status === 'Selesai' ? 'Lunas / Tagihan Selesai' : 'Menunggu Pembayaran');
+    const paymentMethod = linkedInv?.paymentMethod || wo.paymentMethod || '';
+
+    const rawMessage = tmp.content
+      .replace(/\[NAMA_PELANGGAN\]/g, cust?.name || '')
+      .replace(/\[JENIS_JASA\]/g, jobTypesStr)
+      .replace(/\[MEREK_UNIT\]/g, unitNamesStr)
+      .replace(/\[LOKASI_UNIT\]/g, hasMultiUnits ? `${wo.units.length} Lokasi Unit Pelanggan` : (unit?.location || ''))
+      .replace(/\[TANGGAL\]/g, wo.scheduleDate || '')
+      .replace(/\[JAM_MULAI\]/g, wo.startTime || '')
+      .replace(/\[NAMA_TEKNISI\]/g, tech?.name || '')
+      .replace(/\[ALAMAT_PELANGGAN\]/g, cust?.address || '')
+      .replace(/\[CATATAN_LAPANGAN\]/g, fieldNotes)
+      .replace(/\[BIAYA_JASA\]/g, serviceFeeStr)
+      .replace(/\[NAMA_SPAREPART\]/g, sparepartName)
+      .replace(/\[BIAYA_SPAREPART\]/g, sparepartFeeStr)
+      .replace(/\[TOTAL_BIAYA\]/g, totalCostStr)
+      .replace(/\[DISKON\]/g, wo.discount > 0 ? (wo.discountsApplied?.length > 1 ? `${formatIDR(wo.discount)} (${wo.discountsApplied.map((d: any) => d.code).join(' + ')})` : formatIDR(wo.discount)) : 'Rp 0')
+      .replace(/\[POTONGAN_DISKON\]/g, wo.discount > 0 ? formatIDR(wo.discount) : 'Rp 0')
+      .replace(/\[NOMOR_INVOICE\]/g, invoiceNum)
+      .replace(/\[STATUS_INVOICE\]/g, invoiceStatus);
+
+    const isBillingTemplate = tmp.id === 'TMP-03' || tmp.id === 'TMP-04' || /invoice|tagihan|pembayaran|bayar/i.test(`${tmp.title} ${tmp.content}`);
+    return applyPaymentTemplateVars(rawMessage, paymentMethod, companySettings, { ensurePaymentInfo: isBillingTemplate });
+  };
+
+  const sendWaMessage = () => {
+    const targetWo = liveActiveWoForWa;
+    if (!targetWo) return;
+    const cust = customers.find((c: any) => c.id === targetWo.customerId);
+    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
+
+    if (!cust || !tmp) return;
+
+    const message = buildWoWaMessage(targetWo, tmp);
+    const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone);
+    const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    setShowWaModal(false);
+    showToast('Admin membuka WhatsApp untuk mengirim pesan / invoice fisik ke pelanggan...');
+  };
+
+  // --- DELETE WO BY ADMIN LOGIC ---
+  const handleRequestDelete = (wo: any) => {
+    setWoToDelete(wo);
+    setDeleteLinkedInvoice(true);
+  };
+
+  const executeDeleteWo = () => {
+    if (!woToDelete) return;
+    const targetId = woToDelete.id;
+
+    // Restore spare parts stock to inventory if any were used
+    if (woToDelete.partsUsed && Array.isArray(woToDelete.partsUsed) && woToDelete.partsUsed.length > 0 && setInventory) {
+      setInventory((prevInv: any[]) => {
+        const updated = prevInv.map(invItem => {
+          const used = woToDelete.partsUsed.find((p: any) => p.partId === invItem.id || p.code === invItem.code);
+          if (used) {
+            return {
+              ...invItem,
+              stock: invItem.stock + (Number(used.qty) || 0)
+            };
+          }
+          return invItem;
+        });
+        try {
+          localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
+        } catch (e) {}
+        return updated;
+      });
+    }
+
+    // Filter out WO from workOrders state
+    setWorkOrders((prev: any[]) => prev.filter(w => w.id !== targetId));
+
+    // Also delete linked invoice if opted in
+    if (deleteLinkedInvoice && setInvoices) {
+      setInvoices((prev: any[]) => prev.filter(inv => inv.woId !== targetId));
+    }
+
+    showToast(`Work Order ${targetId} berhasil dihapus dan stok suku cadang dikembalikan.`, 'info');
+    setWoToDelete(null);
+  };
+
+  // O(1) Lookup Maps & Memoized Lists for zero-lag rendering
+  const customersMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const c of customers) map.set(c.id, c);
+    return map;
+  }, [customers]);
+
+  const techniciansMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const t of technicians) map.set(t.id, t);
+    return map;
+  }, [technicians]);
+
+  const unitsMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const u of units) map.set(u.id, u);
+    return map;
+  }, [units]);
+
+  const customerUnits = useMemo(
+    () => units.filter((u: any) => u.customerId === form.customerId),
+    [units, form.customerId]
+  );
+
+  const selectedCustomerObj = useMemo(
+    () => customersMap.get(form.customerId),
+    [customersMap, form.customerId]
+  );
+
+  const acInventoryItems = useMemo(
+    () => inventory.filter((i: any) => i.category === 'AC Baru' || i.category === 'AC Second'),
+    [inventory]
+  );
+
+  const selectedInventoryUnitObj = useMemo(
+    () => (selectedInventoryUnitId ? inventory.find((i: any) => i.id === selectedInventoryUnitId) : null),
+    [inventory, selectedInventoryUnitId]
+  );
+
+  const activeDiscounts = useMemo(
+    () => discounts.filter((d: any) => d.active),
+    [discounts]
+  );
+
+  const leadTechnicians = useMemo(
+    () => technicians.filter((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair'),
+    [technicians]
+  );
+
+  const helperTechnicians = useMemo(
+    () => technicians.filter((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper'),
+    [technicians]
+  );
+
+  // Filtered list (memoized so typing inside modal never re-scans workOrders!)
+  const filteredWorkOrders = useMemo(() => {
+    const trimmed = searchTerm.trim().toLowerCase();
+    return workOrders.filter((wo: any) => {
+      if (statusFilter !== 'ALL' && wo.status !== statusFilter) {
+        return false;
+      }
+      if (!trimmed) return true;
+
+      const cust = customersMap.get(wo.customerId);
+      const tech = techniciansMap.get(wo.technicianId);
+      const helper = wo.helperId ? techniciansMap.get(wo.helperId) : null;
+      const unit = wo.unitId ? unitsMap.get(wo.unitId) : null;
+
+      const matchId = wo.id?.toLowerCase().includes(trimmed);
+      const matchCust = cust?.name?.toLowerCase().includes(trimmed) || cust?.phone?.includes(trimmed);
+      const matchTech = tech?.name?.toLowerCase().includes(trimmed) || helper?.name?.toLowerCase().includes(trimmed);
+      const matchUnit = unit?.brand?.toLowerCase().includes(trimmed) || unit?.location?.toLowerCase().includes(trimmed);
+      const matchJob = (wo.jobTypes ? wo.jobTypes.join(' ') : (wo.jobType || '')).toLowerCase().includes(trimmed);
+      const matchComplaint = (wo.complaint || '').toLowerCase().includes(trimmed);
+      return matchId || matchCust || matchTech || matchUnit || matchJob || matchComplaint;
+    });
+  }, [workOrders, statusFilter, searchTerm, customersMap, techniciansMap, unitsMap]);
+
+  const handlePrintWoSpk = (wo: any) => {
+    const woCust = customersMap.get(wo.customerId);
+    const woUnit = wo.unitId ? unitsMap.get(wo.unitId) : null;
+    const woTech = techniciansMap.get(wo.technicianId);
+    const woHelper = wo.helperId ? techniciansMap.get(wo.helperId) : null;
+    showToast(`Membuka dialog cetak otomatis SPK ${wo.id}...`, 'info');
+    printReactDocument(
+      <SpkDocumentA4
+        selectedWo={wo}
+        cust={woCust}
+        unit={woUnit}
+        tech={woTech}
+        helper={woHelper}
+        companySettings={companySettings}
+        formatIDR={formatIDR}
+        units={units}
+        customers={customers}
+      />,
+      {
+        title: `SPK-${wo.id}-${woCust?.name || 'Customer'}`,
+        paperSize: 'A4',
+        orientation: 'portrait',
+        bodyClass: 'printing-spk-a4'
+      }
+    );
+  };
+
+  const handleResetFilter = useCallback(() => {
+    setSearchTerm('');
+    setStatusFilter('ALL');
+  }, []);
+
+  const tableActionsRef = useRef<any>({});
+  tableActionsRef.current = {
+    onApprove: handleApproveCustomerAndTech,
+    onPrintSpk: handlePrintWoSpk,
+    onQuickComplete: handleQuickCompleteWo,
+    onEdit: handleOpenEdit,
+    onOpenWa: handleOpenWaModalAndMarkRead,
+    onRequestDelete: handleRequestDelete
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & New WO Button */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-2">
+            <h2 className="text-xl font-bold text-slate-900">Work Orders (Pesanan Servis)</h2>
+            <span className="bg-cyan-100 text-cyan-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              Otorisasi Admin / Manager
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Kelola pesanan servis AC, penugasan teknisi, persetujuan tindakan on-site, hapus manual WO oleh admin, dan pengiriman invoice WhatsApp.
+          </p>
+        </div>
+        <div className="flex items-center space-x-2">
+          {handleRefreshData && (
+            <button
+              type="button"
+              onClick={handleRefreshData}
+              disabled={isRefreshing}
+              className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-75"
+              title="Perbarui Data & Sinkronkan Invoice Terbaru"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-cyan-600 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh Data</span>
+            </button>
+          )}
+          <button onClick={handleOpenAdd} className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2 cursor-pointer transition-all">
+            <Plus className="w-4 h-4"/>
+            <span>Buat Work Order Baru</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search & Status Filter Controls */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            placeholder="Cari No. WO, pelanggan, teknisi, unit..."
+            className="w-full bg-slate-50 border border-slate-200 pl-9.5 pr-8 py-2 rounded-xl text-xs font-medium focus:outline-none focus:border-cyan-500 focus:bg-white transition-all"
+          />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
+          <div className="flex items-center space-x-2">
+            <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="bg-slate-50 border border-slate-200 py-2 px-3 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer"
+            >
+              <option value="ALL">Semua Status ({workOrders.length})</option>
+              <option value="Terjadwal">Terjadwal</option>
+              <option value="Menunggu Persetujuan Pelanggan">Menunggu Persetujuan</option>
+              <option value="Disetujui Pelanggan">Disetujui Pelanggan</option>
+              <option value="Sedang dikerjakan">Sedang Dikerjakan</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+          </div>
+
+          <div className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+            Ditemukan: <b className="text-cyan-700">{filteredWorkOrders.length}</b> WO
+          </div>
+        </div>
+      </div>
+
+      {/* Work Orders Table (Memoized so typing in modal is instant) */}
+      <WorkOrdersTable
+        filteredWorkOrders={filteredWorkOrders}
+        customersMap={customersMap}
+        techniciansMap={techniciansMap}
+        unitsMap={unitsMap}
+        formatIDR={formatIDR}
+        searchTerm={searchTerm}
+        statusFilter={statusFilter}
+        onResetFilter={handleResetFilter}
+        actionsRef={tableActionsRef}
+      />
+
+      {/* Add / Edit WO Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveWO} className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">{editWoItem ? 'Edit Work Order' : 'Buat Work Order Baru'}</h3>
+              <button type="button" onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              {/* Pilihan Pelanggan */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Pelanggan *</label>
+                <select 
+                  value={form.customerId} 
+                  onChange={e => handleCustomerChangeInForm(e.target.value)} 
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                >
+                  {customers.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} - {c.district || c.city || 'Jakarta'} ({c.phone})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Multi-Unit AC Selection & Layanan Tiap Unit / Pembelian Unit AC di Toko */}
+              <div className="space-y-3 border border-slate-200 rounded-2xl p-3.5 bg-slate-50/70">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                  <div>
+                    <label className="font-bold text-slate-800 text-xs block">
+                      Pilih Unit AC & Jasa Masing-Masing Unit *
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Pilih unit terdaftar pelanggan atau masukkan pesanan pembelian unit AC baru dari Coolpro AC.
+                    </p>
+                  </div>
+
+                  {/* Mode Tabs */}
+                  <div className="flex items-center space-x-1.5 self-start sm:self-auto bg-slate-200/80 p-1 rounded-xl text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchUnitMode(false)}
+                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                        !isBuyingNewUnit 
+                          ? 'bg-white text-slate-900 shadow-xs' 
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Unit Terdaftar ({customerUnits.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchUnitMode(true)}
+                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer flex items-center space-x-1 ${
+                        isBuyingNewUnit 
+                          ? 'bg-cyan-600 text-white shadow-xs' 
+                          : 'text-slate-600 hover:text-cyan-700'
+                      }`}
+                    >
+                      <span>🛒 Beli Unit di Kita & Pasang</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* TAB 1: UNIT AC TERDAFTAR PELANGGAN */}
+                {!isBuyingNewUnit ? (
+                  <div className="space-y-2.5">
+                    {/* Bar Kontrol Checklist Unit Terdaftar */}
+                    {customerUnits.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          Terpilih: <b className="text-slate-900">{form.selectedUnits.length}</b> dari {customerUnits.length} unit terdaftar
+                        </span>
+                        {form.selectedUnits.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={handleClearRegisteredUnitsChecklist}
+                            className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold flex items-center space-x-1 cursor-pointer transition-all"
+                            title="Kosongkan semua centang unit & layanan unit terdaftar (berguna jika pelanggan hanya membeli unit AC baru)"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Kosongkan Checklist</span>
+                          </button>
+                        ) : (
+                          <span className="text-[10.5px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                            ✓ Checklist Dikosongkan (0 layanan unit lama)
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {customerUnits.length > 0 && form.selectedUnits.length === 0 && (
+                      <div className="p-3 bg-cyan-50/90 border border-cyan-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-cyan-900">
+                        <span>
+                          Checklist unit lama sedang dikosongkan. Jika pelanggan membeli unit AC baru di Coolpro, silakan klik tab pembelian di sebelah kanan:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchUnitMode(true)}
+                          className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-lg text-[11px] shrink-0 cursor-pointer shadow-xs"
+                        >
+                          🛒 Pilih Beli AC Baru & Pasang
+                        </button>
+                      </div>
+                    )}
+
+                    {/* List Unit AC Pelanggan */}
+                    <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                      {customerUnits.map((u: any) => {
+                        const selectedData = form.selectedUnits.find((su: any) => su.unitId === u.id);
+                        const isSelected = !!selectedData;
+                        return (
+                          <div 
+                            key={u.id} 
+                            className={`p-3 rounded-xl border transition-all ${
+                              isSelected 
+                                ? 'bg-white border-cyan-400 shadow-sm ring-1 ring-cyan-400/30' 
+                                : 'bg-slate-100/60 border-slate-200 opacity-75'
+                            }`}
+                          >
+                            {/* Header Unit */}
+                            <div className="flex items-start justify-between gap-2">
+                              <label className="flex items-center space-x-2.5 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => handleToggleUnitSelection(u.id)}
+                                  className="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500 cursor-pointer"
+                                />
+                                <div>
+                                  <div className="flex items-center space-x-1.5">
+                                    <span className="font-bold text-slate-900 text-xs">
+                                      {u.brand} {u.model ? `(${u.model})` : ''} - {u.location || 'Ruangan'}
+                                    </span>
+                                    {(u.isPurchasedFromStore || u.purchaseSource === 'Beli di Coolpro AC') && (
+                                      <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded border border-emerald-300">
+                                        🛒 Beli di Coolpro
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="block text-[10.5px] text-slate-500">
+                                    {u.pk || '1 PK'} • {u.type || 'Split Wall'} {u.serialNo ? `• SN: ${u.serialNo}` : ''}
+                                  </span>
+                                </div>
+                              </label>
+                              {isSelected && (
+                                <div className="flex items-center space-x-1.5 shrink-0">
+                                  <span className="text-xs font-bold text-cyan-800 bg-cyan-50 px-2.5 py-0.5 rounded border border-cyan-200">
+                                    Subtotal: {formatIDR(selectedData?.serviceFee || 0)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleUnitSelection(u.id)}
+                                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded border border-rose-200 cursor-pointer"
+                                    title="Kosongkan layanan unit ini"
+                                  >
+                                    Kosongkan
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Pilihan Jasa Layanan Khusus Unit Ini */}
+                            {isSelected && selectedData && (
+                              <div className="mt-2.5 pt-2 border-t border-slate-100 pl-6 space-y-2">
+                                <div>
+                                  <span className="text-[10.5px] font-bold text-slate-700 block mb-1">
+                                    Pilih Layanan untuk Unit {u.brand} ({selectedData.serviceNames.length} dipilih):
+                                  </span>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                    {serviceTypes.map((srv: any) => {
+                                      const isSrvChecked = selectedData.serviceNames.includes(srv.name);
+                                      return (
+                                        <label 
+                                          key={srv.id} 
+                                          className={`flex items-center space-x-2 p-1.5 rounded-lg border text-[11px] cursor-pointer transition-all ${
+                                            isSrvChecked 
+                                              ? 'bg-cyan-50/80 border-cyan-400 font-bold text-cyan-950' 
+                                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            checked={isSrvChecked}
+                                            onChange={() => handleToggleServiceForUnit(u.id, srv.name)}
+                                            className="w-3.5 h-3.5 rounded text-cyan-600 focus:ring-cyan-500 cursor-pointer"
+                                          />
+                                          <span className="truncate">
+                                            {srv.name} <span className="text-[10px] text-emerald-600">({formatIDR(srv.defaultFee)})</span>
+                                          </span>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+
+                                {/* Catatan Tambahan Unit Ini */}
+                                <div>
+                                  <input
+                                    type="text"
+                                    placeholder={`Catatan pengerjaan untuk ${u.brand} (${u.location || 'Unit'})...`}
+                                    value={selectedData.notes || ''}
+                                    onChange={e => handleUpdateUnitNotes(u.id, e.target.value)}
+                                    className="w-full bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg text-[11px] focus:outline-none focus:border-cyan-500"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {customerUnits.length === 0 && (
+                        <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs space-y-2">
+                          <div className="flex items-center space-x-2 font-bold text-amber-900">
+                            <span className="text-base">💡</span>
+                            <span>Pelanggan ini belum memiliki Unit AC terdaftar!</span>
+                          </div>
+                          <p className="text-[11px] text-amber-800 leading-relaxed">
+                            Jika pelanggan membeli unit AC baru / second di kita, silakan gunakan tombol <b>"Beli Unit di Kita & Pasang"</b> di atas untuk memilih unit dari stok gudang & jasa pemasangannya. Unit akan otomatis didaftarkan setelah WO tersimpan!
+                          </p>
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSwitchUnitMode(true)}
+                              className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 cursor-pointer shadow-xs"
+                            >
+                              <span>🛒 Beralih ke Mode Beli Unit di Kita & Pasang</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Form Tambah Unit Cepat untuk Pelanggan */}
+                    <div className="pt-2 border-t border-slate-200">
+                      {!showNewUnitForm ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowNewUnitForm(true)}
+                          className="text-xs text-cyan-700 hover:text-cyan-800 font-bold flex items-center space-x-1 py-1 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Tambah Unit AC Pelanggan Manual (Unit Sendiri)</span>
+                        </button>
+                      ) : (
+                        <div className="bg-white p-3 rounded-xl border border-cyan-300 space-y-2 mt-1 shadow-sm">
+                          <div className="flex justify-between items-center">
+                            <span className="font-bold text-xs text-slate-800">Daftarkan Unit AC Baru</span>
+                            <button
+                              type="button"
+                              onClick={() => setShowNewUnitForm(false)}
+                              className="text-[11px] text-slate-400 hover:text-slate-600 font-medium cursor-pointer"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div>
+                              <label className="font-semibold text-slate-600 block mb-0.5">Merek AC *</label>
+                              <input
+                                type="text"
+                                value={newUnitBrand}
+                                onChange={e => setNewUnitBrand(e.target.value)}
+                                placeholder="Daikin, Sharp..."
+                                className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-semibold text-slate-600 block mb-0.5">Model / Tipe</label>
+                              <input
+                                type="text"
+                                value={newUnitModel}
+                                onChange={e => setNewUnitModel(e.target.value)}
+                                placeholder="Inverter..."
+                                className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-semibold text-slate-600 block mb-0.5">Kapasitas (PK)</label>
+                              <select
+                                value={newUnitPk}
+                                onChange={e => setNewUnitPk(e.target.value)}
+                                className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs"
+                              >
+                                <option value="0.5 PK">0.5 PK (1/2 PK)</option>
+                                <option value="0.75 PK">0.75 PK (3/4 PK)</option>
+                                <option value="1 PK">1 PK</option>
+                                <option value="1.5 PK">1.5 PK</option>
+                                <option value="2 PK">2 PK</option>
+                                <option value="2.5 PK">2.5 PK</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="font-semibold text-slate-600 block mb-0.5">Lokasi Pasang</label>
+                              <input
+                                type="text"
+                                value={newUnitLocation}
+                                onChange={e => setNewUnitLocation(e.target.value)}
+                                placeholder="Kamar Tamu..."
+                                className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs"
+                              />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleAddNewUnitToCustomer}
+                            className="w-full bg-cyan-600 hover:bg-cyan-700 text-white py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-xs"
+                          >
+                            Simpan & Masukkan ke Work Order
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  /* TAB 2: PEMBELIAN UNIT AC DI KITA & JASA PEMASANGAN BARU */
+                  <div className="bg-gradient-to-br from-cyan-50/90 via-sky-50/60 to-white rounded-2xl border-2 border-cyan-400 p-4 space-y-3.5 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyan-200/80 pb-2.5">
+                      <div className="flex items-center space-x-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-cyan-600 text-white flex items-center justify-center font-black text-sm shadow-sm">
+                          🛒
+                        </div>
+                        <div>
+                          <h4 className="font-black text-slate-900 text-xs sm:text-sm">
+                            Pembelian Unit AC di Coolpro & Jasa Pemasangan Baru
+                          </h4>
+                          <p className="text-[11px] text-slate-600">
+                            Unit AC akan otomatis dimasukkan ke stok suku cadang (partsUsed), dan otomatis didaftarkan ke data unit pelanggan setelah WO dibuat & dikerjakan!
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-300 self-start sm:self-auto shrink-0">
+                        ✓ Auto Registrasi Unit
+                      </span>
+                    </div>
+
+                    {/* Status Checklist Unit Terdaftar Lama (Bisa Dikosongkan Langsung di Sini) */}
+                    {customerUnits.length > 0 && (
+                      form.selectedUnits.length > 0 ? (
+                        <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-amber-950">
+                          <div>
+                            <span className="font-bold">⚠️ {form.selectedUnits.length} unit terdaftar lama masih tercentang</span>
+                            <span className="text-amber-800 block text-[10.5px]">
+                              Jika hanya membeli & memasang unit AC baru tanpa servis unit lama, kosongkan checklist unit terdaftar agar biaya jasa unit lama tidak ikut tertagih.
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleClearRegisteredUnitsChecklist}
+                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-[11px] shrink-0 cursor-pointer shadow-xs flex items-center space-x-1"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Kosongkan Unit Terdaftar</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl px-3 py-2 text-[11px] text-emerald-900 flex items-center justify-between">
+                          <span>✓ Checklist unit terdaftar sudah dikosongkan (khusus pembelian & instalasi unit baru).</span>
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchUnitMode(false)}
+                            className="text-cyan-700 hover:underline font-bold cursor-pointer shrink-0 ml-2"
+                          >
+                            Pilih Unit Lama
+                          </button>
+                        </div>
+                      )
+                    )}
+
+                    {/* 1. Pilihan Unit dari Stok Gudang (Kategori: AC Baru & AC Second) */}
+                    <div className="bg-white p-3 rounded-xl border border-cyan-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-bold text-slate-800">
+                          1. Pilih Unit dari Stok Gudang (Kategori: AC Baru / AC Second)
+                        </label>
+                        <span className="text-[10px] text-cyan-700 font-semibold">Terkoneksi langsung ke Stok Gudang</span>
+                      </div>
+                      <select
+                        value={selectedInventoryUnitId}
+                        onChange={e => handleSelectInventoryUnit(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-300 p-2 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-cyan-500"
+                      >
+                        <option value="">-- [Kustom / Input Manual Spesifikasi AC] --</option>
+                        {acInventoryItems.map((inv: any) => (
+                          <option key={inv.id} value={inv.id}>
+                            [{inv.category}] {inv.name} — Stok: {inv.stock} {inv.unit} — Harga: {formatIDR(inv.sellPrice)}
+                          </option>
+                        ))}
+                      </select>
+                      {selectedInventoryUnitObj && (
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] bg-cyan-50/70 p-2 rounded-lg border border-cyan-200">
+                          <span className="text-cyan-950 font-semibold">
+                            ✓ Unit AC otomatis masuk rincian invoice: <b>{formatIDR(selectedInventoryUnitObj.sellPrice)}</b>
+                          </span>
+                          <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${selectedInventoryUnitObj.stock > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                            Sisa Stok: {selectedInventoryUnitObj.stock} Unit
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 2. Spesifikasi Unit AC yang Dibeli */}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-800">
+                        2. Spesifikasi Unit AC yang Dibeli Pelanggan
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-xs">
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">Merek *</label>
+                          <input
+                            type="text"
+                            value={purchasedUnitBrand}
+                            onChange={e => setPurchasedUnitBrand(e.target.value)}
+                            placeholder="Daikin..."
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-cyan-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">Kapasitas (PK) *</label>
+                          <select
+                            value={purchasedUnitPk}
+                            onChange={e => setPurchasedUnitPk(e.target.value)}
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-cyan-500"
+                          >
+                            <option value="0.5 PK">0.5 PK (1/2 PK)</option>
+                            <option value="0.75 PK">0.75 PK (3/4 PK)</option>
+                            <option value="1 PK">1 PK</option>
+                            <option value="1.5 PK">1.5 PK</option>
+                            <option value="2 PK">2 PK</option>
+                            <option value="2.5 PK">2.5 PK</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">Tipe AC</label>
+                          <select
+                            value={purchasedUnitType}
+                            onChange={e => setPurchasedUnitType(e.target.value)}
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-cyan-500"
+                          >
+                            <option value="Split Wall">Split Wall</option>
+                            <option value="Inverter Split">Inverter Split</option>
+                            <option value="Cassette">Cassette</option>
+                            <option value="Standing Floor">Standing Floor</option>
+                            <option value="Central">Central</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">Kondisi Unit</label>
+                          <select
+                            value={purchasedUnitCondition}
+                            onChange={e => {
+                              const cond = e.target.value as 'baru' | 'second';
+                              setPurchasedUnitCondition(cond);
+                              setPurchasedUnitWarrantyDays(cond === 'second' ? 90 : 365);
+                            }}
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-cyan-500"
+                          >
+                            <option value="baru">AC Baru (Grs 1 Thn)</option>
+                            <option value="second">AC Second (Grs 3 Bln)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">Lokasi Pasang *</label>
+                          <input
+                            type="text"
+                            value={purchasedUnitLocation}
+                            onChange={e => setPurchasedUnitLocation(e.target.value)}
+                            placeholder="Ruang Tamu..."
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-cyan-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-slate-600 block mb-0.5">No. Seri (SN)</label>
+                          <input
+                            type="text"
+                            value={purchasedUnitSerial}
+                            onChange={e => setPurchasedUnitSerial(e.target.value)}
+                            placeholder="Auto jika kosong"
+                            className="w-full bg-white border border-slate-300 p-2 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Pilihan Jasa Layanan Pemasangan */}
+                    <div className="bg-white p-3 rounded-xl border border-cyan-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-bold text-slate-800">
+                          3. Pilih Jasa Pemasangan / Layanan Terkait Unit Baru ({purchasedUnitServices.length} dipilih) *
+                        </label>
+                        <span className="text-[11px] font-bold text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200">
+                          Biaya Jasa: {formatIDR(
+                            purchasedUnitServices.reduce((acc, sName) => {
+                              const s = serviceTypes.find((st: any) => st.name === sName);
+                              return acc + (s?.defaultFee || 350000);
+                            }, 0)
+                          )}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5">
+                        {serviceTypes.map((srv: any) => {
+                          const isChecked = purchasedUnitServices.includes(srv.name);
+                          return (
+                            <label
+                              key={srv.id}
+                              className={`flex items-center space-x-2 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
+                                isChecked
+                                  ? 'bg-cyan-50 border-cyan-400 font-bold text-cyan-950 shadow-xs'
+                                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleTogglePurchasedUnitService(srv.name)}
+                                className="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500 cursor-pointer"
+                              />
+                              <div className="truncate">
+                                <span>{srv.name}</span>
+                                <span className="block text-[10px] text-emerald-600 font-medium">{formatIDR(srv.defaultFee)}</span>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center space-x-2 text-[11px] text-emerald-900">
+                      <span className="text-base">✓</span>
+                      <span>
+                        Unit AC ini akan otomatis tersimpan ke data unit pelanggan <b>{selectedCustomerObj?.name || 'Pelanggan'}</b> dengan garansi aktif dan muncul di SPK serta Invoice.
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Penggunaan Suku Cadang & Material (Terkoneksi ke Stok Inventaris) */}
+              <div className="space-y-3 border border-slate-200 rounded-2xl p-3.5 bg-slate-50/70">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Package className="w-4 h-4 text-cyan-600" />
+                    <label className="font-bold text-slate-800 text-xs">
+                      Suku Cadang & Material (Terkoneksi ke Stok Inventaris)
+                    </label>
+                  </div>
+                  <span className="text-xs bg-cyan-100 text-cyan-800 font-bold px-2.5 py-0.5 rounded-full border border-cyan-200">
+                    {form.partsUsed.length} Item Terpilih
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Pilih suku cadang atau material jika pekerjaan ini memerlukan penggantian/penambahan (stok inventaris otomatis terpotong saat disimpan).
+                </p>
+
+                {/* Input Selector Row */}
+                <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="flex-1">
+                    <select
+                      value={selectedPartIdToAdd}
+                      onChange={e => setSelectedPartIdToAdd(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 p-2 rounded-lg text-xs font-medium focus:outline-none focus:border-cyan-500"
+                    >
+                      <option value="">-- Pilih Suku Cadang / Freon / Material / Unit AC --</option>
+                      {inventory.map((item: any) => (
+                        <option key={item.id} value={item.id} disabled={item.stock <= 0}>
+                          [{item.code}] {item.name} ({item.category}) — Stok: {item.stock} {item.unit} ({formatIDR(item.sellPrice)}) {item.stock <= 0 ? '— [HABIS]' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="w-24">
+                    <input
+                      type="number"
+                      min="1"
+                      value={selectedPartQtyToAdd}
+                      onChange={e => setSelectedPartQtyToAdd(Math.max(1, Number(e.target.value)))}
+                      className="w-full bg-slate-50 border border-slate-200 p-2 rounded-lg text-xs font-bold text-center focus:outline-none focus:border-cyan-500"
+                      placeholder="Qty"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddPartToWo}
+                    className="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-bold flex items-center justify-center space-x-1.5 shadow-xs cursor-pointer shrink-0 transition-all"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambahkan</span>
+                  </button>
+                </div>
+
+                {/* Attached Parts List */}
+                {form.partsUsed && form.partsUsed.length > 0 ? (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {form.partsUsed.map((part: any, pIdx: number) => {
+                      const itemSubtotal = (Number(part.qty) || 0) * (Number(part.price) || 0);
+                      return (
+                        <div key={pIdx} className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between text-xs shadow-xs">
+                          <div className="flex items-center space-x-2.5">
+                            <span className="font-mono font-bold text-cyan-700 text-[11px] bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">
+                              {part.code}
+                            </span>
+                            <div>
+                              <p className="font-bold text-slate-900 leading-tight">{part.name}</p>
+                              <p className="text-[10.5px] text-slate-500">
+                                {part.qty} {part.unit} × {formatIDR(part.price)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-3">
+                            <span className="font-bold text-slate-800">{formatIDR(itemSubtotal)}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePartFromWo(part.partId)}
+                              className="text-rose-500 hover:text-rose-700 p-1 rounded-md hover:bg-rose-50 transition-all cursor-pointer"
+                              title="Hapus dari Work Order"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-2.5 bg-white/70 border border-dashed border-slate-200 rounded-xl text-slate-400 text-[11px]">
+                    Belum ada suku cadang yang digunakan untuk pesanan ini.
+                  </div>
+                )}
+
+                {/* Live Cost Summary */}
+                <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500 text-[11px]">Biaya Suku Cadang:</span>
+                    <span className="font-bold text-slate-900 ml-1.5">{formatIDR(form.partsFee)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-slate-500 text-[11px]">Estimasi Total Biaya (Jasa + Suku Cadang):</span>
+                    <span className="font-black text-cyan-700 ml-2 text-sm">
+                      {formatIDR((Number(form.serviceFee) || 0) + (Number(form.partsFee) || 0))}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Total Biaya Jasa (IDR)</label>
+                  <input type="number" value={form.serviceFee} onChange={e => setForm({...form, serviceFee: Number(e.target.value)})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+                <div>
+                  {(() => {
+                    const autoMasterWarranty = syncFormTotals(
+                      form.selectedUnits,
+                      isBuyingNewUnit,
+                      purchasedUnitServices
+                    ).maxWarranty;
+                    const currentWarrantyNum = form.warrantyDays === '' ? null : Number(form.warrantyDays);
+                    const isEditedManually = currentWarrantyNum !== null && currentWarrantyNum !== autoMasterWarranty;
+                    return (
+                      <>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="font-bold text-slate-700">Garansi (Hari)</label>
+                          {isEditedManually && (
+                            <button
+                              type="button"
+                              onClick={() => setForm({ ...form, warrantyDays: autoMasterWarranty })}
+                              className="text-[10px] font-bold text-cyan-700 hover:text-cyan-900 underline cursor-pointer"
+                            >
+                              Ikut Master ({autoMasterWarranty} Hari)
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="number"
+                          min={0}
+                          value={form.warrantyDays}
+                          onChange={e => setForm({
+                            ...form,
+                            warrantyDays: e.target.value === '' ? '' : Math.max(0, Number(e.target.value))
+                          })}
+                          className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                        />
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          {isEditedManually
+                            ? `Diedit manual oleh Admin • Default Master Jasa: ${autoMasterWarranty} Hari`
+                            : `Otomatis dari Master Jasa Layanan (${autoMasterWarranty} Hari) • Bisa diedit`}
+                        </p>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* PENERAPAN MULTI-DISKON & PROMO */}
+              {(() => {
+                const subtotal = (Number(form.serviceFee) || 0) + (Number(form.partsFee) || 0);
+                const multiResult = calculateMultiDiscounts(
+                  form.selectedDiscountIds || [],
+                  form.customDiscountValue || 0,
+                  subtotal
+                );
+                const { appliedList, validDiscounts, totalDiscount, grandTotal } = multiResult;
+                const selectedIds = form.selectedDiscountIds || [];
+                const isCustomSelected = selectedIds.includes('custom');
+
+                return (
+                  <div className="bg-gradient-to-br from-emerald-50/60 via-slate-50 to-cyan-50/50 border border-emerald-200/90 rounded-2xl p-3.5 space-y-3.5 shadow-xs">
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-100 pb-2.5">
+                      <div className="flex items-center space-x-2.5">
+                        <span className="p-2 bg-emerald-600 text-white rounded-xl shadow-xs">
+                          <Tag className="w-4 h-4" />
+                        </span>
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <h4 className="font-bold text-slate-900 text-xs sm:text-sm">Penerapan Diskon & Promo</h4>
+                            <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-200">
+                              Bisa &gt; 1 Diskon
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">Pilih satu atau beberapa kupon promo aktif & gabungkan dengan diskon khusus</p>
+                        </div>
+                      </div>
+                      {totalDiscount > 0 && (
+                        <div className="self-start sm:self-auto flex items-center space-x-1.5 bg-emerald-600 text-white px-3 py-1 rounded-xl shadow-xs text-xs font-black">
+                          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                          <span>Total Hemat {formatIDR(totalDiscount)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Kupon Promo dari Master Data */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-700 flex items-center space-x-1.5">
+                          <span>Kupon Diskon Master Data</span>
+                          <span className="text-slate-400 font-normal">({activeDiscounts.length} promo tersedia)</span>
+                        </label>
+                        {selectedIds.filter(id => id !== 'custom').length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const remaining = selectedIds.filter(id => id === 'custom');
+                              const res = calculateMultiDiscounts(remaining, form.customDiscountValue, subtotal);
+                              setForm(prev => ({
+                                ...prev,
+                                selectedDiscountIds: remaining,
+                                discountsApplied: res.validDiscounts,
+                                discount: res.totalDiscount,
+                                discountId: remaining.join(','),
+                                discountCode: res.validDiscounts.map(d => d.code).join(' + '),
+                                discountValue: res.totalDiscount,
+                                discountType: res.validDiscounts.length > 1 ? 'multi' : (res.validDiscounts[0]?.type || 'none')
+                              }));
+                            }}
+                            className="text-[10px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                          >
+                            Reset Pilihan Kupon
+                          </button>
+                        )}
+                      </div>
+
+                      {activeDiscounts.length === 0 ? (
+                        <div className="p-3 bg-white/80 rounded-xl border border-slate-200 text-slate-500 text-xs text-center italic">
+                          Belum ada kupon diskon aktif di Master Data Diskon. Silakan buat kupon di menu Master Data Diskon.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {activeDiscounts.map((d: any) => {
+                            const isSelected = selectedIds.includes(d.id);
+                            const appliedItem = appliedList.find(a => a.id === d.id);
+                            const isEligible = d.minSpend <= 0 || subtotal >= d.minSpend;
+
+                            let previewDiscount = 0;
+                            if (d.type === 'percentage') {
+                              previewDiscount = Math.round(subtotal * (Number(d.value) / 100));
+                              if (d.maxDiscount && d.maxDiscount > 0) {
+                                previewDiscount = Math.min(previewDiscount, d.maxDiscount);
+                              }
+                            } else {
+                              previewDiscount = Number(d.value) || 0;
+                            }
+                            previewDiscount = Math.min(previewDiscount, subtotal);
+
+                            return (
+                              <button
+                                key={d.id}
+                                type="button"
+                                onClick={() => handleToggleDiscount(d.id)}
+                                className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                                  isSelected
+                                    ? 'bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/30 shadow-xs'
+                                    : 'bg-white/90 border-slate-200/90 hover:border-cyan-300 hover:bg-white shadow-2xs'
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-start justify-between gap-1 mb-1">
+                                    <div className="flex items-center space-x-1.5">
+                                      <div
+                                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 text-white ${
+                                          isSelected ? 'bg-emerald-600 border-emerald-600' : 'border-slate-300 bg-white'
+                                        }`}
+                                      >
+                                        {isSelected && (
+                                          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                          </svg>
+                                        )}
+                                      </div>
+                                      <span className="font-mono font-black text-[11px] bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded border border-slate-200">
+                                        {d.code}
+                                      </span>
+                                    </div>
+                                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200 shrink-0">
+                                      {d.type === 'percentage' ? `${d.value}% OFF` : `Potongan ${formatIDR(d.value)}`}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs font-bold text-slate-900 line-clamp-1">{d.name}</p>
+                                  {d.type === 'percentage' && d.maxDiscount > 0 && (
+                                    <p className="text-[10px] text-slate-500 mt-0.5">
+                                      Maks. diskon {formatIDR(d.maxDiscount)}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
+                                  <span className={`text-[10px] ${!isEligible ? 'text-amber-600 font-semibold' : 'text-slate-500'}`}>
+                                    {d.minSpend > 0 ? `Min. ${formatIDR(d.minSpend)}` : 'Tanpa min. belanja'}
+                                  </span>
+                                  {isSelected ? (
+                                    appliedItem?.valid ? (
+                                      <span className="font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded text-[10.5px]">
+                                        -{formatIDR(appliedItem.amount)}
+                                      </span>
+                                    ) : (
+                                      <span className="text-amber-600 font-bold text-[9.5px]">
+                                        Syarat belum capai
+                                      </span>
+                                    )
+                                  ) : isEligible && previewDiscount > 0 ? (
+                                    <span className="text-cyan-700 font-bold text-[10px]">
+                                      +Hemat {formatIDR(previewDiscount)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-400 text-[10px]">Pilih kupon</span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Diskon Manual Tambahan (Kustom) */}
+                    <div className="bg-white/95 rounded-xl border border-slate-200/90 p-3 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label
+                          className="flex items-center space-x-2 cursor-pointer select-none"
+                          onClick={() => handleCustomDiscountToggle(!isCustomSelected)}
+                        >
+                          <div
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 text-white transition-colors ${
+                              isCustomSelected ? 'bg-cyan-600 border-cyan-600' : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {isCustomSelected && (
+                              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                              </svg>
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-slate-800">
+                            Tambahkan Diskon Manual Kustom (Opsional)
+                          </span>
+                        </label>
+                        {isCustomSelected && (
+                          <span className="text-[10px] font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200">
+                            Aktif
+                          </span>
+                        )}
+                      </div>
+
+                      {isCustomSelected && (
+                        <div className="pt-1.5 border-t border-slate-100 space-y-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <div className="relative flex-1">
+                              <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">Rp</span>
+                              <input
+                                type="number"
+                                min="0"
+                                value={form.customDiscountValue || ''}
+                                onChange={e => handleCustomDiscountAmountChange(Number(e.target.value))}
+                                className="w-full bg-slate-50 border border-slate-200 pl-9 pr-3 py-2 rounded-xl font-bold text-xs text-slate-900 focus:outline-none focus:border-cyan-500"
+                                placeholder="Masukkan nominal diskon manual"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {[10000, 25000, 50000, 100000].map(amt => (
+                                <button
+                                  key={amt}
+                                  type="button"
+                                  onClick={() => handleCustomDiscountAmountChange((form.customDiscountValue || 0) + amt)}
+                                  className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-bold cursor-pointer"
+                                >
+                                  +{formatIDR(amt).replace('Rp ', '')}
+                                </button>
+                              ))}
+                              {form.customDiscountValue > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCustomDiscountAmountChange(0)}
+                                  className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-[10px] font-bold cursor-pointer"
+                                >
+                                  Nol
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-[10.5px] text-slate-500 italic">
+                            Diskon kustom manual akan diakumulasikan bersama kupon promo yang terpilih.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Breakdown Cost Box & Summary */}
+                    <div className="bg-white rounded-xl p-3 border border-slate-200 text-xs space-y-2 shadow-2xs">
+                      <div className="flex justify-between text-slate-600 text-[11px]">
+                        <span>Subtotal (Jasa {formatIDR(Number(form.serviceFee) || 0)} + Suku Cadang {formatIDR(Number(form.partsFee) || 0)}):</span>
+                        <span className="font-bold text-slate-800">{formatIDR(subtotal)}</span>
+                      </div>
+
+                      {/* Rincian Setiap Diskon yang Aktif */}
+                      {validDiscounts.length > 0 && (
+                        <div className="py-2 border-y border-dashed border-emerald-200 space-y-1">
+                          <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>Rincian {validDiscounts.length} Diskon Diterapkan:</span>
+                            <span className="font-mono text-emerald-600">Total Potongan</span>
+                          </div>
+                          {validDiscounts.map((item: any, idx: number) => (
+                            <div key={idx} className="flex justify-between items-center text-emerald-700 text-[11px]">
+                              <span className="flex items-center space-x-1.5 truncate">
+                                <Tag className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span className="font-mono font-bold">[{item.code}]</span>
+                                <span className="text-slate-700 truncate">{item.name}:</span>
+                              </span>
+                              <span className="font-bold shrink-0">-{formatIDR(item.amount)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Total Potongan Diskon */}
+                      {totalDiscount > 0 && (
+                        <div className="flex justify-between text-emerald-700 text-[11px] font-bold">
+                          <span>Total Penghematan Diskon:</span>
+                          <span>-{formatIDR(totalDiscount)}</span>
+                        </div>
+                      )}
+
+                      {/* Grand Total */}
+                      <div className="flex justify-between items-center pt-2 border-t border-slate-200">
+                        <div>
+                          <span className="font-bold text-slate-900 text-xs block">Total Biaya Akhir (Grand Total):</span>
+                          <span className="text-[10px] text-slate-500">Biaya bersih yang harus dibayar customer</span>
+                        </div>
+                        <span className="font-black text-cyan-700 text-base sm:text-lg">{formatIDR(grandTotal)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Teknisi Utama Ditugaskan *</label>
+                  <select value={form.technicianId} onChange={e => setForm({...form, technicianId: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    {leadTechnicians.map((t: any) => <option key={t.id} value={t.id}>{t.name} ({t.roleType || t.specialty})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Helper / Asisten Teknisi (Opsional)</label>
+                  <select value={form.helperId || ''} onChange={e => setForm({...form, helperId: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="">-- Tanpa Helper (Sendiri) --</option>
+                    {helperTechnicians.map((t: any) => <option key={t.id} value={t.id}>{t.name} (Helper)</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal</label>
+                  <input type="date" value={form.scheduleDate} onChange={e => setForm({...form, scheduleDate: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Jam Mulai</label>
+                  <input type="time" value={form.startTime} onChange={e => setForm({...form, startTime: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Jam Selesai</label>
+                  <input type="time" value={form.endTime} onChange={e => setForm({...form, endTime: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
+              </div>
+
+              {/* Status Pekerjaan Work Order */}
+              <div className="bg-slate-50/90 p-3 rounded-2xl border border-slate-200 space-y-1.5">
+                <label className="font-bold text-slate-800 block text-xs flex items-center justify-between">
+                  <span>Status Pekerjaan Work Order *</span>
+                  {form.status === 'Selesai' && (
+                    <span className="text-[10px] bg-emerald-600 text-white font-black px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center space-x-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>Invoice Otomatis Diterbitkan</span>
+                    </span>
+                  )}
+                </label>
+                <select
+                  value={form.status || 'Terjadwal'}
+                  onChange={e => setForm({ ...form, status: e.target.value })}
+                  className={`w-full p-2.5 rounded-xl font-bold text-xs focus:outline-none transition-all ${
+                    form.status === 'Selesai'
+                      ? 'bg-emerald-50 border-2 border-emerald-400 text-emerald-900 shadow-xs'
+                      : 'bg-white border border-slate-300 text-slate-800 focus:border-cyan-500'
+                  }`}
+                >
+                  <option value="Terjadwal">Terjadwal</option>
+                  <option value="Konfirmasi">Konfirmasi</option>
+                  <option value="Dalam perjalanan">Dalam perjalanan</option>
+                  <option value="Sedang dikerjakan">Sedang dikerjakan</option>
+                  <option value="Menunggu Persetujuan Pelanggan">Menunggu Persetujuan Pelanggan</option>
+                  <option value="Disetujui Pelanggan">Disetujui Pelanggan</option>
+                  <option value="Selesai">✓ Selesai (Otomatis Buat & Terbitkan Invoice)</option>
+                  <option value="Batal">Batal</option>
+                </select>
+                {form.status === 'Selesai' ? (
+                  <p className="text-[11px] text-emerald-700 font-medium flex items-center space-x-1.5 pt-0.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Saat disimpan, sistem akan otomatis membuat dokumen Invoice Fisik resmi (A5 Lanskap) dengan rincian biaya & multi-diskon.</span>
+                  </p>
+                ) : (
+                  <p className="text-[10.5px] text-slate-500">
+                    Pilih status "Selesai" untuk otomatis menerbitkan tagihan invoice fisik resmi.
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Keluhan Pelanggan</label>
+                <textarea rows={2} value={form.complaint} onChange={e => setForm({...form, complaint: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Keluhan yang dilaporkan pelanggan..."></textarea>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Hasil Pemeriksaan & Diagnosis Awal Teknisi</label>
+                <textarea rows={2} value={form.diagnosis} onChange={e => setForm({...form, diagnosis: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Hasil pemeriksaan awal unit AC..."></textarea>
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+              {editWoItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const toDelete = editWoItem;
+                    setShowModal(false);
+                    handleRequestDelete(toDelete);
+                  }}
+                  className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs flex items-center space-x-1.5 transition-all cursor-pointer"
+                  title="Hapus Work Order Ini Secara Manual oleh Admin"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Hapus WO</span>
+                </button>
+              )}
+              <div className="flex items-center space-x-2 ml-auto">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer">Batal</button>
+                <button type="submit" className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">Simpan Work Order</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Manual Delete Confirmation Modal for Admin */}
+      {woToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Konfirmasi Hapus Work Order</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Tindakan Manual Otorisasi Admin</p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setWoToDelete(null)} 
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            {/* WO Details Summary */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2.5">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <span className="font-mono font-bold text-cyan-700 text-sm">{woToDelete.id}</span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${woToDelete.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-800'}`}>
+                  {woToDelete.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-slate-700">
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Pelanggan</span>
+                  <span className="font-bold text-slate-900">{customers.find((c: any) => c.id === woToDelete.customerId)?.name || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Unit AC</span>
+                  <span className="font-medium text-slate-800">
+                    {(() => {
+                      const u = units.find((item: any) => item.id === woToDelete.unitId);
+                      return u ? `${u.brand} (${u.location})` : '-';
+                    })()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Teknisi Bertugas</span>
+                  <span className="font-medium text-slate-800">{technicians.find((t: any) => t.id === woToDelete.technicianId)?.name || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Jadwal Servis</span>
+                  <span className="font-medium text-slate-800">{woToDelete.scheduleDate} ({woToDelete.startTime} - {woToDelete.endTime})</span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs">
+                <span className="text-slate-500">Total Biaya Servis:</span>
+                <span className="font-black text-slate-900 text-sm">{formatIDR(woToDelete.totalCost || woToDelete.serviceFee)}</span>
+              </div>
+            </div>
+
+            {/* Linked Invoice Option */}
+            {(() => {
+              const linkedInvoice = invoices?.find((inv: any) => inv.woId === woToDelete.id);
+              if (!linkedInvoice) return null;
+              return (
+                <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-start space-x-2.5">
+                  <input
+                    type="checkbox"
+                    id="deleteLinkedInv"
+                    checked={deleteLinkedInvoice}
+                    onChange={e => setDeleteLinkedInvoice(e.target.checked)}
+                    className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
+                  />
+                  <label htmlFor="deleteLinkedInv" className="text-xs text-amber-950 font-medium cursor-pointer">
+                    <span className="font-bold block">Hapus juga Invoice Tagihan Terkait ({linkedInvoice.id})</span>
+                    <span className="text-[11px] text-amber-800">
+                      Total tagihan: {formatIDR(linkedInvoice.total)} (Status: {linkedInvoice.status}). Centang untuk sekaligus membersihkan tagihan ini dari sistem.
+                    </span>
+                  </label>
+                </div>
+              );
+            })()}
+
+            {/* Warning Alert */}
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start space-x-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Apakah Anda yakin ingin menghapus Work Order ini?</p>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  Tindakan ini dilakukan oleh Admin dan bersifat permanen. Data pekerjaan, penugasan teknisi, dan riwayat status akan dihapus dari sistem.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-2 flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setWoToDelete(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={executeDeleteWo}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Work Order</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WA Invoice Modal */}
+      {showWaModal && liveActiveWoForWa && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">Admin Mengirim Invoice WhatsApp</h3>
+              <button type="button" onClick={() => setShowWaModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Metode Pembayaran / Rekening Tujuan ({liveActiveWoForWa.id})</label>
+                {(() => {
+                  const linkedInv = invoices.find((inv: any) => inv.woId === liveActiveWoForWa.id);
+                  const currentMethod = linkedInv?.paymentMethod || liveActiveWoForWa.paymentMethod || '';
+                  const hasMatchingOpt = woBankPaymentOptions.some((opt: any) => opt.value === currentMethod);
+                  return (
+                    <select
+                      value={currentMethod}
+                      onChange={e => handleChangeWoWaPaymentMethod(liveActiveWoForWa.id, e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-cyan-500"
+                    >
+                      {!hasMatchingOpt && currentMethod && (
+                        <option value={currentMethod}>{currentMethod}</option>
+                      )}
+                      {woBankPaymentOptions.map((opt: any) => (
+                        <option key={opt.key} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                })()}
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Template Pesan / Invoice</label>
+                <select value={selectedTemplateId} onChange={e => setSelectedTemplateId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                  {whatsappTemplates.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Preview Isi Pesan WhatsApp:</label>
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                  {(() => {
+                    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
+                    if (!tmp) return '';
+                    return buildWoWaMessage(liveActiveWoForWa, tmp);
+                  })()}
+                </div>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowWaModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer">Batal</button>
+              <button type="button" onClick={sendWaMessage} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer">
+                <Send className="w-4 h-4"/>
+                <span>Buka WhatsApp Sekarang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QUICK PREVIEW & PRINT SPK FISIK MODAL */}
+      {quickSpkWo && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 no-print">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <Printer className="w-5 h-5 text-cyan-600" />
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Cetak SPK Fisik Kertas A4 ({quickSpkWo.id})</h3>
+                  <p className="text-xs text-slate-500">Pratinjau sebelum cetak langsung ke printer fisik yang terhubung</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickSpkWo(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-100 p-4 sm:p-6 rounded-2xl flex justify-center overflow-x-auto">
+              <SpkDocumentA4
+                ref={quickSpkSheetRef}
+                selectedWo={quickSpkWo}
+                cust={customers.find((c: any) => c.id === quickSpkWo.customerId)}
+                unit={units.find((u: any) => u.id === quickSpkWo.unitId)}
+                tech={technicians.find((t: any) => t.id === quickSpkWo.technicianId)}
+                helper={technicians.find((t: any) => t.id === quickSpkWo.helperId)}
+                companySettings={companySettings}
+                formatIDR={formatIDR}
+                units={units}
+                customers={customers}
+                id={`quick-spk-sheet-${quickSpkWo.id}`}
+              />
+            </div>
+
+            <div className="pt-2 flex flex-wrap justify-between items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="px-3.5 py-2 rounded-xl border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold text-xs flex items-center space-x-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-cyan-700"/>
+                <span>Panduan Printer</span>
+              </button>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickSpkWo(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-100 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetEl = quickSpkSheetRef.current || document.getElementById(`quick-spk-sheet-${quickSpkWo.id}`);
+                    if (targetEl) {
+                      showToast(`Mengirim SPK ${quickSpkWo.id} ke printer fisik...`, 'info');
+                      printPhysicalDocument(targetEl as HTMLElement, {
+                        title: `SPK-${quickSpkWo.id}`,
+                        paperSize: 'A4',
+                        orientation: 'portrait',
+                        bodyClass: 'printing-spk-a4'
+                      });
+                    } else {
+                      window.print();
+                    }
+                  }}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-cyan-400"/>
+                  <span>Cetak SPK Fisik Sekarang</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* On-demand synchronous printing is handled directly via printReactDocument */}
+
+      {/* MODAL PANDUAN CETAK PRINTER FISIK */}
+      <PrinterGuideModal
+        isOpen={showPrinterGuide}
+        onClose={() => setShowPrinterGuide(false)}
+        docType="SPK"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 9. SERVICE HISTORY VIEW (With Rating & Admin Manual Delete)
+// ==========================================
+function ServiceHistoryView({
+  workOrders,
+  setWorkOrders,
+  customers,
+  units,
+  technicians,
+  formatIDR,
+  showToast,
+  role = 'Admin',
+  invoices = [],
+  setInvoices = null,
+  whatsappTemplates = [],
+  companySettings = {}
+}: any) {
+  const [selectedWo, setSelectedWo] = useState<any>(null);
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [ratingVal, setRatingVal] = useState(5);
+  const [reviewVal, setReviewVal] = useState('');
+
+  // WhatsApp Review Request Modal State
+  const [showWaReviewModal, setShowWaReviewModal] = useState(false);
+  const [activeWoForWaReview, setActiveWoForWaReview] = useState<any>(null);
+  const [selectedReviewTemplateId, setSelectedReviewTemplateId] = useState('');
+  const [customReviewMessage, setCustomReviewMessage] = useState('');
+  const [copiedReviewMsg, setCopiedReviewMsg] = useState(false);
+
+  // Quick Print SPK & Invoice Modal states for History
+  const [historyPrintSpkWo, setHistoryPrintSpkWo] = useState<any>(null);
+  const [historyPrintInv, setHistoryPrintInv] = useState<any>(null);
+  const [showPrinterGuide, setShowPrinterGuide] = useState(false);
+  const historySpkSheetRef = useRef<HTMLDivElement>(null);
+  const historyInvSheetRef = useRef<HTMLDivElement>(null);
+
+  // Search Query State (Nama Pelanggan atau Nomor WO)
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Manual Delete state for Admin
+  const [woToDelete, setWoToDelete] = useState<any>(null);
+  const [deleteLinkedInvoice, setDeleteLinkedInvoice] = useState(true);
+
+  const customersById = useMemo(() => {
+    const map = new Map<string, any>();
+    (customers || []).forEach((c: any) => map.set(c.id, c));
+    return map;
+  }, [customers]);
+
+  const completedWos = useMemo(
+    () => (workOrders || []).filter((w: any) => w.status === 'Selesai'),
+    [workOrders]
+  );
+
+  const filteredCompletedWos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return completedWos;
+    return completedWos.filter((wo: any) => {
+      const cust = customersById.get(wo.customerId);
+      const woIdStr = String(wo.id || '').toLowerCase();
+      const custNameStr = String(cust?.name || '').toLowerCase();
+      return woIdStr.includes(q) || custNameStr.includes(q);
+    });
+  }, [completedWos, customersById, searchQuery]);
+
+  const buildReviewMessage = (wo: any, template: any) => {
+    if (!wo || !template) return '';
+    const cust = customers.find((c: any) => c.id === wo.customerId);
+    const tech = technicians.find((t: any) => t.id === wo.technicianId);
+    const uObj = units.find((u: any) => u.id === wo.unitId);
+    const jobs = wo.jobTypes && wo.jobTypes.length > 0 ? wo.jobTypes.join(', ') : (wo.jobType || 'Servis AC');
+
+    let unitNames = '';
+    if (wo.units && wo.units.length > 0) {
+      unitNames = wo.units.map((uItem: any) => {
+        const found = units.find((u: any) => u.id === uItem.unitId);
+        return found ? `${found.brand} (${found.location || found.pk})` : uItem.unitId;
+      }).join(', ');
+    } else if (uObj) {
+      unitNames = `${uObj.brand} (${uObj.model || uObj.location})`;
+    } else {
+      unitNames = 'Unit AC Pelanggan';
+    }
+
+    const linkedInv = invoices.find((inv: any) => inv.woId === wo.id);
+    const rawMsg = template.content
+      .replace(/\[NAMA_PELANGGAN\]/g, cust?.name || 'Pelanggan')
+      .replace(/\[JENIS_JASA\]/g, jobs)
+      .replace(/\[NAMA_TEKNISI\]/g, tech?.name || 'Teknisi Coolpro AC')
+      .replace(/\[MEREK_UNIT\]/g, unitNames)
+      .replace(/\[LOKASI_UNIT\]/g, uObj?.location || (cust?.address ? 'Alamat Pelanggan' : 'Lokasi Unit'))
+      .replace(/\[TANGGAL\]/g, wo.scheduleDate || '')
+      .replace(/\[JAM_MULAI\]/g, wo.startTime || '')
+      .replace(/\[TOTAL_BIAYA\]/g, new Intl.NumberFormat('id-ID').format(wo.totalCost || wo.serviceFee || 0))
+      .replace(/\[NOMOR_WO\]/g, wo.id || '')
+      .replace(/\[NOMOR_INVOICE\]/g, linkedInv?.id || `INV-2026-${wo.id?.replace('WO-', '') || ''}`)
+      .replace(/\[STATUS_INVOICE\]/g, linkedInv?.status || (wo.status === 'Selesai' ? 'Lunas' : 'Belum Lunas'))
+      .replace(/\[ALAMAT_PELANGGAN\]/g, cust?.address || '');
+    return applyPaymentTemplateVars(rawMsg, linkedInv?.paymentMethod || wo.paymentMethod, companySettings);
+  };
+
+  const handleOpenWaReviewModal = (wo: any) => {
+    setActiveWoForWaReview(wo);
+    const defaultTmp = whatsappTemplates.find((t: any) => t.id === 'TMP-05') ||
+      whatsappTemplates.find((t: any) => t.title?.toLowerCase().includes('penilaian')) ||
+      whatsappTemplates[0];
+    const tId = defaultTmp?.id || '';
+    setSelectedReviewTemplateId(tId);
+
+    if (defaultTmp) {
+      setCustomReviewMessage(buildReviewMessage(wo, defaultTmp));
+    } else {
+      setCustomReviewMessage('');
+    }
+    setCopiedReviewMsg(false);
+    setShowWaReviewModal(true);
+  };
+
+  const handleSelectReviewTemplate = (templateId: string) => {
+    setSelectedReviewTemplateId(templateId);
+    const tmp = whatsappTemplates.find((t: any) => t.id === templateId);
+    if (tmp && activeWoForWaReview) {
+      setCustomReviewMessage(buildReviewMessage(activeWoForWaReview, tmp));
+    }
+  };
+
+  const handleSendWaReview = () => {
+    if (!activeWoForWaReview) return;
+    const cust = customers.find((c: any) => c.id === activeWoForWaReview.customerId);
+    if (!cust) {
+      showToast('Data pelanggan tidak ditemukan!', 'error');
+      return;
+    }
+    const rawPhone = cust.whatsapp || cust.phone;
+    if (!rawPhone) {
+      showToast('Pelanggan belum memiliki nomor telepon / WhatsApp!', 'error');
+      return;
+    }
+    const cleanPhone = formatWhatsAppNumber(rawPhone);
+    const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(customReviewMessage)}`;
+    window.open(waUrl, '_blank');
+    setShowWaReviewModal(false);
+    showToast(`Membuka WhatsApp untuk mengirim permintaan penilaian ke ${cust.name}...`);
+  };
+
+  const handleCopyReviewMessage = () => {
+    if (!customReviewMessage) return;
+    try {
+      navigator.clipboard.writeText(customReviewMessage);
+      setCopiedReviewMsg(true);
+      showToast('Pesan WhatsApp permintaan penilaian berhasil disalin!');
+      setTimeout(() => setCopiedReviewMsg(false), 3000);
+    } catch (e) {
+      showToast('Gagal menyalin teks ke clipboard.', 'error');
+    }
+  };
+
+  const handleSaveRating = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedWo) return;
+
+    setWorkOrders(workOrders.map((w: any) => {
+      if (w.id === selectedWo.id) {
+        return {
+          ...w,
+          rating: Number(ratingVal),
+          customerReview: reviewVal
+        };
+      }
+      return w;
+    }));
+
+    setSelectedWo({
+      ...selectedWo,
+      rating: Number(ratingVal),
+      customerReview: reviewVal
+    });
+
+    setShowRatingModal(false);
+    showToast('Penilaian & kepuasan pelanggan berhasil disimpan!');
+  };
+
+  const executeDeleteHistoryWo = () => {
+    if (!woToDelete) return;
+    const targetId = woToDelete.id;
+
+    setWorkOrders((prev: any[]) => prev.filter(w => w.id !== targetId));
+
+    if (deleteLinkedInvoice && setInvoices) {
+      setInvoices((prev: any[]) => prev.filter(inv => inv.woId !== targetId));
+    }
+
+    if (selectedWo?.id === targetId) {
+      setSelectedWo(null);
+    }
+
+    showToast(`Work Order ${targetId} berhasil dihapus secara manual oleh Admin!`, 'info');
+    setWoToDelete(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">Riwayat Servis Detail & Kepuasan Pelanggan</h2>
+        <p className="text-xs text-slate-500">Pilih riwayat pekerjaan selesai untuk memeriksa rincian pengerjaan, foto laporan, penilaian kepuasan, atau hapus manual oleh admin.</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 max-h-[600px] overflow-y-auto">
+          <div className="space-y-2.5 sticky top-0 bg-white pb-2 border-b border-slate-100 z-10">
+            <h3 className="font-bold text-slate-900 text-sm">
+              Daftar Servis Selesai ({filteredCompletedWos.length}{searchQuery.trim() ? ` dari ${completedWos.length}` : ''})
+            </h3>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari Nama Pelanggan atau Nomor WO..."
+                className="w-full bg-slate-50 border border-slate-200 pl-9 pr-8 py-2 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500 focus:bg-white transition-all"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title="Hapus pencarian"
+                >
+                  <XCircle className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredCompletedWos.length === 0 ? (
+            <div className="py-8 text-center space-y-2">
+              <p className="text-xs text-slate-500">
+                {searchQuery.trim()
+                  ? `Tidak ada riwayat servis untuk "${searchQuery}".`
+                  : 'Belum ada riwayat servis yang selesai.'}
+              </p>
+              {searchQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  Reset Pencarian
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredCompletedWos.map((wo: any) => {
+              const cust = customersById.get(wo.customerId);
+              const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+              return (
+                <div 
+                  key={wo.id}
+                  onClick={() => setSelectedWo(wo)}
+                  className={`p-3.5 rounded-xl border transition-all cursor-pointer ${selectedWo?.id === wo.id ? 'bg-cyan-50 border-cyan-500 shadow-sm' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'}`}
+                >
+                  <div className="flex justify-between items-start">
+                    <span className="text-[10px] font-mono font-bold text-cyan-700">{wo.id}</span>
+                    <span className="text-[10px] font-mono text-slate-500">{wo.scheduleDate}</span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 text-sm mt-1">{jobTypesStr}</h4>
+                  <p className="text-xs text-slate-600 mt-0.5">Pelanggan: {cust?.name}</p>
+                  {wo.units && wo.units.length > 1 && (
+                    <span className="inline-block mt-1 text-[9.5px] font-bold text-cyan-800 bg-cyan-100 px-2 py-0.5 rounded border border-cyan-200">
+                      {wo.units.length} Unit AC
+                    </span>
+                  )}
+                  {wo.rating > 0 && (
+                    <div className="flex items-center space-x-1 mt-2 text-amber-500">
+                      {[...Array(wo.rating)].map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-current"/>)}
+                    </div>
+                  )}
+                  <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-[10px] text-slate-400">
+                      {wo.rating > 0 ? `Rating: ${wo.rating}/5` : 'Belum dinilai'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenWaReviewModal(wo);
+                      }}
+                      className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10.5px] font-bold shadow-xs flex items-center space-x-1 cursor-pointer transition-all"
+                      title="Kirim Pesan WhatsApp Permintaan Penilaian"
+                    >
+                      <MessageSquare className="w-3 h-3" />
+                      <span>Kirim WA</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+          {selectedWo ? (
+            <div className="space-y-6">
+              <div className="flex justify-between items-start pb-4 border-b border-slate-200">
+                <div>
+                  <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded">{selectedWo.id}</span>
+                  <h3 className="text-xl font-black text-slate-900 mt-1">{selectedWo.jobTypes ? selectedWo.jobTypes.join(', ') : selectedWo.jobType}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Tanggal Pengerjaan: <b>{selectedWo.scheduleDate} ({selectedWo.startTime} - {selectedWo.endTime} WIB)</b></p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenWaReviewModal(selectedWo)}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-sm cursor-pointer transition-all"
+                    title="Kirim Permintaan Penilaian & Kepuasan Pelanggan ke WhatsApp"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Kirim WA Penilaian</span>
+                  </button>
+                  <button onClick={() => {
+                    setRatingVal(selectedWo.rating || 5);
+                    setReviewVal(selectedWo.customerReview || '');
+                    setShowRatingModal(true);
+                  }} className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs flex items-center space-x-1 shadow-sm cursor-pointer">
+                    <Star className="w-3.5 h-3.5 fill-current"/>
+                    <span>{selectedWo.rating ? 'Edit Penilaian' : 'Beri Penilaian'}</span>
+                  </button>
+
+                  {/* Tombol Cetak SPK Selesai Fisik */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const woCust = customers.find((c: any) => c.id === selectedWo.customerId);
+                      const woUnit = units.find((u: any) => u.id === selectedWo.unitId);
+                      const woTech = technicians.find((t: any) => t.id === selectedWo.technicianId);
+                      const woHelper = technicians.find((t: any) => t.id === selectedWo.helperId);
+                      showToast(`Membuka dialog cetak otomatis SPK ${selectedWo.id}...`, 'info');
+                      printReactDocument(
+                        <SpkDocumentA4
+                          selectedWo={selectedWo}
+                          cust={woCust}
+                          unit={woUnit}
+                          tech={woTech}
+                          helper={woHelper}
+                          companySettings={companySettings}
+                          formatIDR={formatIDR}
+                          units={units}
+                          customers={customers}
+                        />,
+                        {
+                          title: `SPK-${selectedWo.id}-${woCust?.name || 'Customer'}`,
+                          paperSize: 'A4',
+                          orientation: 'portrait',
+                          bodyClass: 'printing-spk-a4'
+                        }
+                      );
+                    }}
+                    className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-cyan-400 font-bold rounded-xl text-xs flex items-center space-x-1 shadow-sm cursor-pointer transition-all"
+                    title="Cetak Otomatis SPK Fisik Kertas A4 ke Printer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Cetak SPK</span>
+                  </button>
+
+                  {/* Tombol Cetak Invoice Fisik */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const woCust = customers.find((c: any) => c.id === selectedWo.customerId);
+                      const woUnit = units.find((u: any) => u.id === selectedWo.unitId);
+                      const linkedInv = invoices.find((i: any) => i.woId === selectedWo.id);
+                      const invObj = linkedInv || {
+                        id: `INV-2026-${selectedWo.id.replace('WO-', '')}`,
+                        woId: selectedWo.id,
+                        customerId: selectedWo.customerId,
+                        date: selectedWo.scheduleDate || '2026-10-25',
+                        dueDate: selectedWo.scheduleDate || '2026-10-25',
+                        subtotal: selectedWo.serviceFee || 0,
+                        partsFee: selectedWo.partsFee || 0,
+                        discount: selectedWo.discount || 0,
+                        discountsApplied: selectedWo.discountsApplied || [],
+                        total: selectedWo.totalCost || 0,
+                        status: 'Lunas',
+                        paymentMethod: 'Transfer BCA'
+                      };
+                      showToast(`Membuka dialog cetak otomatis Invoice ${selectedWo.id}...`, 'info');
+                      printReactDocument(
+                        <InvoiceDocumentA5Landscape
+                          invoice={invObj}
+                          customer={woCust}
+                          workOrder={selectedWo}
+                          unit={woUnit}
+                          companySettings={companySettings}
+                          formatIDR={formatIDR}
+                          units={units}
+                          customers={customers}
+                          workOrders={workOrders}
+                        />,
+                        {
+                          title: `Invoice-${selectedWo.id}`,
+                          paperSize: 'A5',
+                          orientation: 'landscape',
+                          bodyClass: 'printing-invoice-a5'
+                        }
+                      );
+                    }}
+                    className="px-3 py-1.5 bg-cyan-700 hover:bg-cyan-800 text-white font-bold rounded-xl text-xs flex items-center space-x-1 shadow-sm cursor-pointer transition-all"
+                    title="Cetak Otomatis Invoice Fisik A5 Lanskap ke Printer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-cyan-200" />
+                    <span>Cetak Invoice</span>
+                  </button>
+
+                  <span className="text-xs bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full font-bold">Selesai</span>
+                  {/* Manual Delete Button for Admin */}
+                  {(role === 'Manager' || role === 'Admin') && (
+                    <button
+                      type="button"
+                      onClick={() => setWoToDelete(selectedWo)}
+                      className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl border border-rose-200 shadow-sm transition-all flex items-center space-x-1 text-xs font-bold cursor-pointer"
+                      title="Hapus Work Order Selesai Ini Secara Manual (Admin)"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Hapus WO</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {selectedWo.rating > 0 && (
+                <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 space-y-1">
+                  <div className="flex items-center space-x-1 text-amber-500">
+                    {[...Array(selectedWo.rating)].map((_, i) => <Star key={i} className="w-4 h-4 fill-current"/>)}
+                    <span className="text-xs font-bold text-amber-900 ml-2">Penilaian Kepuasan Pelanggan ({selectedWo.rating}/5 Bintang)</span>
+                  </div>
+                  <p className="text-xs text-amber-800 italic">"{selectedWo.customerReview || 'Tidak ada ulasan tertulis.'}"</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <p className="font-bold text-slate-900 text-sm">Informasi Pelanggan & Unit AC</p>
+                    {selectedWo.units && selectedWo.units.length > 1 && (
+                      <span className="text-[10px] bg-cyan-100 text-cyan-800 font-bold px-2 py-0.5 rounded-full border border-cyan-200">
+                        {selectedWo.units.length} Unit Dikerjakan
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-slate-600">Pelanggan: <b>{customers.find((c: any) => c.id === selectedWo.customerId)?.name}</b></p>
+                  <p className="text-slate-600">Teknisi: <b>{technicians.find((t: any) => t.id === selectedWo.technicianId)?.name}</b></p>
+
+                  {/* Multi-unit or single-unit list */}
+                  {selectedWo.units && selectedWo.units.length > 0 ? (
+                    <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                      <p className="font-bold text-slate-700 text-xs">Rincian Unit & Pekerjaan:</p>
+                      {selectedWo.units.map((uItem: any, idx: number) => {
+                        const uObj = units.find((u: any) => u.id === uItem.unitId);
+                        const srvList = uItem.serviceNames && uItem.serviceNames.length > 0
+                          ? uItem.serviceNames.join(', ')
+                          : (selectedWo.jobTypes?.join(', ') || selectedWo.jobType || '-');
+                        return (
+                          <div key={idx} className="bg-white p-2.5 rounded-lg border border-slate-200 text-xs flex justify-between items-start">
+                            <div>
+                              <span className="font-bold text-slate-900">{idx + 1}. {uObj ? `${uObj.brand} ${uObj.model ? `(${uObj.model})` : ''}` : uItem.unitId}</span>
+                              <span className="text-slate-500 text-[11px] block">{uObj?.location || 'Ruangan'} • {uObj?.pk || '1 PK'} ({uObj?.type || 'Split Wall'})</span>
+                              <span className="text-cyan-700 font-semibold text-[11px] block mt-0.5">Layanan: {srvList}</span>
+                              {uItem.notes && <span className="text-slate-400 text-[10px] italic block">Ket: {uItem.notes}</span>}
+                            </div>
+                            <span className="font-bold text-slate-800 shrink-0 ml-2">{formatIDR(uItem.serviceFee || 0)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-slate-600">Unit AC: <b>{units.find((u: any) => u.id === selectedWo.unitId)?.brand} ({units.find((u: any) => u.id === selectedWo.unitId)?.location})</b></p>
+                  )}
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-1.5">
+                  <p className="font-bold text-slate-900 text-sm">Biaya & Keuangan</p>
+                  <p className="text-slate-600">Biaya Jasa: {formatIDR(selectedWo.serviceFee)}</p>
+                  <p className="text-slate-600">Biaya Sparepart: {formatIDR(selectedWo.partsFee || 0)}</p>
+                  {Number(selectedWo.discount) > 0 && (
+                    <div className="text-emerald-700 font-medium text-xs pt-1 border-t border-dashed border-slate-200 space-y-0.5">
+                      <div className="flex justify-between">
+                        <span>Potongan Diskon{selectedWo.discountsApplied?.length > 1 ? ` (${selectedWo.discountsApplied.length} Kupon)` : ''}:</span>
+                        <span className="font-bold">-{formatIDR(selectedWo.discount)}</span>
+                      </div>
+                      {selectedWo.discountsApplied && selectedWo.discountsApplied.length > 1 && (
+                        <div className="text-[10.5px] text-slate-500 pl-1 space-y-0.5">
+                          {selectedWo.discountsApplied.map((d: any, dIdx: number) => (
+                            <div key={dIdx} className="flex justify-between">
+                              <span>• [{d.code}] {d.name}:</span>
+                              <span>-{formatIDR(d.amount)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-slate-900 font-bold pt-1 border-t border-slate-200">Total Biaya: {formatIDR(selectedWo.totalCost)}</p>
+                </div>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                <div className="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-1">
+                  <p className="font-bold text-amber-900 text-sm">Keluhan Pelanggan:</p>
+                  <p className="text-amber-800">{selectedWo.complaint || 'Tidak ada keluhan khusus.'}</p>
+                </div>
+                <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-1">
+                  <p className="font-bold text-blue-900 text-sm">Hasil Pemeriksaan & Diagnosis Teknisi:</p>
+                  <p className="text-blue-800">{selectedWo.diagnosis || 'Pemeriksaan standar selesai dengan baik.'}</p>
+                </div>
+                <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 space-y-1">
+                  <p className="font-bold text-emerald-900 text-sm">Tindakan Perbaikan & Catatan Teknisi:</p>
+                  <p className="text-emerald-800">{selectedWo.action || selectedWo.techNotes || 'Pekerjaan diselesaikan sesuai standar operasional.'}</p>
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <p className="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
+                    <Camera className="w-4 h-4 text-cyan-600"/>
+                    <span>Dokumentasi Foto Sebelum & Sesudah Pengerjaan</span>
+                  </p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-[11px] font-bold text-slate-500 mb-1">Foto Sebelum (Before):</p>
+                      {selectedWo.beforePhoto ? (
+                        <img src={selectedWo.beforePhoto} alt="Before" className="w-full h-32 object-cover rounded-xl border border-slate-300 shadow-sm"/>
+                      ) : (
+                        <div className="w-full h-32 bg-slate-200 rounded-xl flex items-center justify-center text-slate-400 text-[11px] italic">Tidak ada foto</div>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold text-slate-500 mb-1">Foto Sesudah (After):</p>
+                      {selectedWo.afterPhoto ? (
+                        <img src={selectedWo.afterPhoto} alt="After" className="w-full h-32 object-cover rounded-xl border border-slate-300 shadow-sm"/>
+                      ) : (
+                        <div className="w-full h-32 bg-slate-200 rounded-xl flex items-center justify-center text-slate-400 text-[11px] italic">Tidak ada foto</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-16 text-center space-y-2">
+              <CheckCircle2 className="w-12 h-12 text-slate-300 mx-auto"/>
+              <p className="text-slate-700 font-bold">Pilih salah satu riwayat servis di sebelah kiri untuk melihat detail lengkap pengerjaan.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Manual Delete Confirmation Modal for Admin in History */}
+      {woToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Konfirmasi Hapus Work Order</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Tindakan Manual Otorisasi Admin</p>
+                </div>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setWoToDelete(null)} 
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            {/* WO Details Summary */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-2.5">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <span className="font-mono font-bold text-cyan-700 text-sm">{woToDelete.id}</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                  {woToDelete.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-slate-700">
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Pelanggan</span>
+                  <span className="font-bold text-slate-900">{customers.find((c: any) => c.id === woToDelete.customerId)?.name || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Unit AC</span>
+                  <span className="font-medium text-slate-800">
+                    {(() => {
+                      const u = units.find((item: any) => item.id === woToDelete.unitId);
+                      return u ? `${u.brand} (${u.location})` : '-';
+                    })()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Teknisi Bertugas</span>
+                  <span className="font-medium text-slate-800">{technicians.find((t: any) => t.id === woToDelete.technicianId)?.name || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[10px] uppercase font-bold block">Jadwal Servis</span>
+                  <span className="font-medium text-slate-800">{woToDelete.scheduleDate} ({woToDelete.startTime} - {woToDelete.endTime})</span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs">
+                <span className="text-slate-500">Total Biaya:</span>
+                <span className="font-black text-slate-900 text-sm">{formatIDR(woToDelete.totalCost || woToDelete.serviceFee)}</span>
+              </div>
+            </div>
+
+            {/* Linked Invoice Option */}
+            {(() => {
+              const linkedInvoice = invoices?.find((inv: any) => inv.woId === woToDelete.id);
+              if (!linkedInvoice) return null;
+              return (
+                <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-start space-x-2.5">
+                  <input
+                    type="checkbox"
+                    id="deleteLinkedInvHistory"
+                    checked={deleteLinkedInvoice}
+                    onChange={e => setDeleteLinkedInvoice(e.target.checked)}
+                    className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
+                  />
+                  <label htmlFor="deleteLinkedInvHistory" className="text-xs text-amber-950 font-medium cursor-pointer">
+                    <span className="font-bold block">Hapus juga Invoice Tagihan Terkait ({linkedInvoice.id})</span>
+                    <span className="text-[11px] text-amber-800">
+                      Total tagihan: {formatIDR(linkedInvoice.total)} (Status: {linkedInvoice.status}).
+                    </span>
+                  </label>
+                </div>
+              );
+            })()}
+
+            {/* Warning Alert */}
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-start space-x-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Apakah Anda yakin ingin menghapus Work Order ini?</p>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  Tindakan ini dilakukan oleh Admin dan bersifat permanen. Riwayat servis ini akan dihapus dari sistem.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-2 flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setWoToDelete(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={executeDeleteHistoryWo}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Work Order</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRatingModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveRating} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-lg">Penilaian & Kepuasan Pelanggan</h3>
+              <button type="button" onClick={() => setShowRatingModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Rating Bintang (1 - 5) *</label>
+                <div className="flex space-x-2 py-1">
+                  {[1, 2, 3, 4, 5].map((num) => (
+                    <button
+                      type="button"
+                      key={num}
+                      onClick={() => setRatingVal(num)}
+                      className={`p-2 rounded-xl border flex items-center space-x-1 font-bold ${ratingVal >= num ? 'bg-amber-50 border-amber-400 text-amber-600' : 'bg-slate-50 border-slate-200 text-slate-400'}`}
+                    >
+                      <Star className={`w-4 h-4 ${ratingVal >= num ? 'fill-current' : ''}`}/>
+                      <span>{num}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Ulasan / Testimoni Pelanggan</label>
+                <textarea rows={3} value={reviewVal} onChange={e => setReviewVal(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Tuliskan ulasan atau feedback pelanggan..."></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowRatingModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-bold text-xs shadow-md">Simpan Penilaian</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* WhatsApp Customer Review Request Modal */}
+      {showWaReviewModal && activeWoForWaReview && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-start pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
+                  <MessageSquare className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Kirim Permintaan Penilaian via WhatsApp</h3>
+                  <p className="text-xs text-slate-500">Kirim template evaluasi kepuasan pelanggan langsung ke WhatsApp resmi.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWaReviewModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            {/* Customer & WO Info */}
+            {(() => {
+              const cust = customers.find((c: any) => c.id === activeWoForWaReview.customerId);
+              const tech = technicians.find((t: any) => t.id === activeWoForWaReview.technicianId);
+              const uObj = units.find((u: any) => u.id === activeWoForWaReview.unitId);
+              return (
+                <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-3.5 text-xs space-y-2">
+                  <div className="flex justify-between items-center border-b border-emerald-200/60 pb-1.5">
+                    <span className="font-mono font-bold text-emerald-900 text-xs">{activeWoForWaReview.id}</span>
+                    <span className="text-[11px] font-bold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-200">
+                      Selesai ({activeWoForWaReview.scheduleDate})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-slate-800">
+                    <div>
+                      <span className="text-slate-500 text-[10px] uppercase font-bold block">Pelanggan</span>
+                      <span className="font-bold text-slate-900">{cust?.name || '-'}</span>
+                      <span className="text-[11px] text-emerald-700 font-mono block mt-0.5">
+                        WA: {cust?.whatsapp || cust?.phone || '-'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 text-[10px] uppercase font-bold block">Teknisi & Unit AC</span>
+                      <span className="font-bold text-slate-900">{tech?.name || '-'}</span>
+                      <span className="text-[11px] text-slate-600 block mt-0.5">
+                        {uObj ? `${uObj.brand} (${uObj.location || 'Unit'})` : '-'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Template Selector & Editor */}
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Template dari Template WA & Penilaian</label>
+                <select
+                  value={selectedReviewTemplateId}
+                  onChange={e => handleSelectReviewTemplate(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                >
+                  {whatsappTemplates.map((t: any) => (
+                    <option key={t.id} value={t.id}>
+                      [{t.id}] {t.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="font-bold text-slate-700 block">
+                    Pesan yang Akan Dikirim (Dapat Disesuaikan):
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleCopyReviewMessage}
+                    className="text-[11px] text-cyan-700 hover:text-cyan-800 font-bold flex items-center space-x-1 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>{copiedReviewMsg ? 'Tersalin!' : 'Salin Teks'}</span>
+                  </button>
+                </div>
+                <textarea
+                  rows={5}
+                  value={customReviewMessage}
+                  onChange={e => setCustomReviewMessage(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl font-medium text-slate-800 text-xs focus:outline-none focus:border-emerald-500 focus:bg-white leading-relaxed"
+                  placeholder="Isi pesan WhatsApp permintaan penilaian..."
+                />
+                <p className="text-[10.5px] text-slate-400 mt-1 italic">
+                  * Parameter seperti nama pelanggan, teknisi, unit AC, dan jasa telah diisi secara otomatis dari template.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="pt-2 flex items-center justify-end space-x-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowWaReviewModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSendWaReview}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer transition-all"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Buka WhatsApp Sekarang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CETAK SPK SELESAI */}
+      {historyPrintSpkWo && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 no-print">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <Printer className="w-5 h-5 text-cyan-600" />
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Cetak SPK Fisik Selesai ({historyPrintSpkWo.id})</h3>
+                  <p className="text-xs text-slate-500">Pratinjau lembar SPK A4 siap cetak ke printer fisik</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryPrintSpkWo(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-100 p-4 sm:p-6 rounded-2xl flex justify-center overflow-x-auto">
+              <SpkDocumentA4
+                ref={historySpkSheetRef}
+                selectedWo={historyPrintSpkWo}
+                cust={customers.find((c: any) => c.id === historyPrintSpkWo.customerId)}
+                unit={units.find((u: any) => u.id === historyPrintSpkWo.unitId)}
+                tech={technicians.find((t: any) => t.id === historyPrintSpkWo.technicianId)}
+                helper={technicians.find((t: any) => t.id === historyPrintSpkWo.helperId)}
+                companySettings={companySettings}
+                formatIDR={formatIDR}
+                units={units}
+                customers={customers}
+                id={`history-spk-sheet-${historyPrintSpkWo.id}`}
+              />
+            </div>
+
+            <div className="pt-2 flex flex-wrap justify-between items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="px-3.5 py-2 rounded-xl border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold text-xs flex items-center space-x-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-cyan-700"/>
+                <span>Panduan Printer</span>
+              </button>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryPrintSpkWo(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-100 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetEl = historySpkSheetRef.current || document.getElementById(`history-spk-sheet-${historyPrintSpkWo.id}`);
+                    if (targetEl) {
+                      showToast(`Mengirim SPK ${historyPrintSpkWo.id} ke printer fisik...`, 'info');
+                      printPhysicalDocument(targetEl as HTMLElement, {
+                        title: `SPK-${historyPrintSpkWo.id}`,
+                        paperSize: 'A4',
+                        orientation: 'portrait',
+                        bodyClass: 'printing-spk-a4'
+                      });
+                    } else {
+                      window.print();
+                    }
+                  }}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-cyan-400"/>
+                  <span>Cetak SPK Fisik Sekarang</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CETAK INVOICE SELESAI */}
+      {historyPrintInv && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 no-print">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <Printer className="w-5 h-5 text-cyan-600" />
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Cetak Invoice Fisik ({historyPrintInv.id})</h3>
+                  <p className="text-xs text-slate-500">Pratinjau lembar Invoice siap cetak ke printer fisik</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryPrintInv(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-100 p-4 sm:p-6 rounded-2xl flex justify-center overflow-x-auto">
+              <InvoiceDocumentA5Landscape
+                ref={historyInvSheetRef}
+                invoice={historyPrintInv}
+                customer={customers.find((c: any) => c.id === historyPrintInv.customerId)}
+                workOrder={workOrders.find((w: any) => w.id === historyPrintInv.woId)}
+                unit={units.find((u: any) => u.id === (workOrders.find((w: any) => w.id === historyPrintInv.woId)?.unitId))}
+                companySettings={companySettings}
+                formatIDR={formatIDR}
+                units={units}
+                customers={customers}
+                workOrders={workOrders}
+              />
+            </div>
+
+            <div className="pt-2 flex flex-wrap justify-between items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="px-3.5 py-2 rounded-xl border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold text-xs flex items-center space-x-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-cyan-700"/>
+                <span>Panduan Printer</span>
+              </button>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryPrintInv(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-100 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetEl = historyInvSheetRef.current || document.getElementById(`invoice-a5-sheet-${historyPrintInv.id}`);
+                    if (targetEl) {
+                      showToast(`Mengirim Invoice ${historyPrintInv.id} ke printer fisik...`, 'info');
+                      printPhysicalDocument(targetEl as HTMLElement, {
+                        title: `Invoice-${historyPrintInv.id}`,
+                        paperSize: 'A5',
+                        orientation: 'landscape',
+                        bodyClass: 'printing-invoice-a5'
+                      });
+                    } else {
+                      window.print();
+                    }
+                  }}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-cyan-400"/>
+                  <span>Cetak Invoice Sekarang</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* On-demand synchronous printing is handled directly via printReactDocument */}
+
+      {/* MODAL PANDUAN CETAK PRINTER FISIK */}
+      <PrinterGuideModal
+        isOpen={showPrinterGuide}
+        onClose={() => setShowPrinterGuide(false)}
+        docType="SPK"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 10. PHYSICAL DOCUMENT PRINTER ENGINE & SPK MANAGER VIEW
+// ==========================================
+interface PrintDocOptions {
+  title?: string;
+  paperSize?: 'A4' | 'A5';
+  orientation?: 'portrait' | 'landscape';
+  bodyClass?: string;
+}
+
+/**
+ * Universal Physical Printer Driver
+ * Connects directly and automatically to any physical printer (Epson, Canon, HP, Brother, POS, WiFi, Bluetooth).
+ * Uses a clean DOM portal mounted on document.body and invokes window.print() SYNCHRONOUSLY
+ * within the active user gesture tick so the browser's native print window opens automatically and immediately!
+ */
+function printPhysicalDocument(elementOrId: HTMLElement | string | null | undefined, options: PrintDocOptions = {}) {
+  const {
+    title = 'Dokumen Coolpro AC Jakarta',
+    paperSize = 'A4',
+    orientation = 'portrait',
+    bodyClass = ''
+  } = options;
+
+  let sourceEl: HTMLElement | null = null;
+  if (typeof elementOrId === 'string') {
+    sourceEl = document.getElementById(elementOrId) || document.querySelector(elementOrId);
+  } else if (elementOrId) {
+    sourceEl = elementOrId;
+  }
+
+  if (!sourceEl) {
+    console.error('Target print element not found:', elementOrId);
+    window.print();
+    return;
+  }
+
+  // 1. Get or create the dedicated print portal on document.body
+  const portalId = 'coolpro-direct-print-portal';
+  let portal = document.getElementById(portalId);
+  if (!portal) {
+    portal = document.createElement('div');
+    portal.id = portalId;
+    document.body.appendChild(portal);
+  }
+
+  // 2. Clone the target document into the portal
+  portal.innerHTML = '';
+  const clone = sourceEl.cloneNode(true) as HTMLElement;
+  clone.style.display = 'block';
+  clone.style.visibility = 'visible';
+  clone.style.margin = '0 auto';
+  portal.appendChild(clone);
+
+  // 3. Inject dynamic @page rule for paper size and orientation
+  const styleRuleId = 'coolpro-dynamic-page-rule';
+  let styleEl = document.getElementById(styleRuleId) as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = styleRuleId;
+    document.head.appendChild(styleEl);
+  }
+  const pageMargin = paperSize === 'A5' ? '4mm' : '6mm';
+  styleEl.textContent = `
+    @media print {
+      @page {
+        size: ${paperSize} ${orientation} !important;
+        margin: ${pageMargin} !important;
+      }
+    }
+  `;
+
+  // 4. Update document title so print spooler names the document correctly
+  const originalTitle = document.title;
+  document.title = title;
+
+  // 5. Activate print mode class on document.body
+  document.body.classList.add('printing-active');
+  if (bodyClass) {
+    document.body.classList.add(bodyClass);
+  }
+
+  // 6. Cleanup function
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    document.body.classList.remove('printing-active');
+    if (bodyClass) {
+      document.body.classList.remove(bodyClass);
+    }
+    if (portal) {
+      portal.innerHTML = '';
+    }
+    if (styleEl) {
+      try { styleEl.remove(); } catch (_) {}
+    }
+    document.title = originalTitle;
+  };
+
+  window.addEventListener('afterprint', cleanup, { once: true });
+
+  // 7. Invoke window.print() SYNCHRONOUSLY within the user click gesture!
+  // This guarantees Chrome and all browsers NEVER block or suppress the print dialog!
+  try {
+    window.print();
+  } catch (err) {
+    console.error('Print trigger error:', err);
+  } finally {
+    // Fallback cleanup in case afterprint is not supported or delayed
+    setTimeout(cleanup, 2000);
+  }
+}
+
+// Synchronous on-demand React document printer:
+// Renders ONLY the single clicked document offscreen via flushSync + clones into the print portal,
+// eliminating thousands of hidden pre-rendered DOM nodes while preserving instant 1-click printing!
+let offscreenPrintHost: HTMLDivElement | null = null;
+let offscreenPrintRoot: ReturnType<typeof createRoot> | null = null;
+
+function printReactDocument(element: React.ReactElement, options: PrintDocOptions = {}) {
+  if (!offscreenPrintHost) {
+    offscreenPrintHost = document.createElement('div');
+    offscreenPrintHost.id = 'coolpro-offscreen-print-host';
+    offscreenPrintHost.style.position = 'fixed';
+    offscreenPrintHost.style.left = '-99999px';
+    offscreenPrintHost.style.top = '0';
+    offscreenPrintHost.style.pointerEvents = 'none';
+    offscreenPrintHost.style.visibility = 'hidden';
+    offscreenPrintHost.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(offscreenPrintHost);
+    offscreenPrintRoot = createRoot(offscreenPrintHost);
+  }
+
+  flushSync(() => {
+    offscreenPrintRoot!.render(element);
+  });
+
+  const renderedEl = (offscreenPrintHost.firstElementChild as HTMLElement) || offscreenPrintHost;
+  printPhysicalDocument(renderedEl, options);
+
+  // Clear offscreen tree after cloning into #coolpro-direct-print-portal
+  setTimeout(() => {
+    if (offscreenPrintRoot) {
+      offscreenPrintRoot.render(null);
+    }
+  }, 0);
+}
+
+function PrinterGuideModal({ isOpen, onClose, docType = 'SPK' }: { isOpen: boolean; onClose: () => void; docType?: 'SPK' | 'Invoice' }) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 no-print">
+      <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200">
+        <div className="flex justify-between items-start pb-3 border-b border-slate-200">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-800 flex items-center justify-center font-bold">
+              <Printer className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 text-base">Panduan Cetak Printer Fisik</h3>
+              <p className="text-xs text-slate-500">Koneksi langsung ke printer fisik (Epson, Canon, HP, Brother, POS, WiFi/USB)</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+            <XCircle className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs text-slate-700">
+          <div className="bg-cyan-50 border border-cyan-200 rounded-2xl p-3.5 space-y-2">
+            <p className="font-bold text-cyan-900 text-sm flex items-center space-x-1.5">
+              <CheckCircle2 className="w-4 h-4 text-cyan-700 shrink-0" />
+              <span>Langkah Praktis Cetak Fisik:</span>
+            </p>
+            <ol className="list-decimal list-inside space-y-1.5 text-slate-700 text-xs pl-1 leading-relaxed">
+              <li>Pastikan kabel USB printer terhubung atau printer WiFi/Bluetooth dalam status <b>Ready / Online</b>.</li>
+              <li>Klik tombol <b>Cetak SPK Fisik (A4)</b> atau <b>Cetak Fisik A5 / A4</b> pada aplikasi.</li>
+              <li>Pada jendela cetak komputer yang muncul, pilih nama printer Anda pada kolom <b>Destination (Tujuan)</b>.</li>
+              <li className="bg-white p-2 rounded-lg border border-cyan-300 font-medium text-cyan-950">
+                <span className="font-bold text-cyan-800">Penting:</span> Buka menu <b>More settings (Setelan lainnya)</b> lalu <span className="underline decoration-cyan-500 font-bold">CENTANG "Background graphics" (Grafik latar belakang)</span> agar warna badge, border garansi, logo, dan stempel tercetak utuh.
+              </li>
+              <li>
+                Ukuran Kertas: Pilih <b>{docType === 'SPK' ? 'A4 (Potret)' : 'A5 (Lanskap) atau A4'}</b>. Margin pilih <b>Default / Minimum</b>.
+              </li>
+              <li>Klik <b>Print / Cetak</b> untuk memulai pencetakan fisik ke kertas.</li>
+            </ol>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <span className="font-bold text-slate-900 block text-[11px]">Format SPK Fisik</span>
+              <span className="text-[10px] text-slate-500 block">Kertas A4 Potret (210×297mm). Lembar tanda tangan persetujuan garansi 14 hari & teknisi.</span>
+            </div>
+            <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <span className="font-bold text-slate-900 block text-[11px]">Format Invoice Fisik</span>
+              <span className="text-[10px] text-slate-500 block">Kertas A5 Lanskap (210×148mm) atau A4. Stempel lunas & rekening transfer resmi.</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer"
+          >
+            Mengerti & Siap Cetak
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
+  selectedWo: any;
+  cust: any;
+  unit: any;
+  tech: any;
+  helper: any;
+  companySettings: any;
+  formatIDR?: (n: number) => string;
+  id?: string;
+  units?: any[];
+  customers?: any[];
+}>(({ selectedWo, cust, unit, tech, helper, companySettings, formatIDR, id, units, customers }, ref) => {
+  if (!selectedWo) return null;
+
+  const effectiveCust = cust || (customers?.find((c: any) => c.id === selectedWo?.customerId));
+  const effectiveUnit = unit 
+    || (units?.find((u: any) => u.id === selectedWo?.unitId))
+    || (units?.find((u: any) => u.customerId === (effectiveCust?.id || selectedWo?.customerId)))
+    || null;
+
+  const jobTypesStr = selectedWo.jobTypes ? selectedWo.jobTypes.join(', ') : (selectedWo.jobType || '-');
+
+  return (
+    <div
+      ref={ref}
+      id={id || `spk-paper-${selectedWo.id}`}
+      className="spk-a4-sheet bg-white text-slate-900 border border-slate-300 shadow-2xl mx-auto p-8 max-w-[210mm] w-full text-xs font-sans space-y-4 print:shadow-none print:border-none print:p-0 print:m-0"
+    >
+      {/* KOP SURAT RESMI COOLPRO AC */}
+      <div className="flex items-center justify-between pb-3 border-b-2 border-slate-900 gap-4">
+        <div className="flex items-center space-x-3.5">
+          {companySettings?.logoUrl ? (
+            <div className="w-16 h-16 rounded-xl border border-slate-300 p-1 bg-white shrink-0 flex items-center justify-center overflow-hidden shadow-sm">
+              <img
+                src={companySettings.logoUrl}
+                alt={companySettings.name || 'Logo'}
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="bg-slate-900 p-2.5 rounded-xl text-cyan-400 print:bg-white print:text-slate-900 print:border print:border-slate-800 shrink-0">
+              <Wrench className="w-8 h-8" />
+            </div>
+          )}
+          <div>
+            <h1 className="text-xl font-black uppercase tracking-wider text-slate-900">{companySettings.name || 'COOLPRO AC JAKARTA'}</h1>
+            <p className="text-[11px] font-bold text-cyan-800 print:text-slate-700">Spesialis Servis, Perawatan, Perbaikan & Instalasi AC Profesional</p>
+            <p className="text-[10px] text-slate-600 mt-0.5">{companySettings.address || 'Jl. Gatot Subroto No. 45, Setiabudi'}, {companySettings.city || 'Jakarta Selatan'}</p>
+          </div>
+        </div>
+        <div className="text-right text-[10px] text-slate-600 space-y-0.5 shrink-0 border-l border-slate-300 pl-4 hidden sm:block print:block">
+          <p><span className="font-bold">Telp:</span> {companySettings.phone || '021-55512345'}</p>
+          <p><span className="font-bold">WhatsApp:</span> {companySettings.whatsapp || '081199887766'}</p>
+          <p><span className="font-bold">Email:</span> {companySettings.email || 'support@coolprojakarta.com'}</p>
+        </div>
+      </div>
+
+      {/* JUDUL DOKUMEN & IDENTITAS SPK */}
+      <div className="text-center py-0.5">
+        <h2 className="text-base font-black tracking-widest uppercase text-slate-900 border-b border-slate-400 inline-block px-6 pb-0.5">
+          SURAT PERINTAH KERJA (SPK)
+        </h2>
+        <div className="flex items-center justify-center space-x-4 text-[10px] text-slate-600 mt-1 font-mono">
+          <span><b className="text-slate-800">NO. SPK:</b> <span className="text-cyan-800 font-bold">{selectedWo.id}</span></span>
+          <span>•</span>
+          <span><b className="text-slate-800">TANGGAL:</b> {selectedWo.scheduleDate}</span>
+          <span>•</span>
+          <span><b className="text-slate-800">WAKTU:</b> {selectedWo.startTime} - {selectedWo.endTime} WIB</span>
+        </div>
+      </div>
+
+      {/* TABEL DATA PELANGGAN & UNIT AC */}
+      {selectedWo.units && selectedWo.units.length > 1 ? (
+        <div className="space-y-3">
+          {/* Identitas Customer Full Width */}
+          <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/60 print:bg-white text-[11px] space-y-1">
+            <p className="font-bold text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200 pb-0.5">
+              A. IDENTITAS CUSTOMER / PELANGGAN
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+              <div>
+                <span className="text-slate-500 block text-[10px]">Nama Customer</span>
+                <span className="font-bold text-slate-900">{effectiveCust?.name || '-'}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[10px]">No. Telp / WhatsApp</span>
+                <span className="font-medium text-slate-900">{effectiveCust?.phone || '-'}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[10px]">Alamat Lengkap</span>
+                <span className="text-slate-800 truncate block">{effectiveCust?.address || '-'}</span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[10px]">Kecamatan / Kota</span>
+                <span className="text-slate-800">{effectiveCust?.district || '-'}, {effectiveCust?.city || 'Jakarta'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Rincian Spesifikasi Unit AC & Layanan Per Unit (Multi-Unit Table) */}
+          <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/60 print:bg-white space-y-2 text-[11px]">
+            <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+              <p className="font-bold text-[10px] uppercase tracking-wider text-slate-700">
+                B. RINCIAN SPESIFIKASI UNIT AC & PEKERJAAN JASA ({selectedWo.units.length} UNIT)
+              </p>
+              <span className="text-[9.5px] font-bold text-cyan-800 bg-cyan-100 px-2 py-0.5 rounded border border-cyan-200">
+                Layanan Multi-Unit
+              </span>
+            </div>
+            <table className="w-full text-left text-[10.5px] border-collapse">
+              <thead>
+                <tr className="bg-slate-200/80 text-slate-800 uppercase font-bold text-[9px] tracking-wider border-b border-slate-300">
+                  <th className="py-1 px-2 text-center w-7 border-r border-slate-300">No</th>
+                  <th className="py-1 px-2.5 border-r border-slate-300">Unit AC (Merek & Lokasi)</th>
+                  <th className="py-1 px-2 text-center w-20 border-r border-slate-300">Kapasitas</th>
+                  <th className="py-1 px-2.5 border-r border-slate-300">Layanan / Pekerjaan Dipilih</th>
+                  <th className="py-1 px-2.5 text-right w-28">Biaya Jasa</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 bg-white">
+                {selectedWo.units.map((uItem: any, idx: number) => {
+                  const uObj = units?.find((u: any) => u.id === uItem.unitId) || null;
+                  const srvNames = uItem.serviceNames && uItem.serviceNames.length > 0
+                    ? uItem.serviceNames
+                    : (selectedWo.jobTypes || [selectedWo.jobType || 'Cuci AC']);
+                  return (
+                    <tr key={idx} className="hover:bg-slate-50">
+                      <td className="py-1.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200">{idx + 1}</td>
+                      <td className="py-1.5 px-2.5 border-r border-slate-200">
+                        <span className="font-bold text-slate-900 block">{uObj ? `${uObj.brand} ${uObj.model ? `(${uObj.model})` : ''}` : (uItem.unitId || 'AC Unit')}</span>
+                        <span className="text-[9.5px] text-slate-500 block">Lokasi: {uObj?.location || 'Ruangan'} {uObj?.serialNo ? `• SN: ${uObj.serialNo}` : ''}</span>
+                      </td>
+                      <td className="py-1.5 px-2 text-center font-medium text-slate-800 border-r border-slate-200">
+                        {uObj?.pk || '1 PK'}
+                        <span className="text-[8.5px] text-slate-500 block">({uObj?.type || 'Split Wall'})</span>
+                      </td>
+                      <td className="py-1.5 px-2.5 border-r border-slate-200">
+                        <div className="flex flex-wrap gap-1">
+                          {srvNames.map((sName: string, sIdx: number) => (
+                            <span key={sIdx} className="bg-cyan-50 border border-cyan-200 text-cyan-800 px-1.5 py-0.2 rounded text-[9.5px] font-semibold">
+                              {sName}
+                            </span>
+                          ))}
+                        </div>
+                        {uItem.notes && <p className="text-[8.5px] text-slate-500 italic mt-0.5">Catatan: {uItem.notes}</p>}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right font-bold text-slate-900">
+                        {formatIDR ? formatIDR(uItem.serviceFee || 0) : `Rp ${(uItem.serviceFee || 0).toLocaleString('id-ID')}`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 border border-slate-300 rounded-lg p-3 bg-slate-50/60 print:bg-white text-[11px]">
+          <div className="space-y-1">
+            <p className="font-bold text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200 pb-0.5">
+              A. IDENTITAS CUSTOMER / PELANGGAN
+            </p>
+            <div className="grid grid-cols-3 gap-0.5 pt-0.5">
+              <span className="text-slate-500">Nama Customer</span>
+              <span className="col-span-2 font-bold text-slate-900">: {effectiveCust?.name || '-'}</span>
+              <span className="text-slate-500">No. Telp / WA</span>
+              <span className="col-span-2 font-medium text-slate-900">: {effectiveCust?.phone || '-'}</span>
+              <span className="text-slate-500">Alamat Lengkap</span>
+              <span className="col-span-2 text-slate-800">: {effectiveCust?.address || '-'}</span>
+              <span className="text-slate-500">Kec. / Kota</span>
+              <span className="col-span-2 text-slate-800">: {effectiveCust?.district || '-'}, {effectiveCust?.city || 'Jakarta'}</span>
+            </div>
+          </div>
+          <div className="space-y-1 border-l border-slate-300 pl-3">
+            <p className="font-bold text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200 pb-0.5">
+              B. SPESIFIKASI UNIT AC
+            </p>
+            <div className="grid grid-cols-3 gap-0.5 pt-0.5">
+              <span className="text-slate-500">Merek / Model</span>
+              <span className="col-span-2 font-bold text-slate-900">: {effectiveUnit ? `${effectiveUnit.brand || '-'} ${effectiveUnit.model ? `(${effectiveUnit.model})` : ''}` : '-'}</span>
+              <span className="text-slate-500">Kapasitas (PK)</span>
+              <span className="col-span-2 font-semibold text-slate-900">: {effectiveUnit ? `${effectiveUnit.pk || '-'} (${effectiveUnit.type || 'Split Wall'})` : '-'}</span>
+              <span className="text-slate-500">Lokasi Pasang</span>
+              <span className="col-span-2 text-slate-800">: {effectiveUnit?.location || '-'}</span>
+              <span className="text-slate-500">No. Seri Unit</span>
+              <span className="col-span-2 font-mono text-slate-700">: {effectiveUnit?.serialNo || '-'}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* URAIAN PEKERJAAN & TIM PELAKSANA */}
+      <div className="border border-slate-300 rounded-lg p-3 space-y-2 text-[11px]">
+        <p className="font-bold text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200 pb-0.5">
+          C. URAIAN PEKERJAAN & TIM PELAKSANA
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+          <div>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Jenis Pekerjaan / Layanan Jasa:</span>
+            <span className="font-black text-slate-900 text-xs bg-slate-100 px-2 py-0.5 rounded inline-block mt-0.5 border border-slate-200">
+              {jobTypesStr}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Tim Teknisi & Helper Coolpro AC:</span>
+            <p className="font-bold text-slate-900">Teknisi Utama: {tech?.name || '-'} ({tech?.phone || '-'})</p>
+            <p className="text-slate-700">Helper / Asisten: {helper ? `${helper.name} (${helper.phone || '-'})` : 'Tanpa Helper (Teknisi Mandiri)'}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200">
+          <div>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Keluhan Awal Customer:</span>
+            <p className="text-slate-800 italic mt-0.5 bg-slate-50 p-1.5 rounded border border-slate-200">
+              "{selectedWo.complaint || 'Pemeriksaan / Perawatan berkala rutin standar'}"
+            </p>
+          </div>
+          <div>
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Hasil Pemeriksaan / Diagnosa Awal:</span>
+            <p className="text-slate-800 mt-0.5 bg-slate-50 p-1.5 rounded border border-slate-200">
+              {selectedWo.diagnosis || 'Pemeriksaan awal di lokasi pelanggan sesuai SOP.'}
+            </p>
+          </div>
+        </div>
+        <div className="pt-1.5 border-t border-slate-200 text-xs space-y-1">
+          {Number(selectedWo.discount) > 0 ? (
+            <>
+              <div className="flex justify-between text-slate-600 text-[11px]">
+                <span>Estimasi Biaya Awal (Subtotal):</span>
+                <span className="font-semibold text-slate-800">
+                  {formatIDR((selectedWo.serviceFee || 0) + (selectedWo.partsFee || 0))}
+                </span>
+              </div>
+              <div className="flex justify-between text-emerald-700 text-[11px] font-semibold">
+                <span className="flex items-center space-x-1">
+                  <span>Potongan Promo / Diskon{selectedWo.discountsApplied?.length > 1 ? ` (${selectedWo.discountsApplied.length} Kupon: ${selectedWo.discountsApplied.map((d: any) => d.code).join(' + ')})` : (selectedWo.discountCode ? ` (${selectedWo.discountCode})` : '')}:</span>
+                </span>
+                <span>-{formatIDR(selectedWo.discount)}</span>
+              </div>
+              <div className="flex justify-between items-center pt-1 border-t border-slate-200">
+                <span className="font-bold text-slate-900">Estimasi Total Biaya Jasa Servis:</span>
+                <span className="font-black text-cyan-800 text-sm">
+                  {formatIDR(selectedWo.totalCost || selectedWo.serviceFee)}
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex justify-between items-center">
+              <span className="text-slate-600">Estimasi Total Biaya Jasa Servis:</span>
+              <span className="font-black text-slate-900 text-sm">
+                {formatIDR ? formatIDR(selectedWo.totalCost || selectedWo.serviceFee) : `Rp ${(selectedWo.totalCost || selectedWo.serviceFee || 0).toLocaleString('id-ID')}`}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* KETENTUAN PEKERJAAN (Exact text as requested) */}
+      <div className="border border-slate-300 rounded-lg p-3 bg-slate-50/80 print:bg-white space-y-1.5">
+        <h4 className="font-black text-slate-900 text-[10.5px] uppercase tracking-wider border-b border-slate-200 pb-0.5 text-cyan-950">
+          KETENTUAN PEKERJAAN
+        </h4>
+        <div className="space-y-0.5 text-[10px] text-slate-800 leading-relaxed">
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Pekerjaan dilaksanakan sesuai uraian pekerjaan yang tercantum dalam SPK ini.</span>
+          </p>
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Apabila ditemukan kerusakan atau pekerjaan tambahan di luar SPK, teknisi akan menginformasikan terlebih dahulu kepada customer.</span>
+          </p>
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Pekerjaan tambahan hanya dilakukan setelah mendapat persetujuan customer.</span>
+          </p>
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Setelah pekerjaan selesai, unit akan diperiksa dan diuji bersama customer.</span>
+          </p>
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Komponen/part yang perlu diganti karena kerusakan tidak termasuk dalam harga jasa dan akan dikonfirmasikan terlebih dahulu kepada customer.</span>
+          </p>
+          <p className="flex items-start font-bold text-slate-900">
+            <span className="mr-1.5 font-bold">•</span>
+            <span>Sudah termasuk Garansi layanan 14 (Empat Belas) Hari</span>
+          </p>
+        </div>
+      </div>
+
+      {/* PERSETUJUAN (Exact text as requested) */}
+      <div className="border border-slate-800 rounded-lg p-2.5 bg-white space-y-1">
+        <h4 className="font-black text-slate-900 text-[10.5px] uppercase tracking-wider">
+          PERSETUJUAN
+        </h4>
+        <div className="space-y-0.5 text-[10px] text-slate-800 leading-relaxed">
+          <p className="flex items-start">
+            <span className="mr-1.5 font-bold">-</span>
+            <span>Dengan ditandatanganinya SPK ini, customer menyatakan telah mengetahui dan menyetujui pekerjaan yang dilaksanakan oleh CoolproAC.</span>
+          </p>
+          <p className="flex items-start font-bold text-rose-800">
+            <span className="mr-1.5 font-bold">-</span>
+            <span>Garansi Hangus Jika SPK Ini tidak di simpan selama masa Garansi</span>
+          </p>
+        </div>
+      </div>
+
+      {/* KOLOM TANDA TANGAN FISIK (Customer & Teknisi) */}
+      <div className="pt-2">
+        <div className="grid grid-cols-2 gap-8 text-center text-[10.5px]">
+          <div className="space-y-1">
+            <p className="font-bold text-slate-800 uppercase tracking-wide">Pemberi Tugas / Customer</p>
+            <p className="text-[9.5px] text-slate-400">Telah memeriksa dan menyetujui pekerjaan</p>
+            <div className="h-16 flex items-end justify-center">
+              <div className="w-48 border-b-2 border-slate-800 border-dashed"></div>
+            </div>
+            <p className="font-bold text-slate-900 mt-1">( {cust?.name || 'Customer'} )</p>
+            <p className="text-[9.5px] text-slate-500">Tgl: ......................................................</p>
+          </div>
+
+          <div className="space-y-1">
+            <p className="font-bold text-slate-800 uppercase tracking-wide">Pelaksana Tugas / Coolpro AC</p>
+            <p className="text-[9.5px] text-slate-400">Teknisi Bertanggung Jawab</p>
+            <div className="h-16 flex items-end justify-center">
+              <div className="w-48 border-b-2 border-slate-800 border-dashed"></div>
+            </div>
+            <p className="font-bold text-slate-900 mt-1">( {tech?.name || 'Teknisi Coolpro AC'} )</p>
+            <p className="text-[9.5px] text-slate-500">Helper: {helper ? helper.name : '-'}</p>
+          </div>
+        </div>
+
+        <div className="mt-3 pt-2 border-t border-slate-300 text-center text-[9px] text-slate-500">
+          * Dokumen SPK Fisik Resmi Coolpro AC Jakarta | Lembar 1: Customer (Wajib disimpan untuk klaim garansi 14 hari) | Lembar 2: Arsip Kantor
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function SpkManagerView({ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }: any) {
+  const [selectedWoId, setSelectedWoId] = useState(workOrders[0]?.id || '');
+  const [showSpkModal, setShowSpkModal] = useState(false);
+  const [showPrinterGuide, setShowPrinterGuide] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const spkSheetRef = useRef<HTMLDivElement>(null);
+  const modalSpkRef = useRef<HTMLDivElement>(null);
+
+  const selectedWo = workOrders.find((w: any) => w.id === selectedWoId) || workOrders[0];
+  const cust = customers.find((c: any) => c.id === selectedWo?.customerId);
+  const unit = units.find((u: any) => u.id === selectedWo?.unitId) || units.find((u: any) => u.customerId === cust?.id);
+  const tech = technicians.find((t: any) => t.id === selectedWo?.technicianId);
+  const helper = technicians.find((t: any) => t.id === selectedWo?.helperId);
+
+  const handlePrint = () => {
+    if (!selectedWo) {
+      showToast('Pilih Work Order terlebih dahulu!', 'error');
+      return;
+    }
+
+    const targetEl = (showSpkModal && modalSpkRef.current)
+      ? modalSpkRef.current
+      : (spkSheetRef.current || document.getElementById(`spk-paper-${selectedWo.id}`) || document.querySelector('.spk-a4-sheet'));
+
+    if (targetEl) {
+      showToast(`Membuka dialog cetak printer fisik untuk SPK ${selectedWo.id}... (Pastikan centang Grafik Latar Belakang)`, 'info');
+      printPhysicalDocument(targetEl as HTMLElement, {
+        title: `SPK-${selectedWo.id}-${cust?.name || 'Customer'}`,
+        paperSize: 'A4',
+        orientation: 'portrait',
+        bodyClass: 'printing-spk-a4'
+      });
+    } else {
+      window.print();
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!selectedWo) {
+      showToast('Pilih Work Order terlebih dahulu!', 'error');
+      return;
+    }
+
+    setIsDownloadingPdf(true);
+    showToast('Sedang membuat file PDF Surat Perintah Kerja (SPK) A4...');
+
+    // Prioritaskan modal jika terbuka, lalu sheet utama di layar, atau selector class
+    const targetEl = (showSpkModal && modalSpkRef.current)
+      ? modalSpkRef.current
+      : (spkSheetRef.current || document.getElementById(`spk-paper-${selectedWo.id}`) || document.querySelector('.spk-a4-sheet'));
+
+    if (!targetEl) {
+      showToast('Gagal memuat elemen dokumen SPK untuk konversi PDF.', 'error');
+      setIsDownloadingPdf(false);
+      return;
+    }
+
+    try {
+      // Jeda sejenak agar logo & teks ter-render sempurna
+      await new Promise(r => setTimeout(r, 150));
+
+      const imgData = await toPng(targetEl as HTMLElement, {
+        pixelRatio: 2, // Skala 2x untuk teks tajam standar cetak A4
+        backgroundColor: '#ffffff',
+        cacheBust: true,
+      });
+
+      const img = new Image();
+      img.src = imgData;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Gagal memproses visual dokumen SPK'));
+      });
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+      const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
+
+      const imgWidth = pdfWidth;
+      const imgHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
+
+      if (imgHeight <= pdfHeight) {
+        // Tepat dalam 1 halaman A4
+        const topMargin = Math.max(0, (pdfHeight - imgHeight) / 2);
+        pdf.addImage(imgData, 'PNG', 0, topMargin > 15 ? 10 : topMargin, imgWidth, imgHeight, undefined, 'FAST');
+      } else {
+        // Handle multi-halaman jika isi melebihi satu lembar
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+        heightLeft -= pdfHeight;
+
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+          heightLeft -= pdfHeight;
+        }
+      }
+
+      const safeCustName = (cust?.name || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
+      const filename = `SPK-${selectedWo.id}-${safeCustName}.pdf`;
+      pdf.save(filename);
+
+      showToast(`SPK berhasil diunduh sebagai file PDF: ${filename}`);
+    } catch (err) {
+      console.error('Error saat membuat PDF SPK:', err);
+      showToast('Gagal render otomatis, membuka dialog cetak / simpan PDF...', 'error');
+      window.print();
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleViewSpk = () => {
+    setShowSpkModal(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header View */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Surat Perintah Kerja (SPK) Fisik - Format Kertas A4</h2>
+          <p className="text-xs text-slate-500">Dokumen SPK cetak standar A4 dilengkapi Ketentuan Pekerjaan, Garansi 14 Hari, dan Persetujuan Customer.</p>
+        </div>
+        <div className="flex items-center space-x-2">
+          <span className="text-[11px] font-bold bg-cyan-100 text-cyan-800 px-3 py-1.5 rounded-xl border border-cyan-200">
+            Ukuran Kertas: A4 (210mm × 297mm)
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 no-print">
+        {/* Left Column: Work Order Picker */}
+        <div className="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 max-h-[750px] overflow-y-auto">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <h3 className="font-bold text-slate-900 text-sm">Pilih Work Order</h3>
+            <span className="text-[10px] text-slate-400 font-bold">{workOrders.length} WO</span>
+          </div>
+
+          <div className="space-y-2">
+            {workOrders.map(wo => {
+              const c = customers.find(x => x.id === wo.customerId);
+              const u = units.find(x => x.id === wo.unitId) || units.find(x => x.customerId === c?.id);
+              const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+              const isSelected = selectedWoId === wo.id;
+
+              return (
+                <div 
+                  key={wo.id}
+                  onClick={() => setSelectedWoId(wo.id)}
+                  className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                    isSelected ? 'bg-cyan-50 border-cyan-500 shadow-sm ring-1 ring-cyan-500/30' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="flex justify-between items-start">
+                    <span className="text-[10px] font-mono font-bold text-cyan-700">{wo.id}</span>
+                    <span className={`text-[9px] px-2 py-0.5 rounded font-bold ${
+                      wo.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {wo.status}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 text-xs mt-1 truncate">{jobTypesStr}</h4>
+                  <p className="text-[11px] text-slate-600 mt-0.5 truncate">{c?.name || '-'}</p>
+                  {wo.units && wo.units.length > 1 ? (
+                    <p className="text-[10px] font-semibold text-cyan-800 mt-0.5 truncate">
+                      {wo.units.length} Unit: {wo.units.map((ui: any) => units.find((x: any) => x.id === ui.unitId)?.brand || 'AC').join(', ')}
+                    </p>
+                  ) : u ? (
+                    <p className="text-[10px] font-semibold text-cyan-800 mt-0.5 truncate">
+                      Unit: {u.brand} {u.model ? `(${u.model})` : ''} • {u.location || u.type}
+                    </p>
+                  ) : null}
+                  <p className="text-[10px] text-slate-400 mt-0.5 font-mono">{wo.scheduleDate}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Column: Interactive A4 Paper Preview */}
+        <div className="lg:col-span-3 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded">{selectedWo?.id}</span>
+              <h3 className="font-black text-slate-900 text-sm mt-0.5">Pratinjau Lembar SPK Fisik (A4)</h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer"
+                title="Buka panduan koneksi & setting cetak printer fisik"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-cyan-700"/>
+                <span>Panduan Printer</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleViewSpk}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5"/>
+                <span>Lihat Layar Penuh</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-md transition-all cursor-pointer"
+                title="Cetak langsung dokumen SPK A4 ke printer fisik"
+              >
+                <Printer className="w-3.5 h-3.5 text-cyan-400"/>
+                <span>Cetak SPK Fisik (A4)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={isDownloadingPdf}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+              >
+                {isDownloadingPdf ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5"/>
+                )}
+                <span>{isDownloadingPdf ? 'Mengunduh PDF...' : 'Simpan PDF (A4)'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Desk Preview Holding the Physical A4 Document */}
+          <div className="bg-slate-200/70 p-4 sm:p-8 rounded-3xl border border-slate-300 overflow-x-auto shadow-inner flex justify-center">
+            <SpkDocumentA4
+              ref={spkSheetRef}
+              selectedWo={selectedWo}
+              cust={cust}
+              unit={unit}
+              tech={tech}
+              helper={helper}
+              companySettings={companySettings}
+              formatIDR={formatIDR}
+              units={units}
+              customers={customers}
+              id={`spk-paper-${selectedWo?.id}`}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Print-Only Sheet (automatically picked up during window.print()) */}
+      <div className="hidden print:block">
+        <SpkDocumentA4
+          selectedWo={selectedWo}
+          cust={cust}
+          unit={unit}
+          tech={tech}
+          helper={helper}
+          companySettings={companySettings}
+          formatIDR={formatIDR}
+          units={units}
+          customers={customers}
+        />
+      </div>
+
+      {/* FULLSCREEN MODAL PREVIEW */}
+      {showSpkModal && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 no-print">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 space-y-4 shadow-2xl max-h-[95vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <FileText className="w-5 h-5 text-cyan-600" />
+                <h3 className="font-black text-slate-900 text-base">Pratinjau SPK Fisik Kertas A4</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSpkModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-100 p-4 sm:p-6 rounded-2xl flex justify-center overflow-x-auto">
+              <SpkDocumentA4
+                ref={modalSpkRef}
+                selectedWo={selectedWo}
+                cust={cust}
+                unit={unit}
+                tech={tech}
+                helper={helper}
+                companySettings={companySettings}
+                formatIDR={formatIDR}
+                units={units}
+                customers={customers}
+                id="modal-spk-sheet"
+              />
+            </div>
+
+            <div className="pt-2 flex flex-wrap justify-between items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="px-3.5 py-2 rounded-xl border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold text-xs flex items-center space-x-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-cyan-700"/>
+                <span>Panduan Printer Fisik</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSpkModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-100 cursor-pointer"
+                >
+                  Tutup Pratinjau
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-cyan-400"/>
+                  <span>Cetak SPK Fisik (A4)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloadingPdf}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  {isDownloadingPdf ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4"/>
+                  )}
+                  <span>{isDownloadingPdf ? 'Mengunduh PDF...' : 'Simpan PDF (A4)'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PANDUAN CETAK PRINTER FISIK */}
+      <PrinterGuideModal
+        isOpen={showPrinterGuide}
+        onClose={() => setShowPrinterGuide(false)}
+        docType="SPK"
+      />
+    </div>
+  );
+}
+
+
+// ==========================================
+// 11. WARRANTY MANAGEMENT VIEW
+// ==========================================
+function WarrantyView({ workOrders, setWorkOrders, customers, units, showToast }) {
+  const [selectedWarranty, setSelectedWarranty] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editDays, setEditDays] = useState(30);
+
+  const todayStr = '2026-10-25';
+  const todayDate = new Date(todayStr);
+
+  const warranties = workOrders
+    .filter(w => w.status === 'Selesai')
+    .map((wo, index) => {
+      const cust = customers.find(c => c.id === wo.customerId);
+      const unit = units.find(u => u.id === wo.unitId);
+      
+      const startDate = wo.scheduleDate || '2026-10-25';
+      const startObj = new Date(startDate);
+      
+      const daysValid = (wo.warrantyDays !== undefined && wo.warrantyDays !== null && wo.warrantyDays !== '' && !Number.isNaN(Number(wo.warrantyDays)))
+        ? Math.max(0, Number(wo.warrantyDays))
+        : 30;
+      const expiryObj = new Date(startObj);
+      expiryObj.setDate(startObj.getDate() + daysValid);
+      const expiryStr = expiryObj.toISOString().split('T')[0];
+
+      const diffDays = Math.ceil((expiryObj.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      let status = 'Aktif';
+      let badgeColor = 'bg-emerald-100 text-emerald-800';
+
+      if (wo.warrantyUsed) {
+        status = 'Sudah Digunakan (Claimed)';
+        badgeColor = 'bg-purple-100 text-purple-800';
+      } else if (diffDays < 0) {
+        status = 'Sudah Tidak Berlaku (Expired)';
+        badgeColor = 'bg-rose-100 text-rose-800';
+      } else if (diffDays <= 15) {
+        status = `Hampir Habis (${diffDays} hari lagi)`;
+        badgeColor = 'bg-amber-100 text-amber-800';
+      }
+
+      const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+
+      return {
+        id: `GAR-${index + 101}`,
+        woId: wo.id,
+        jobType: jobTypesStr,
+        customerName: cust?.name || '-',
+        customerPhone: cust?.phone || '-',
+        unitInfo: unit ? `${unit.brand} (${unit.model}, ${unit.location})` : '-',
+        startDate,
+        expiryDate: expiryStr,
+        daysValid,
+        daysRemaining: diffDays,
+        status,
+        badgeColor,
+        isUsed: !!wo.warrantyUsed
+      };
+    });
+
+  const activeCount = warranties.filter(w => w.status === 'Aktif' || w.status.includes('Hampir Habis')).length;
+  const usedCount = warranties.filter(w => w.isUsed).length;
+  const expiredCount = warranties.filter(w => w.status.includes('Expired')).length;
+
+  const handleToggleWarrantyUsed = (woId) => {
+    setWorkOrders(workOrders.map(w => {
+      if (w.id === woId) {
+        return { ...w, warrantyUsed: !w.warrantyUsed };
+      }
+      return w;
+    }));
+    showToast('Status penggunaan garansi berhasil diperbarui!');
+    if (selectedWarranty) {
+      setSelectedWarranty({ ...selectedWarranty, isUsed: !selectedWarranty.isUsed });
+    }
+  };
+
+  const handleSaveEditWarranty = (e) => {
+    e.preventDefault();
+    if (!selectedWarranty) return;
+
+    setWorkOrders(workOrders.map(w => {
+      if (w.id === selectedWarranty.woId) {
+        return { ...w, warrantyDays: Number(editDays) };
+      }
+      return w;
+    }));
+
+    setShowEditModal(false);
+    showToast('Durasi masa garansi berhasil diperbarui!');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">Manajemen Garansi Pengerjaan & Cuci AC</h2>
+        <p className="text-xs text-slate-500">Pantau status garansi, detail jenis servis, klaim garansi, dan durasi masa berlaku.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Total Garansi Tercatat</p>
+          <p className="text-2xl font-black text-slate-900">{warranties.length}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Garansi Aktif</p>
+          <p className="text-2xl font-black text-emerald-600">{activeCount}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Garansi Digunakan (Claim)</p>
+          <p className="text-2xl font-black text-purple-600">{usedCount}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Garansi Berakhir / Habis</p>
+          <p className="text-2xl font-black text-rose-600">{expiredCount}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 max-h-[600px] overflow-y-auto">
+          <h3 className="font-bold text-slate-900 text-sm">Daftar Garansi Servis</h3>
+          {warranties.map(item => (
+            <div 
+              key={item.id}
+              onClick={() => setSelectedWarranty(item)}
+              className={`p-3.5 rounded-xl border transition-all cursor-pointer ${selectedWarranty?.id === item.id ? 'bg-cyan-50 border-cyan-500 shadow-sm' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'}`}
+            >
+              <div className="flex justify-between items-start">
+                <span className="text-[10px] font-mono font-bold text-cyan-700">{item.id}</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${item.badgeColor}`}>{item.status}</span>
+              </div>
+              <h4 className="font-bold text-slate-900 text-sm mt-1">{item.jobType}</h4>
+              <p className="text-xs text-slate-600 mt-0.5">{item.customerName}</p>
+              <p className="text-[11px] font-mono text-slate-500 mt-1">Berlaku s.d {item.expiryDate} ({item.daysValid} Hari)</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+          {selectedWarranty ? (
+            <div className="space-y-6">
+              <div className="flex justify-between items-start pb-4 border-b border-slate-200">
+                <div>
+                  <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded">{selectedWarranty.id}</span>
+                  <h3 className="text-xl font-black text-slate-900 mt-1">{selectedWarranty.jobType}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Referensi Work Order: <b>{selectedWarranty.woId}</b></p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <button onClick={() => {
+                    setEditDays(selectedWarranty.daysValid);
+                    setShowEditModal(true);
+                  }} className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs flex items-center space-x-1 shadow-sm">
+                    <Edit2 className="w-3.5 h-3.5"/>
+                    <span>Edit Durasi</span>
+                  </button>
+                  <button onClick={() => handleToggleWarrantyUsed(selectedWarranty.woId)} className={`px-3 py-1.5 font-bold rounded-xl text-xs shadow-sm ${selectedWarranty.isUsed ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-purple-600 hover:bg-purple-700 text-white'}`}>
+                    {selectedWarranty.isUsed ? 'Tandai Belum Diklaim' : 'Tandai Sudah Diklaim'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-1.5">
+                  <p className="font-bold text-slate-900 text-sm">Informasi Pelanggan & Unit</p>
+                  <p className="text-slate-600">Pelanggan: <b>{selectedWarranty.customerName}</b></p>
+                  <p className="text-slate-600">No. Telp: <b>{selectedWarranty.customerPhone}</b></p>
+                  <p className="text-slate-600">Unit AC: <b>{selectedWarranty.unitInfo}</b></p>
+                </div>
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-1.5">
+                  <p className="font-bold text-slate-900 text-sm">Masa Berlaku Garansi</p>
+                  <p className="text-slate-600">Tanggal Servis: <b>{selectedWarranty.startDate}</b></p>
+                  <p className="text-slate-600">Durasi Garansi: <b>{selectedWarranty.daysValid} Hari</b></p>
+                  <p className="text-cyan-700 font-bold">Berakhir Pada: {selectedWarranty.expiryDate}</p>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                <p className="font-bold text-slate-900 text-sm">Status Garansi Saat Ini:</p>
+                <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${selectedWarranty.badgeColor}`}>
+                  {selectedWarranty.status}
+                </span>
+                <p className="text-xs text-slate-500 pt-1">
+                  {selectedWarranty.isUsed 
+                    ? 'Catatan: Garansi untuk pengerjaan ini sudah pernah diklaim atau digunakan oleh pelanggan.' 
+                    : 'Garansi aktif dan siap digunakan jika pelanggan mengajukan komplain atau klaim servis ulang sesuai jenis pekerjaan.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-16 text-center space-y-2">
+              <Shield className="w-12 h-12 text-slate-300 mx-auto"/>
+              <p className="text-slate-700 font-bold">Pilih salah satu garansi di sebelah kiri untuk memeriksa detail dan mengedit durasinya.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showEditModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveEditWarranty} className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-base">Edit Durasi Garansi</h3>
+              <button type="button" onClick={() => setShowEditModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Masa Garansi (Hari) *</label>
+                <input type="number" required value={editDays} onChange={e => setEditDays(Number(e.target.value))} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowEditModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-cyan-600 text-white rounded-xl font-bold text-xs shadow-md">Simpan</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 12. INVENTORY VIEW (With Full CRUD: Tambah, Edit, Hapus Suku Cadang)
+// ==========================================
+function InventoryView({ inventory, setInventory, showToast, formatIDR }: any) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [showAddEditModal, setShowAddEditModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+  const [itemToDelete, setItemToDelete] = useState<any>(null);
+
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    category: 'Sparepart',
+    unit: 'Pcs',
+    stock: 10,
+    minStock: 3,
+    buyPrice: 50000,
+    sellPrice: 100000
+  });
+
+  // Metric Stats
+  const totalItems = inventory.length;
+  const totalPhysicalStock = inventory.reduce((acc: number, item: any) => acc + (Number(item.stock) || 0), 0);
+  const totalAssetValue = inventory.reduce((acc: number, item: any) => acc + ((Number(item.stock) || 0) * (Number(item.buyPrice) || 0)), 0);
+  const criticalItemsCount = inventory.filter((item: any) => (Number(item.stock) || 0) <= (Number(item.minStock) || 0)).length;
+
+  const categories = ['ALL', 'AC Baru', 'AC Second', 'Freon', 'Sparepart', 'Elektrikal', 'Material'];
+
+  const filteredInventory = inventory.filter((item: any) => {
+    if (selectedCategory === 'CRITICAL') {
+      if ((Number(item.stock) || 0) > (Number(item.minStock) || 0)) return false;
+    } else if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
+      return false;
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchCode = item.code?.toLowerCase().includes(q);
+      const matchName = item.name?.toLowerCase().includes(q);
+      const matchCat = item.category?.toLowerCase().includes(q);
+      return matchCode || matchName || matchCat;
+    }
+    return true;
+  });
+
+  const handleOpenAdd = () => {
+    setEditingItem(null);
+    const existingCodes = new Set(inventory.map((i: any) => String(i?.code || '').toUpperCase()));
+    let nextCodeNum = inventory.length + 1;
+    let generatedCode = `PART-${String(nextCodeNum).padStart(3, '0')}`;
+    while (existingCodes.has(generatedCode)) {
+      nextCodeNum += 1;
+      generatedCode = `PART-${String(nextCodeNum).padStart(3, '0')}`;
+    }
+    setForm({
+      code: generatedCode,
+      name: '',
+      category: 'Sparepart',
+      unit: 'Pcs',
+      stock: 10,
+      minStock: 3,
+      buyPrice: 50000,
+      sellPrice: 100000
+    });
+    setShowAddEditModal(true);
+  };
+
+  const handleOpenEdit = (item: any) => {
+    setEditingItem(item);
+    setForm({
+      code: item.code || '',
+      name: item.name || '',
+      category: item.category || 'Sparepart',
+      unit: item.unit || 'Pcs',
+      stock: Number(item.stock) || 0,
+      minStock: Number(item.minStock) || 3,
+      buyPrice: Number(item.buyPrice) || 0,
+      sellPrice: Number(item.sellPrice) || 0
+    });
+    setShowAddEditModal(true);
+  };
+
+  const handleSaveItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.code.trim()) {
+      showToast('Kode dan Nama suku cadang wajib diisi!', 'error');
+      return;
+    }
+
+    const payload = {
+      code: form.code.trim().toUpperCase(),
+      name: form.name.trim(),
+      category: form.category,
+      unit: form.unit,
+      stock: Math.max(0, Number(form.stock) || 0),
+      minStock: Math.max(0, Number(form.minStock) || 0),
+      buyPrice: Math.max(0, Number(form.buyPrice) || 0),
+      sellPrice: Math.max(0, Number(form.sellPrice) || 0)
+    };
+
+    if (editingItem) {
+      const updated = inventory.map((item: any) => {
+        if (item.id === editingItem.id) {
+          return {
+            ...item,
+            ...payload
+          };
+        }
+        return item;
+      });
+      setInventory(updated);
+      try {
+        localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
+      } catch (err) {}
+      showToast(`Suku cadang "${payload.name}" berhasil diperbarui!`);
+    } else {
+      const duplicate = inventory.some((item: any) => item.code?.toUpperCase() === payload.code);
+      const finalCode = duplicate ? `${payload.code}-${Date.now().toString().slice(-4)}` : payload.code;
+
+      const newItem = {
+        id: generateUniqueTimestampId(inventory, 'PART', 6),
+        ...payload,
+        code: finalCode
+      };
+      const updated = [newItem, ...inventory];
+      setInventory(updated);
+      try {
+        localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
+      } catch (err) {}
+      showToast(`Suku cadang baru "${payload.name}" berhasil ditambahkan ke inventaris!`);
+    }
+
+    setShowAddEditModal(false);
+  };
+
+  const executeDeleteItem = () => {
+    if (!itemToDelete) return;
+    const targetId = itemToDelete.id;
+    const targetName = itemToDelete.name;
+
+    const updated = inventory.filter((item: any) => item.id !== targetId);
+    setInventory(updated);
+    try {
+      localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
+    } catch (err) {}
+
+    showToast(`Suku cadang "${targetName}" berhasil dihapus dari inventaris.`, 'info');
+    setItemToDelete(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Add Button */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-2">
+            <h2 className="text-xl font-bold text-slate-900">Inventaris Suku Cadang & Material</h2>
+            <span className="bg-cyan-100 text-cyan-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+              Terkoneksi ke Work Order
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Kelola stok sparepart, freon, dan material AC. Penggunaan suku cadang pada Buat Work Order Baru otomatis memotong stok.
+          </p>
+        </div>
+        <button
+          onClick={handleOpenAdd}
+          className="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-2 cursor-pointer transition-all shrink-0"
+        >
+          <Plus className="w-4 h-4"/>
+          <span>Tambah Suku Cadang Baru</span>
+        </button>
+      </div>
+
+      {/* Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div 
+          onClick={() => setSelectedCategory('ALL')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            selectedCategory === 'ALL' ? 'bg-cyan-50 border-cyan-500 ring-2 ring-cyan-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <p className="text-[11px] font-bold text-slate-400 uppercase">Total Jenis Barang</p>
+          <p className="text-2xl font-black text-slate-900 mt-1">{totalItems}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5 font-semibold">SKU Suku cadang terdaftar</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p className="text-[11px] font-bold text-cyan-600 uppercase">Total Unit Fisik Stok</p>
+          <p className="text-2xl font-black text-cyan-700 mt-1">{totalPhysicalStock}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5 font-semibold">Kuantitas seluruh material</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p className="text-[11px] font-bold text-emerald-600 uppercase">Nilai Aset Modal</p>
+          <p className="text-xl sm:text-2xl font-black text-emerald-700 mt-1 truncate" title={formatIDR(totalAssetValue)}>
+            {formatIDR(totalAssetValue)}
+          </p>
+          <p className="text-[10px] text-slate-500 mt-0.5 font-semibold">Kalkulasi nilai beli stok</p>
+        </div>
+
+        <div 
+          onClick={() => setSelectedCategory('CRITICAL')}
+          className={`p-4 rounded-2xl border shadow-sm cursor-pointer transition-all ${
+            selectedCategory === 'CRITICAL' ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20' : 'bg-white border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex justify-between items-start">
+            <p className="text-[11px] font-bold text-rose-500 uppercase">Stok Kritis / Menipis</p>
+            {criticalItemsCount > 0 && <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>}
+          </div>
+          <p className="text-2xl font-black text-rose-600 mt-1">{criticalItemsCount}</p>
+          <p className="text-[10px] text-rose-700 font-semibold mt-0.5">Stok di bawah batas minimum</p>
+        </div>
+      </div>
+
+      {/* Filter Tabs & Search Bar */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
+          {categories.map(cat => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                selectedCategory === cat 
+                  ? 'bg-slate-900 text-white shadow-sm' 
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {cat === 'ALL' ? 'Semua Kategori' : cat === 'AC Baru' ? 'Unit AC Baru' : cat === 'AC Second' ? 'Unit AC Second' : cat}
+            </button>
+          ))}
+          <button
+            onClick={() => setSelectedCategory('CRITICAL')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              selectedCategory === 'CRITICAL' 
+                ? 'bg-rose-600 text-white shadow-sm' 
+                : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+            }`}
+          >
+            Stok Kritis ({criticalItemsCount})
+          </button>
+        </div>
+
+        <div className="relative min-w-[240px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Cari kode atau nama suku cadang..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-200 pl-9 pr-8 py-1.5 rounded-xl text-xs font-medium focus:outline-none focus:border-cyan-500"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Inventory Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 text-slate-400 uppercase font-semibold">
+              <th className="pb-3">Kode</th>
+              <th className="pb-3">Nama Suku Cadang</th>
+              <th className="pb-3">Kategori</th>
+              <th className="pb-3">Stok Tersedia</th>
+              <th className="pb-3">Min. Stok</th>
+              <th className="pb-3">Harga Beli</th>
+              <th className="pb-3">Harga Jual</th>
+              <th className="pb-3">Margin Laba</th>
+              <th className="pb-3">Status</th>
+              <th className="pb-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {filteredInventory.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="py-8 text-center text-slate-400">
+                  Tidak ada suku cadang yang sesuai dengan kriteria pencarian.
+                </td>
+              </tr>
+            ) : (
+              filteredInventory.map(item => {
+                const isLow = item.stock <= item.minStock;
+                const margin = (Number(item.sellPrice) || 0) - (Number(item.buyPrice) || 0);
+                return (
+                  <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-3 font-mono font-bold text-cyan-700">{item.code}</td>
+                    <td className="py-3">
+                      <span className="font-bold text-slate-900 block">{item.name}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">ID: {item.id}</span>
+                    </td>
+                    <td className="py-3">
+                      <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                        item.category === 'AC Baru'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : item.category === 'AC Second'
+                          ? 'bg-amber-50 text-amber-900 border-amber-300'
+                          : item.category === 'Freon'
+                          ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                          : item.category === 'Sparepart'
+                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                          : item.category === 'Elektrikal'
+                          ? 'bg-purple-50 text-purple-800 border-purple-200'
+                          : 'bg-slate-100 text-slate-700 border-slate-200'
+                      }`}>
+                        {item.category === 'AC Baru' ? 'Unit AC Baru' : item.category === 'AC Second' ? 'Unit AC Second' : item.category}
+                      </span>
+                    </td>
+                    <td className="py-3">
+                      <span className={`font-black text-sm ${isLow ? 'text-rose-600' : 'text-slate-900'}`}>
+                        {item.stock}
+                      </span>
+                      <span className="text-slate-500 text-xs ml-1 font-medium">{item.unit}</span>
+                    </td>
+                    <td className="py-3 text-slate-500 font-medium">
+                      {item.minStock} {item.unit}
+                    </td>
+                    <td className="py-3 text-slate-600 font-mono">{formatIDR(item.buyPrice)}</td>
+                    <td className="py-3 font-bold text-slate-900 font-mono">{formatIDR(item.sellPrice)}</td>
+                    <td className="py-3">
+                      <span className={`font-semibold font-mono text-[11px] ${margin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        +{formatIDR(margin)}
+                      </span>
+                    </td>
+                    <td className="py-3">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center space-x-1 ${
+                        isLow ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      }`}>
+                        {isLow ? (
+                          <>
+                            <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                            <span>Stok Menipis</span>
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                            <span>Aman</span>
+                          </>
+                        )}
+                      </span>
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(item)}
+                          className="p-1.5 bg-slate-100 hover:bg-cyan-50 hover:text-cyan-700 text-slate-600 rounded-lg transition-all cursor-pointer"
+                          title="Edit Suku Cadang"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setItemToDelete(item)}
+                          className="p-1.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 rounded-lg transition-all cursor-pointer"
+                          title="Hapus Suku Cadang"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add & Edit Modal */}
+      {showAddEditModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveItem} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0">
+                  <Package className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">
+                    {editingItem ? 'Edit Suku Cadang' : 'Tambah Suku Cadang Baru'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {editingItem ? `Perbarui data untuk kode ${editingItem.code}` : 'Masukkan data suku cadang atau material AC baru'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddEditModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kode Barang *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.code}
+                    onChange={e => setForm({...form, code: e.target.value.toUpperCase()})}
+                    placeholder="e.g. PART-006, FREON-R32"
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-cyan-800 focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kategori *</label>
+                  <select
+                    value={form.category}
+                    onChange={e => {
+                      const newCat = e.target.value;
+                      const isAcUnit = newCat === 'AC Baru' || newCat === 'AC Second';
+                      setForm({
+                        ...form,
+                        category: newCat,
+                        unit: isAcUnit && form.unit === 'Pcs' ? 'Unit' : form.unit
+                      });
+                    }}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  >
+                    <option value="AC Baru">Unit AC Baru (Baru/Pabrik)</option>
+                    <option value="AC Second">Unit AC Second (Bekas Berkualitas)</option>
+                    <option value="Freon">Freon</option>
+                    <option value="Sparepart">Sparepart</option>
+                    <option value="Elektrikal">Elektrikal</option>
+                    <option value="Material">Material</option>
+                    <option value="Aksesoris">Aksesoris</option>
+                    <option value="Peralatan">Peralatan</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Suku Cadang / Material / Unit AC *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.name}
+                  onChange={e => setForm({...form, name: e.target.value})}
+                  placeholder="e.g. Unit AC Daikin 1 PK (Baru), Panasonic 0.5 PK (Second), Freon R32, Kapasitor 35uF"
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Satuan</label>
+                  <select
+                    value={form.unit}
+                    onChange={e => setForm({...form, unit: e.target.value})}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  >
+                    <option value="Pcs">Pcs</option>
+                    <option value="Tabung">Tabung</option>
+                    <option value="Meter">Meter</option>
+                    <option value="Roll">Roll</option>
+                    <option value="Set">Set</option>
+                    <option value="Unit">Unit</option>
+                    <option value="Liter">Liter</option>
+                    <option value="Botol">Botol</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Stok Saat Ini *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={form.stock}
+                    onChange={e => setForm({...form, stock: Number(e.target.value)})}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Batas Min. Stok</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={form.minStock}
+                    onChange={e => setForm({...form, minStock: Number(e.target.value)})}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Harga Beli / Modal (IDR)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.buyPrice}
+                    onChange={e => setForm({...form, buyPrice: Number(e.target.value)})}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Harga Jual Pelanggan (IDR)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.sellPrice}
+                    onChange={e => setForm({...form, sellPrice: Number(e.target.value)})}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-emerald-800 focus:outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Profit Preview Box */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                <span className="text-slate-500">Estimasi Margin Laba / Unit:</span>
+                <span className="font-black text-emerald-700 text-sm">
+                  {formatIDR((Number(form.sellPrice) || 0) - (Number(form.buyPrice) || 0))}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowAddEditModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all"
+              >
+                {editingItem ? 'Simpan Perubahan' : 'Tambahkan Suku Cadang'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {itemToDelete && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-rose-200">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Hapus Suku Cadang</h3>
+                  <p className="text-xs text-rose-600 font-semibold">Konfirmasi Penghapusan Barang</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setItemToDelete(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Kode:</span>
+                <span className="font-mono font-bold text-cyan-700">{itemToDelete.code}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Nama Barang:</span>
+                <span className="font-bold text-slate-900">{itemToDelete.name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Stok Saat Ini:</span>
+                <span className="font-bold text-slate-900">{itemToDelete.stock} {itemToDelete.unit}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Harga Jual:</span>
+                <span className="font-bold text-slate-900">{formatIDR(itemToDelete.sellPrice)}</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-rose-700 font-medium bg-rose-50 p-3 rounded-xl border border-rose-200">
+              Apakah Anda yakin ingin menghapus barang ini? Data inventaris ini akan dihapus secara permanen.
+            </p>
+
+            <div className="pt-2 flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setItemToDelete(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={executeDeleteItem}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer transition-all flex items-center space-x-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Ya, Hapus Barang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 13. INVOICE FISIK A5 LANDSCAPE & INVOICES VIEW
+// ==========================================
+
+// Helper fungsi terbilang angka rupiah dalam Bahasa Indonesia
+function terbilangRupiah(nominal: number): string {
+  if (!nominal || isNaN(nominal) || nominal <= 0) return 'Nol Rupiah';
+  const angka = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+  const konversi = (n: number): string => {
+    if (n < 12) return angka[n];
+    if (n < 20) return konversi(n - 10) + ' Belas';
+    if (n < 100) return konversi(Math.floor(n / 10)) + ' Puluh ' + konversi(n % 10);
+    if (n < 200) return 'Seratus ' + konversi(n - 100);
+    if (n < 1000) return konversi(Math.floor(n / 100)) + ' Ratus ' + konversi(n % 100);
+    if (n < 2000) return 'Seribu ' + konversi(n - 1000);
+    if (n < 1000000) return konversi(Math.floor(n / 1000)) + ' Ribu ' + konversi(n % 1000);
+    if (n < 1000000000) return konversi(Math.floor(n / 1000000)) + ' Juta ' + konversi(n % 1000000);
+    if (n < 1000000000000) return konversi(Math.floor(n / 1000000000)) + ' Milyar ' + konversi(n % 1000000000);
+    return '';
+  };
+  return (konversi(Math.floor(nominal)).trim().replace(/\s+/g, ' ') + ' Rupiah');
+}
+
+// Komponen Dokumen Invoice Fisik Standar Kertas A5 Landscape (210mm × 148mm)
+const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
+  invoice: any;
+  customer: any;
+  workOrder: any;
+  unit: any;
+  companySettings: any;
+  formatIDR: (val: number) => string;
+  isPdfCapturing?: boolean;
+  units?: any[];
+  customers?: any[];
+  workOrders?: any[];
+}>(({ invoice, customer, workOrder, unit, companySettings, formatIDR, isPdfCapturing, units, customers, workOrders }, ref) => {
+  if (!invoice) return null;
+
+  const effectiveWo = workOrder || workOrders?.find((w: any) => w.id === invoice?.woId);
+  const effectiveCust = customer || customers?.find((c: any) => c.id === (invoice?.customerId || effectiveWo?.customerId));
+  const effectiveUnit = unit 
+    || (units?.find((u: any) => u.id === effectiveWo?.unitId))
+    || (units?.find((u: any) => u.customerId === (effectiveCust?.id || invoice?.customerId || effectiveWo?.customerId)))
+    || null;
+
+  const jobTypesStr = effectiveWo?.jobTypes?.length 
+    ? effectiveWo.jobTypes.join(', ') 
+    : (effectiveWo?.jobType || 'Jasa Servis & Perawatan AC');
+
+  // Siapkan itemized rincian tagihan
+  const items = [];
+  // 1. Jasa Servis (Multi-unit itemized or single unit)
+  if (effectiveWo?.units && effectiveWo.units.length > 1) {
+    effectiveWo.units.forEach((uItem: any, idx: number) => {
+      const uObj = units?.find((u: any) => u.id === uItem.unitId) || null;
+      const unitLabel = uObj ? `${uObj.brand} ${uObj.model ? `(${uObj.model})` : ''} - ${uObj.location || 'Ruangan'}` : `Unit ${idx + 1}`;
+      const srvNames = uItem.serviceNames && uItem.serviceNames.length > 0
+        ? uItem.serviceNames.join(', ')
+        : (effectiveWo.jobTypes?.join(', ') || effectiveWo.jobType || 'Jasa Servis AC');
+      items.push({
+        no: items.length + 1,
+        name: `Jasa Unit ${idx + 1}: ${unitLabel}`,
+        detail: `Layanan: ${srvNames}${uItem.notes ? ` • Ket: ${uItem.notes}` : ''}`,
+        qty: 1,
+        unit: 'Unit',
+        price: uItem.serviceFee || 0,
+        discount: 0,
+        total: uItem.serviceFee || 0
+      });
+    });
+  } else {
+    items.push({
+      no: 1,
+      name: `Jasa Pekerjaan: ${jobTypesStr}`,
+      detail: effectiveWo?.complaint ? `Keluhan: "${effectiveWo.complaint.substring(0, 45)}..."` : 'Sesuai SOP Coolpro AC',
+      qty: 1,
+      unit: 'Paket',
+      price: invoice.subtotal || 0,
+      discount: invoice.discount || 0,
+      total: (invoice.subtotal || 0) - (invoice.discount || 0)
+    });
+  }
+
+  // 2. Sparepart & Material (jika ada)
+  if (effectiveWo?.partsUsed && effectiveWo.partsUsed.length > 0) {
+    effectiveWo.partsUsed.forEach((part: any, idx: number) => {
+      const partPrice = part.sellPrice || part.price || 0;
+      const partQty = part.qty || 1;
+      items.push({
+        no: items.length + 1,
+        name: `Sparepart: ${part.name || part.item || 'Suku Cadang'}`,
+        detail: part.code ? `Kode: ${part.code}` : 'Material penggantian resmi',
+        qty: partQty,
+        unit: part.unit || 'Pcs',
+        price: partPrice,
+        discount: 0,
+        total: partQty * partPrice
+      });
+    });
+  } else if (invoice.partsFee && invoice.partsFee > 0) {
+    items.push({
+      no: items.length + 1,
+      name: 'Material & Suku Cadang Tambahan',
+      detail: 'Penggantian suku cadang & bahan pendingin',
+      qty: 1,
+      unit: 'Paket',
+      price: invoice.partsFee,
+      discount: 0,
+      total: invoice.partsFee
+    });
+  }
+
+  const isPaid = invoice.status === 'Lunas';
+  const isPending = invoice.status === 'Pending';
+
+  return (
+    <div
+      ref={ref}
+      id={`invoice-a5-sheet-${invoice.id}`}
+      className="invoice-a5-landscape-sheet bg-white text-slate-900 border border-slate-300 shadow-lg mx-auto print:shadow-none print:border-none select-text"
+      style={{
+        width: '100%',
+        maxWidth: '210mm',
+        minHeight: '146mm',
+        boxSizing: 'border-box',
+        padding: '6mm 8mm 5mm 8mm',
+        fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        position: 'relative',
+        backgroundColor: '#ffffff'
+      }}
+    >
+      {/* 1. KOP SURAT PERUSAHAAN & HEADER INVOICE */}
+      <div className="border-b-2 border-slate-800 pb-2">
+        <div className="flex justify-between items-start gap-3">
+          {/* Sisi Kiri: Identitas Perusahaan Coolpro AC */}
+          <div className="flex items-center space-x-3">
+            {companySettings?.logoUrl ? (
+              <div className="w-12 h-12 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  src={companySettings.logoUrl}
+                  alt={companySettings.name || 'Logo'}
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-lg bg-cyan-700 text-white flex items-center justify-center shrink-0 font-black text-sm">
+                AC
+              </div>
+            )}
+            <div>
+              <div className="flex items-center space-x-2">
+                <h1 className="text-sm font-black tracking-tight text-slate-900 uppercase">
+                  {companySettings?.name || 'COOLPRO AC JAKARTA'}
+                </h1>
+                <span className="text-[9px] font-bold bg-cyan-100 text-cyan-800 px-1.5 py-0.2 rounded border border-cyan-200 uppercase print:border-slate-300">
+                  Resmi
+                </span>
+              </div>
+              <p className="text-[8.5px] font-bold text-cyan-800 uppercase tracking-wider">
+                {companySettings?.tagline || 'Spesialis Servis, Perawatan, Bongkar Pasang & Perbaikan AC'}
+              </p>
+              <p className="text-[8px] text-slate-600 leading-tight">
+                {companySettings?.address || 'Jl. Rasuna Said Kav. 8-9, Setiabudi'}, {companySettings?.city || 'Jakarta Selatan 12950'}
+              </p>
+              <div className="flex items-center space-x-3 text-[8px] text-slate-600 mt-0.5">
+                <span><b>Telp:</b> {companySettings?.phone || '021-55512345'}</span>
+                <span>•</span>
+                <span><b>WhatsApp:</b> {companySettings?.whatsapp || '081199887766'}</span>
+                <span>•</span>
+                <span><b>Email:</b> {companySettings?.email || 'admin@coolproacjakarta.com'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Sisi Kanan: Judul Invoice & Stempel Pembayaran */}
+          <div className="text-right shrink-0 flex flex-col items-end">
+            <h2 className="text-sm font-black tracking-widest uppercase text-slate-900 border-b border-slate-700 pb-0.5">
+              FAKTUR / INVOICE FISIK
+            </h2>
+            <p className="text-[8px] font-mono text-slate-500 mt-0.5">
+              Standar Kertas A5 Landscape (210×148mm)
+            </p>
+            {/* Stempel Cap Status */}
+            <div className="mt-1">
+              {isPaid ? (
+                <div className="inline-block border-2 border-emerald-600 bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-black text-[10px] tracking-widest uppercase transform -rotate-2 shadow-xs">
+                  ✔ LUNAS / PAID
+                </div>
+              ) : isPending ? (
+                <div className="inline-block border-2 border-amber-600 bg-amber-50 text-amber-800 px-2 py-0.5 rounded font-black text-[10px] tracking-widest uppercase transform -rotate-2 shadow-xs">
+                  ⏳ PENDING
+                </div>
+              ) : (
+                <div className="inline-block border-2 border-rose-600 bg-rose-50 text-rose-800 px-2 py-0.5 rounded font-black text-[10px] tracking-widest uppercase transform -rotate-2 shadow-xs">
+                  ✖ BELUM LUNAS
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. METADATA INVOICE, PELANGGAN & SPESIFIKASI UNIT AC (3 Kolom Kompak) */}
+      <div className="grid grid-cols-3 gap-2 border border-slate-300 rounded p-2 bg-slate-50/70 text-[9px] my-1.5 print:bg-white">
+        {/* Kolom 1: Informasi Invoice */}
+        <div className="space-y-0.5 border-r border-slate-200 pr-2">
+          <p className="font-bold text-[8.5px] uppercase tracking-wider text-cyan-900 border-b border-slate-200 pb-0.5">
+            1. INFORMASI TAGIHAN
+          </p>
+          <div className="grid grid-cols-5 gap-0.5 pt-0.5">
+            <span className="col-span-2 text-slate-500">No. Invoice</span>
+            <span className="col-span-3 font-mono font-bold text-cyan-800">: {invoice.id}</span>
+            <span className="col-span-2 text-slate-500">Ref. No. SPK</span>
+            <span className="col-span-3 font-mono font-semibold text-slate-800">: {invoice.woId}</span>
+            <span className="col-span-2 text-slate-500">Tgl. Terbit</span>
+            <span className="col-span-3 text-slate-800">: {invoice.date}</span>
+            <span className="col-span-2 text-slate-500">Jatuh Tempo</span>
+            <span className="col-span-3 text-slate-800">: {invoice.dueDate}</span>
+            <span className="col-span-2 text-slate-500">Metode Bayar</span>
+            <span className="col-span-3 font-semibold text-slate-900">: {invoice.paymentMethod || 'Transfer BCA'}</span>
+          </div>
+        </div>
+
+        {/* Kolom 2: Ditagihkan Kepada (Customer) */}
+        <div className="space-y-0.5 border-r border-slate-200 pr-2">
+          <p className="font-bold text-[8.5px] uppercase tracking-wider text-cyan-900 border-b border-slate-200 pb-0.5">
+            2. DITAGIHKAN KEPADA (PELANGGAN)
+          </p>
+          <div className="grid grid-cols-5 gap-0.5 pt-0.5">
+            <span className="col-span-2 text-slate-500">Nama Klien</span>
+            <span className="col-span-3 font-bold text-slate-900">: {effectiveCust?.name || '-'}</span>
+            <span className="col-span-2 text-slate-500">No. Telp / WA</span>
+            <span className="col-span-3 text-slate-800">: {effectiveCust?.phone || effectiveCust?.whatsapp || '-'}</span>
+            <span className="col-span-2 text-slate-500">Alamat</span>
+            <span className="col-span-3 text-slate-800 truncate" title={effectiveCust?.address}>: {effectiveCust?.address || '-'}</span>
+            <span className="col-span-2 text-slate-500">Wilayah</span>
+            <span className="col-span-3 text-slate-800">: {effectiveCust?.district ? effectiveCust.district + ', ' : ''}{effectiveCust?.city || 'Jakarta'}</span>
+          </div>
+        </div>
+
+        {/* Kolom 3: Identitas Unit AC */}
+        <div className="space-y-0.5">
+          <p className="font-bold text-[8.5px] uppercase tracking-wider text-cyan-900 border-b border-slate-200 pb-0.5">
+            3. SPESIFIKASI UNIT AC {effectiveWo?.units && effectiveWo.units.length > 1 ? `(${effectiveWo.units.length} UNIT)` : ''}
+          </p>
+          {effectiveWo?.units && effectiveWo.units.length > 1 ? (
+            <div className="pt-0.5 space-y-0.5">
+              {effectiveWo.units.slice(0, 3).map((uItem: any, idx: number) => {
+                const uObj = units?.find((u: any) => u.id === uItem.unitId);
+                return (
+                  <div key={idx} className="text-[8px] leading-tight text-slate-800 flex justify-between items-center">
+                    <span className="font-bold text-slate-900 truncate">
+                      {idx + 1}. {uObj ? uObj.brand : 'AC'} ({uObj?.pk || '1 PK'} - {uObj?.location || 'Ruang'})
+                    </span>
+                  </div>
+                );
+              })}
+              {effectiveWo.units.length > 3 && (
+                <div className="text-[7.5px] text-cyan-800 font-bold">+ {effectiveWo.units.length - 3} unit lainnya</div>
+              )}
+              <div className="text-[8px] pt-0.5 font-bold text-emerald-700">
+                Garansi Servis: {(effectiveWo?.warrantyDays !== undefined && effectiveWo?.warrantyDays !== null && !Number.isNaN(Number(effectiveWo.warrantyDays))) ? Number(effectiveWo.warrantyDays) : 14} Hari Kerja
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-5 gap-0.5 pt-0.5">
+              <span className="col-span-2 text-slate-500">Merek / Seri</span>
+              <span className="col-span-3 font-bold text-slate-900">: {effectiveUnit ? `${effectiveUnit.brand || '-'} ${effectiveUnit.model ? `(${effectiveUnit.model})` : ''}` : '-'}</span>
+              <span className="col-span-2 text-slate-500">Kapasitas / Tipe</span>
+              <span className="col-span-3 text-slate-800">: {effectiveUnit ? `${effectiveUnit.pk || '-'} (${effectiveUnit.type || 'Split Wall'})` : '-'}</span>
+              <span className="col-span-2 text-slate-500">Lokasi Unit</span>
+              <span className="col-span-3 font-medium text-slate-900">: {effectiveUnit?.location || 'Ruangan Pelanggan'}</span>
+              <span className="col-span-2 text-slate-500">Garansi Servis</span>
+              <span className="col-span-3 font-bold text-emerald-700">: {(effectiveWo?.warrantyDays !== undefined && effectiveWo?.warrantyDays !== null && !Number.isNaN(Number(effectiveWo.warrantyDays))) ? Number(effectiveWo.warrantyDays) : 14} Hari Kerja</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 3. TABEL ITEM RINCIAN JASA PEKERJAAN & SUKU CADANG */}
+      <div className="border border-slate-300 rounded overflow-hidden mb-1">
+        <table className="w-full text-left text-[8.5px] border-collapse">
+          <thead>
+            <tr className="bg-slate-800 text-white uppercase font-bold text-[8px] tracking-wider">
+              <th className="py-1 px-1.5 text-center w-6 border-r border-slate-700">No</th>
+              <th className="py-1 px-2 border-r border-slate-700">Deskripsi Layanan & Suku Cadang</th>
+              <th className="py-1 px-1.5 text-center w-14 border-r border-slate-700">Qty / Satuan</th>
+              <th className="py-1 px-2 text-right w-24 border-r border-slate-700">Harga Satuan</th>
+              <th className="py-1 px-2 text-right w-20 border-r border-slate-700">Potongan</th>
+              <th className="py-1 px-2 text-right w-24">Jumlah (IDR)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 bg-white">
+            {items.map((it) => (
+              <tr key={it.no} className="hover:bg-slate-50">
+                <td className="py-1 px-1.5 text-center font-bold text-slate-600 border-r border-slate-200">{it.no}</td>
+                <td className="py-1 px-2 border-r border-slate-200">
+                  <span className="font-bold text-slate-900 block">{it.name}</span>
+                  <span className="text-[7.5px] text-slate-500 block">{it.detail}</span>
+                </td>
+                <td className="py-1 px-1.5 text-center font-medium text-slate-800 border-r border-slate-200">
+                  {it.qty} {it.unit}
+                </td>
+                <td className="py-1 px-2 text-right font-medium text-slate-800 border-r border-slate-200">
+                  {formatIDR(it.price)}
+                </td>
+                <td className="py-1 px-2 text-right text-slate-600 border-r border-slate-200">
+                  {it.discount > 0 ? formatIDR(it.discount) : '-'}
+                </td>
+                <td className="py-1 px-2 text-right font-bold text-slate-900">
+                  {formatIDR(it.total)}
+                </td>
+              </tr>
+            ))}
+            {/* Baris kosong pelengkap agar proporsi A5 tetap konsisten */}
+            {items.length === 1 && (
+              <tr className="text-slate-300 italic text-[7.5px]">
+                <td className="py-1 px-1.5 text-center border-r border-slate-200">-</td>
+                <td className="py-1 px-2 border-r border-slate-200 text-slate-400">Garansi Layanan Resmi Coolpro AC Jakarta (14 Hari)</td>
+                <td className="py-1 px-1.5 text-center border-r border-slate-200">1 Dokumen</td>
+                <td className="py-1 px-2 text-right border-r border-slate-200">Termasuk</td>
+                <td className="py-1 px-2 text-right border-r border-slate-200">-</td>
+                <td className="py-1 px-2 text-right font-medium text-slate-500">Rp 0</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 4. TOTAL & TERBILANG & REKENING PEMBAYARAN */}
+      <div className="grid grid-cols-12 gap-2 text-[8.5px] pt-0.5">
+        {/* Sisi Kiri: Rekening Bank, Terbilang & Catatan Garansi (7 Kolom) */}
+        <div className="col-span-7 space-y-1">
+          {/* Terbilang */}
+          <div className="bg-slate-50 border border-slate-200 rounded p-1">
+            <span className="text-[7.5px] text-slate-500 font-bold uppercase block">Terbilang:</span>
+            <p className="font-semibold italic text-slate-900 text-[8.5px]">
+              # {terbilangRupiah(invoice.total)} #
+            </p>
+          </div>
+
+          {/* Rekening Pembayaran Resmi Perusahaan */}
+          {(() => {
+            const accounts = (companySettings?.bankAccounts && companySettings.bankAccounts.length > 0)
+              ? companySettings.bankAccounts
+              : [
+                  { id: 'BANK-01', bankName: 'BCA', accountNumber: '5410-8899-23', accountHolder: 'PT Coolpro Solusi Servisindo', isPrimary: true },
+                  { id: 'BANK-02', bankName: 'Mandiri', accountNumber: '137-00-9876543-2', accountHolder: 'PT Coolpro Solusi Servisindo', isPrimary: false }
+                ];
+
+            const bankSummaryNames = accounts.map((a: any) => a.bankName).join(' / ');
+
+            return (
+              <div className="border border-slate-200 rounded p-1 bg-white space-y-0.5">
+                <div className="flex justify-between items-center text-[7.5px] text-slate-500 font-bold uppercase border-b border-slate-100 pb-0.5">
+                  <span className="flex items-center space-x-1">
+                    <span>Rekening Pembayaran Transfer Resmi ({accounts.length} Bank):</span>
+                  </span>
+                  <span className="text-cyan-800 font-mono text-[7px] truncate max-w-[130px] text-right" title={bankSummaryNames}>
+                    {bankSummaryNames}
+                  </span>
+                </div>
+                <div className={`grid ${accounts.length > 2 ? 'grid-cols-3' : 'grid-cols-2'} gap-1 text-[8px]`}>
+                  {accounts.map((acc: any, i: number) => (
+                    <div key={acc.id || i} className="truncate bg-slate-50/50 p-0.5 rounded border border-slate-100">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-600 font-bold">Bank {acc.bankName}</span>
+                        {acc.isPrimary && <span className="text-[6.5px] bg-emerald-100 text-emerald-800 font-bold px-1 rounded">Utama</span>}
+                      </div>
+                      <b className="font-mono text-slate-900 block tracking-tight text-[8px]">{acc.accountNumber}</b>
+                      <span className="block text-[6.5px] text-slate-500 truncate" title={`a.n ${acc.accountHolder}`}>
+                        a.n {acc.accountHolder}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Ketentuan Garansi & Fisik */}
+          <div className="text-[7.5px] text-slate-500 leading-tight">
+            <p>• <b>Ketentuan:</b> Pembayaran via transfer dianggap sah setelah dana diterima di rekening resmi.</p>
+            <p>• <b>Garansi 14 Hari:</b> Berlaku untuk pekerjaan yang sama dengan menyertakan fisik Invoice & SPK ini.</p>
+          </div>
+        </div>
+
+        {/* Sisi Kanan: Ringkasan Total Tagihan (5 Kolom) */}
+        <div className="col-span-5 bg-slate-50/80 border border-slate-200 rounded p-1.5 flex flex-col justify-between">
+          <div className="space-y-1">
+            <div className="flex justify-between text-slate-600">
+              <span>Subtotal Jasa Servis:</span>
+              <span className="font-semibold">{formatIDR(invoice.subtotal || 0)}</span>
+            </div>
+            {invoice.partsFee > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Subtotal Suku Cadang:</span>
+                <span className="font-semibold">{formatIDR(invoice.partsFee)}</span>
+              </div>
+            )}
+            {invoice.discount > 0 && (
+              <div className="space-y-0.5 border-t border-dashed border-rose-200 pt-0.5">
+                {effectiveWo?.discountsApplied && effectiveWo.discountsApplied.length > 1 ? (
+                  <>
+                    <div className="flex justify-between text-rose-700 font-bold text-[7.5px] uppercase">
+                      <span>Potongan Diskon ({effectiveWo.discountsApplied.length} Kupon):</span>
+                      <span>-{formatIDR(invoice.discount)}</span>
+                    </div>
+                    {effectiveWo.discountsApplied.map((d: any, dIdx: number) => (
+                      <div key={dIdx} className="flex justify-between text-rose-600 pl-1 text-[7px]">
+                        <span className="truncate max-w-[120px]">• [{d.code}] {d.name}:</span>
+                        <span className="font-semibold shrink-0">-{formatIDR(d.amount)}</span>
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <div className="flex justify-between text-rose-600 font-medium">
+                    <span>Potongan / Diskon{effectiveWo?.discountCode ? ` (${effectiveWo.discountCode})` : ''}:</span>
+                    <span>-{formatIDR(invoice.discount)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-1 mt-1 border-t-2 border-slate-800 flex justify-between items-center bg-cyan-50/80 -mx-1.5 -mb-1.5 p-1.5 rounded-b">
+            <div>
+              <span className="text-[7.5px] font-black uppercase tracking-wider text-cyan-900 block">TOTAL TAGIHAN</span>
+              <span className="text-[7px] text-slate-500">{isPaid ? 'Status: LUNAS' : 'Status: Menunggu Pembayaran'}</span>
+            </div>
+            <div className="text-right">
+              <span className="text-sm font-black text-slate-900 tracking-tight">
+                {formatIDR(invoice.total || 0)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. TANDA TANGAN FISIK (2 KOLOM: CUSTOMER & COOLPRO AC) */}
+      <div className="grid grid-cols-2 gap-6 pt-2 border-t border-slate-300 text-[8.5px] mt-1.5">
+        {/* Kolom Tanda Tangan Customer */}
+        <div className="text-center">
+          <p className="font-semibold text-slate-600">Diterima & Disetujui Oleh Pelanggan,</p>
+          <div className="h-9 flex items-center justify-center">
+            {/* Area tanda tangan fisik */}
+            <span className="text-[7.5px] text-slate-300 italic">( Tanda Tangan Customer )</span>
+          </div>
+          <p className="font-bold text-slate-900 border-t border-dotted border-slate-400 pt-0.5 inline-block min-w-[120px]">
+            {customer?.name || '( ............................................... )'}
+          </p>
+          <p className="text-[7.5px] text-slate-500">Customer / Perwakilan</p>
+        </div>
+
+        {/* Kolom Tanda Tangan Perusahaan */}
+        <div className="text-center">
+          <p className="font-semibold text-slate-600">Hormat Kami, {companySettings?.name || 'Coolpro AC Jakarta'}</p>
+          <div className="h-9 relative flex items-center justify-center">
+            {/* Stempel Cap Digital */}
+            <div className="border border-cyan-800 text-cyan-800 rounded px-2 py-0.5 text-[7px] font-black tracking-widest uppercase transform rotate-2 opacity-80">
+              COOLPRO AC JAKARTA • FINANCE
+            </div>
+          </div>
+          <p className="font-bold text-slate-900 border-t border-dotted border-slate-400 pt-0.5 inline-block min-w-[120px]">
+            ( Bagian Administrasi / Kasir )
+          </p>
+          <p className="text-[7.5px] text-slate-500">Coolpro AC Jakarta Official</p>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+// ==========================================
+// 13. INVOICES VIEW (With Admin Physical Invoice A5 Landscape, Print & PDF Download)
+// ==========================================
+function InvoicesView({ invoices, setInvoices, customers, workOrders, units, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData = null, isRefreshing = false }: any) {
+  const [viewTab, setViewTab] = useState<'list' | 'preview_a5'>('list');
+  const [showWaModal, setShowWaModal] = useState(false);
+  const [activeInvoice, setActiveInvoice] = useState(invoices[0] || null);
+  const liveActiveInvoice = useMemo(
+    () => (activeInvoice ? (invoices.find((i: any) => i.id === activeInvoice.id) || activeInvoice) : null),
+    [invoices, activeInvoice]
+  );
+  const findDefaultInvoiceTemplateId = () => {
+    const found = whatsappTemplates.find((t: any) => t.id === 'TMP-04')
+      || whatsappTemplates.find((t: any) => String(t.title || '').toLowerCase().includes('invoice'))
+      || whatsappTemplates[3]
+      || whatsappTemplates[0];
+    return found?.id || '';
+  };
+
+  const [selectedTemplateId, setSelectedTemplateId] = useState(() => findDefaultInvoiceTemplateId());
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [isDownloadingInvPdf, setIsDownloadingInvPdf] = useState(false);
+
+  const invoiceSheetRef = useRef<HTMLDivElement>(null);
+  const modalInvoiceRef = useRef<HTMLDivElement>(null);
+
+  const openInvoiceWaModal = (inv: any) => {
+    setActiveInvoice(inv);
+    setSelectedTemplateId(findDefaultInvoiceTemplateId());
+    setShowWaModal(true);
+  };
+
+  const handleOpenA5Modal = (inv: any) => {
+    setActiveInvoice(inv);
+    setShowDetailModal(true);
+  };
+
+  const [showPrinterGuide, setShowPrinterGuide] = useState(false);
+  const [printPaperSize, setPrintPaperSize] = useState<'A5' | 'A4'>('A5');
+
+  const handlePrintInvoice = (invToPrint?: any, paperSize?: 'A5' | 'A4') => {
+    const inv = invToPrint || activeInvoice;
+    const chosenSize = paperSize || printPaperSize || 'A5';
+    if (!inv) {
+      showToast('Pilih invoice terlebih dahulu!', 'error');
+      return;
+    }
+
+    const printOptions: PrintDocOptions = {
+      title: `Invoice-${inv.id}-${inv.customerId || 'Customer'}`,
+      paperSize: chosenSize,
+      orientation: chosenSize === 'A5' ? 'landscape' : 'portrait',
+      bodyClass: chosenSize === 'A5' ? 'printing-invoice-a5' : 'printing-spk-a4'
+    };
+
+    showToast(`Membuka dialog cetak printer fisik untuk Invoice ${inv.id} (${chosenSize} ${chosenSize === 'A5' ? 'Lanskap' : 'Potret'})...`, 'info');
+
+    // If printing the invoice currently visible in modal/preview, print directly from that DOM node
+    const isActiveVisible = activeInvoice && activeInvoice.id === inv.id;
+    const visibleTargetEl = isActiveVisible
+      ? ((showDetailModal && modalInvoiceRef.current) || invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`))
+      : null;
+
+    if (visibleTargetEl) {
+      printPhysicalDocument(visibleTargetEl as HTMLElement, printOptions);
+      return;
+    }
+
+    // Otherwise render ONLY this single invoice synchronously on-demand for instant 1-click printing
+    const invWo = workOrders.find((w: any) => w.id === inv.woId);
+    const invCust = customers.find((c: any) => c.id === inv.customerId);
+    const invUnit = units.find((u: any) => u.id === invWo?.unitId) || units.find((u: any) => u.customerId === inv.customerId);
+
+    printReactDocument(
+      <InvoiceDocumentA5Landscape
+        invoice={inv}
+        customer={invCust}
+        workOrder={invWo}
+        unit={invUnit}
+        companySettings={companySettings}
+        formatIDR={formatIDR}
+        units={units}
+        customers={customers}
+        workOrders={workOrders}
+      />,
+      printOptions
+    );
+  };
+
+  // Fungsi Download PDF format A5 Landscape
+  const handleDownloadInvoicePdf = async (invToDownload?: any) => {
+    const inv = invToDownload || activeInvoice;
+    if (!inv) {
+      showToast('Pilih invoice terlebih dahulu!', 'error');
+      return;
+    }
+
+    setIsDownloadingInvPdf(true);
+    showToast(`Sedang membuat file PDF Invoice Fisik A5 Landscape (${inv.id})...`);
+
+    // Prioritaskan modal jika terbuka, lalu sheet tab preview di layar, atau selector class
+    const targetEl = (showDetailModal && modalInvoiceRef.current)
+      ? modalInvoiceRef.current
+      : (invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`) || document.querySelector('.invoice-a5-landscape-sheet'));
+
+    if (!targetEl) {
+      showToast('Gagal memuat visual dokumen Invoice untuk konversi PDF.', 'error');
+      setIsDownloadingInvPdf(false);
+      return;
+    }
+
+    try {
+      // Jeda sejenak untuk rendering fonts & image
+      await new Promise(r => setTimeout(r, 160));
+
+      const imgData = await toPng(targetEl as HTMLElement, {
+        pixelRatio: 2, // Skala 2x agar teks tajam standar cetak
+        backgroundColor: '#ffffff',
+        cacheBust: true,
+      });
+
+      const img = new Image();
+      img.src = imgData;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Gagal memproses visual dokumen Invoice'));
+      });
+
+      // Format A5 Landscape: 210mm lebar x 148mm tinggi
+      const pdf = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a5'
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+      const pdfHeight = pdf.internal.pageSize.getHeight(); // 148mm
+
+      const imgWidth = pdfWidth;
+      const imgHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
+      const topMargin = Math.max(0, (pdfHeight - imgHeight) / 2);
+
+      pdf.addImage(imgData, 'PNG', 0, topMargin > 8 ? 5 : topMargin, imgWidth, imgHeight, undefined, 'FAST');
+
+      const cust = customers.find(c => c.id === inv.customerId);
+      const safeCustName = (cust?.name || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
+      const filename = `Invoice-A5-${inv.id}-${safeCustName}.pdf`;
+      pdf.save(filename);
+
+      showToast(`Invoice Fisik A5 Landscape berhasil disimpan: ${filename}`);
+    } catch (err) {
+      console.error('Error saat membuat PDF Invoice:', err);
+      showToast('Gagal render otomatis, membuka dialog cetak/simpan PDF...', 'error');
+      handlePrintInvoice();
+    } finally {
+      setIsDownloadingInvPdf(false);
+    }
+  };
+
+  const handleChangeStatus = (invId: string, newStatus: string) => {
+    const updated = invoices.map(inv => inv.id === invId ? { ...inv, status: newStatus } : inv);
+    setInvoices(updated);
+    try {
+      localStorage.setItem('coolpro_invoices', JSON.stringify(updated));
+    } catch (e) {}
+    if (activeInvoice?.id === invId) {
+      setActiveInvoice({ ...activeInvoice, status: newStatus });
+    }
+    showToast(`Status invoice berhasil diubah ke: ${newStatus}`);
+  };
+
+  const handleChangePaymentMethod = (invId: string, newMethod: string) => {
+    const updated = invoices.map(inv => inv.id === invId ? { ...inv, paymentMethod: newMethod } : inv);
+    setInvoices(updated);
+    try {
+      localStorage.setItem('coolpro_invoices', JSON.stringify(updated));
+    } catch (e) {}
+    if (activeInvoice?.id === invId) {
+      setActiveInvoice({ ...activeInvoice, paymentMethod: newMethod });
+    }
+    showToast(`Metode pembayaran diubah ke: ${newMethod}`);
+  };
+
+  const buildInvoiceWaMessage = (inv: any, tmp: any) => {
+    if (!inv || !tmp) return '';
+    const cust = customers.find((c: any) => c.id === inv.customerId);
+    const wo = workOrders.find((w: any) => w.id === inv.woId);
+    const unit = units.find((u: any) => u.id === wo?.unitId) || units.find((u: any) => u.customerId === (cust?.id || inv.customerId));
+
+    const hasMultiUnits = wo?.units && wo.units.length > 1;
+    const merekStr = hasMultiUnits
+      ? `${wo.units.length} Unit: ` + wo.units.map((ui: any) => {
+          const u = units.find((x: any) => x.id === ui.unitId);
+          return `${u ? u.brand : 'AC'} (${u?.location || u?.pk || 'Unit'})`;
+        }).join(', ')
+      : (unit ? `${unit.brand} (${unit.model || unit.pk || 'Unit AC'})` : 'Unit AC');
+
+    const jasaStr = hasMultiUnits
+      ? wo.units.map((ui: any) => {
+          const u = units.find((x: any) => x.id === ui.unitId);
+          return `${u ? u.brand : 'AC'}: ${ui.serviceNames?.join(', ') || 'Servis'}`;
+        }).join('; ')
+      : (wo?.jobTypes ? wo.jobTypes.join(', ') : (wo?.jobType || 'Servis AC'));
+
+    const rawMsg = tmp.content
+      .replace(/\[NAMA_PELANGGAN\]/g, cust?.name || '')
+      .replace(/\[JENIS_JASA\]/g, jasaStr)
+      .replace(/\[MEREK_UNIT\]/g, merekStr)
+      .replace(/\[LOKASI_UNIT\]/g, hasMultiUnits ? `${wo.units.length} Lokasi Unit Pelanggan` : (unit?.location || ''))
+      .replace(/\[TANGGAL\]/g, inv.date || '')
+      .replace(/\[JAM_MULAI\]/g, wo?.startTime || '')
+      .replace(/\[ALAMAT_PELANGGAN\]/g, cust?.address || '')
+      .replace(/\[TOTAL_BIAYA\]/g, formatIDR(inv.total || 0))
+      .replace(/\[BIAYA_JASA\]/g, formatIDR(inv.subtotal || 0))
+      .replace(/\[BIAYA_SPAREPART\]/g, formatIDR(inv.partsFee || 0))
+      .replace(/\[NAMA_SPAREPART\]/g, wo?.partsUsed?.map((p: any) => `${p.name} (x${p.qty})`).join(', ') || 'Suku cadang & material servis')
+      .replace(/\[NOMOR_INVOICE\]/g, inv.id || '')
+      .replace(/\[STATUS_INVOICE\]/g, inv.status || '');
+
+    return applyPaymentTemplateVars(rawMsg, inv.paymentMethod, companySettings, { ensurePaymentInfo: true });
+  };
+
+  const sendInvoiceWa = () => {
+    const targetInv = liveActiveInvoice;
+    if (!targetInv) return;
+    const cust = customers.find((c: any) => c.id === targetInv.customerId);
+    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
+    if (!cust || !tmp) return;
+
+    const message = buildInvoiceWaMessage(targetInv, tmp);
+    const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone);
+    const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
+    setShowWaModal(false);
+    showToast('Admin membuka WhatsApp untuk mengirim invoice fisik ke pelanggan...');
+  };
+
+  const currentWo = workOrders.find(w => w.id === liveActiveInvoice?.woId);
+  const currentCust = customers.find(c => c.id === liveActiveInvoice?.customerId) || customers.find(c => c.id === currentWo?.customerId);
+  const currentUnit = units.find(u => u.id === currentWo?.unitId) || units.find(u => u.customerId === (currentCust?.id || liveActiveInvoice?.customerId));
+
+  // Build unique payment options per bank account (so multiple accounts or newly added accounts are always selectable!)
+  const bankPaymentOptions = useMemo(
+    () => buildBankPaymentOptions(companySettings),
+    [companySettings]
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Header View & Tab Navigasi */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Invoice Fisik & Pembayaran (A5 Landscape)</h2>
+          <p className="text-xs text-slate-500">Kelola tagihan, ubah status pembayaran, cetak fisik ukuran A5 Landscape (210×148mm), simpan/download PDF, dan kirim via WhatsApp.</p>
+        </div>
+        <div className="flex items-center space-x-2">
+          {handleRefreshData && (
+            <button
+              type="button"
+              onClick={handleRefreshData}
+              disabled={isRefreshing}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 font-bold text-xs bg-white hover:bg-slate-50 text-slate-700 flex items-center space-x-1.5 transition-all shadow-xs cursor-pointer active:scale-95 disabled:opacity-75"
+              title="Perbarui & Sinkronkan Seluruh Invoice Terbaru dari Work Order Selesai"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-cyan-600 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh Invoice</span>
+            </button>
+          )}
+          <div className="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 border border-slate-200">
+            <button
+              onClick={() => setViewTab('list')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-1.5 ${viewTab === 'list' ? 'bg-white text-cyan-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>Daftar Tagihan</span>
+            </button>
+            <button
+              onClick={() => {
+                if (!activeInvoice && invoices.length > 0) setActiveInvoice(invoices[0]);
+                setViewTab('preview_a5');
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-1.5 ${viewTab === 'preview_a5' ? 'bg-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Pratinjau Fisik A5</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* TAB 1: TABEL DAFTAR SEMUA INVOICE */}
+      {viewTab === 'list' && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto no-print">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-400 uppercase font-semibold">
+                <th className="pb-3">No. Invoice</th>
+                <th className="pb-3">Pelanggan</th>
+                <th className="pb-3">Tanggal / Tempo</th>
+                <th className="pb-3">Total Tagihan</th>
+                <th className="pb-3">Status Pembayaran</th>
+                <th className="pb-3">Metode Bayar</th>
+                <th className="pb-3 text-right">Aksi Fisik A5 & WhatsApp</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {invoices.map(inv => {
+                const cust = customers.find(c => c.id === inv.customerId);
+                const wo = workOrders.find(w => w.id === inv.woId);
+                const u = units.find(x => x.id === wo?.unitId) || units.find(x => x.customerId === (cust?.id || inv.customerId));
+                return (
+                  <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-3 font-mono font-bold text-cyan-700">
+                      {inv.id}
+                      <span className="block text-[10px] text-slate-400 font-normal">Ref: {inv.woId}</span>
+                    </td>
+                    <td className="py-3 font-bold text-slate-900">
+                      {cust?.name || '-'}
+                      <span className="block text-[10px] text-slate-500 font-normal">{cust?.phone || '-'}</span>
+                      {wo?.units && wo.units.length > 1 ? (
+                        <span className="inline-block mt-0.5 text-[9.5px] font-semibold text-cyan-800 bg-cyan-50 px-1.5 py-0.2 rounded border border-cyan-100">
+                          {wo.units.length} Unit: {wo.units.map((ui: any) => units.find((x: any) => x.id === ui.unitId)?.brand || 'AC').join(', ')}
+                        </span>
+                      ) : u ? (
+                        <span className="inline-block mt-0.5 text-[9.5px] font-semibold text-cyan-800 bg-cyan-50 px-1.5 py-0.2 rounded border border-cyan-100">
+                          {u.brand} {u.model ? `(${u.model})` : ''} • {u.location || u.type}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="py-3 text-slate-600">
+                      <div>{inv.date}</div>
+                      <div className="text-[10px] text-slate-400">Tempo: {inv.dueDate}</div>
+                    </td>
+                    <td className="py-3 font-black text-slate-900">{formatIDR(inv.total)}</td>
+                    <td className="py-3">
+                      <select 
+                        value={inv.status} 
+                        onChange={e => handleChangeStatus(inv.id, e.target.value)}
+                        className={`px-2.5 py-1.5 rounded-xl font-bold text-xs border focus:outline-none transition-all ${inv.status === 'Lunas' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : inv.status === 'Pending' ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-rose-50 text-rose-800 border-rose-300'}`}
+                      >
+                        <option value="Belum Lunas">Belum Lunas</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Lunas">Lunas</option>
+                      </select>
+                    </td>
+                    <td className="py-3">
+                      {(() => {
+                        const currentMethod = inv.paymentMethod || '';
+                        const hasMatchingOpt = bankPaymentOptions.some((opt: any) => opt.value === currentMethod);
+                        return (
+                          <select 
+                            value={currentMethod} 
+                            onChange={e => handleChangePaymentMethod(inv.id, e.target.value)}
+                            className="bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-cyan-500 text-xs max-w-[230px]"
+                          >
+                            {!hasMatchingOpt && currentMethod && (
+                              <option value={currentMethod}>{currentMethod}</option>
+                            )}
+                            {bankPaymentOptions.map((opt: any) => (
+                              <option key={opt.key} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      })()}
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="flex items-center justify-end space-x-1.5">
+                        {/* Tombol Cetak Fisik Langsung ke Printer */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveInvoice(inv);
+                            handlePrintInvoice(inv, 'A5');
+                          }}
+                          className="px-2.5 py-1.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg shadow-xs flex items-center space-x-1 text-[11px] font-bold cursor-pointer transition-all"
+                          title="Cetak Langsung Dokumen Invoice Fisik A5 ke Printer"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-cyan-200" />
+                          <span>Cetak</span>
+                        </button>
+
+                        {/* Tombol Lihat Invoice Fisik A5 */}
+                        <button
+                          onClick={() => handleOpenA5Modal(inv)}
+                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-xs flex items-center space-x-1 text-[11px] font-bold cursor-pointer"
+                          title="Lihat & Cetak Invoice Fisik A5 Landscape"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>Fisik A5</span>
+                        </button>
+
+                        {/* Tombol Download PDF Langsung */}
+                        <button
+                          onClick={() => {
+                            setActiveInvoice(inv);
+                            handleDownloadInvoicePdf(inv);
+                          }}
+                          disabled={isDownloadingInvPdf}
+                          className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg shadow-xs"
+                          title="Simpan / Download PDF A5 Landscape"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+
+                        {/* Tombol Kirim WhatsApp */}
+                        <button
+                          onClick={() => openInvoiceWaModal(inv)}
+                          className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-xs flex items-center space-x-1 text-[11px]"
+                          title="Kirim Invoice ke WhatsApp Pelanggan"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">WA</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 2: PRATINJAU DOKUMEN FISIK A5 LANDSCAPE LANGSUNG DI LAYAR */}
+      {viewTab === 'preview_a5' && activeInvoice && (
+        <div className="space-y-4 no-print">
+          {/* Toolbar Kontrol A5 Landscape */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center space-x-3">
+              <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Pilih Invoice:</label>
+              <select
+                value={activeInvoice.id}
+                onChange={e => {
+                  const found = invoices.find(i => i.id === e.target.value);
+                  if (found) setActiveInvoice(found);
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-cyan-900 focus:outline-none focus:border-cyan-500"
+              >
+                {invoices.map(inv => {
+                  const c = customers.find(x => x.id === inv.customerId);
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.id} - {c?.name || 'Customer'} ({formatIDR(inv.total)} - {inv.status})
+                    </option>
+                  );
+                })}
+              </select>
+              <div className="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setPrintPaperSize('A5')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${printPaperSize === 'A5' ? 'bg-white text-cyan-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  A5 Lanskap
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintPaperSize('A4')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${printPaperSize === 'A4' ? 'bg-white text-cyan-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  A4 Potret
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={() => setShowPrinterGuide(true)}
+                className="bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer"
+                title="Buka panduan koneksi printer fisik & background graphics"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-cyan-700"/>
+                <span>Panduan Printer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintInvoice(activeInvoice, printPaperSize)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5 cursor-pointer"
+                title={`Cetak langsung lembar Invoice Fisik (${printPaperSize}) ke printer`}
+              >
+                <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Cetak Fisik ({printPaperSize})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadInvoicePdf()}
+                disabled={isDownloadingInvPdf}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                {isDownloadingInvPdf ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                <span>{isDownloadingInvPdf ? 'Menyimpan...' : 'Simpan PDF A5'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openInvoiceWaModal(activeInvoice)}
+                className="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-sm flex items-center space-x-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Kirim WA</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Area Kertas A5 Landscape */}
+          <div className="bg-slate-200/80 p-4 md:p-8 rounded-2xl border border-slate-300 flex justify-center items-center overflow-x-auto">
+            <div className="shadow-2xl">
+              <InvoiceDocumentA5Landscape
+                ref={invoiceSheetRef}
+                invoice={activeInvoice}
+                customer={currentCust}
+                workOrder={currentWo}
+                unit={currentUnit}
+                companySettings={companySettings}
+                formatIDR={formatIDR}
+                units={units}
+                customers={customers}
+                workOrders={workOrders}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL LIHAT & CETAK INVOICE FISIK A5 LANDSCAPE */}
+      {showDetailModal && activeInvoice && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 md:p-6 no-print overflow-y-auto">
+          <div className="bg-slate-100 rounded-3xl max-w-4xl w-full p-6 space-y-4 shadow-2xl my-auto max-h-[95vh] flex flex-col border border-slate-300">
+            {/* Modal Header */}
+            <div className="flex justify-between items-center pb-3 border-b border-slate-300 shrink-0">
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-cyan-700 text-white flex items-center justify-center shadow-xs">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Pratinjau Dokumen Invoice Fisik (A5 Landscape)</h3>
+                  <p className="text-[11px] text-slate-500 font-mono">
+                    Ukuran 210mm × 148mm • Siap Cetak Fisik & Simpan sebagai PDF
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDetailModal(false)}
+                className="text-slate-400 hover:text-slate-600 transition-colors p-1"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Modal Scrollable Body: Kertas A5 Landscape */}
+            <div className="overflow-auto py-2 flex justify-center items-center bg-slate-200/70 rounded-2xl p-4 border border-slate-300">
+              <div className="shadow-2xl">
+                <InvoiceDocumentA5Landscape
+                  ref={modalInvoiceRef}
+                  invoice={activeInvoice}
+                  customer={currentCust}
+                  workOrder={currentWo}
+                  unit={currentUnit}
+                  companySettings={companySettings}
+                  formatIDR={formatIDR}
+                  units={units}
+                  customers={customers}
+                  workOrders={workOrders}
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="pt-2 flex flex-wrap justify-between items-center gap-3 border-t border-slate-300 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs text-slate-600">Status:</span>
+                  <select 
+                    value={activeInvoice.status} 
+                    onChange={e => handleChangeStatus(activeInvoice.id, e.target.value)}
+                    className={`px-2.5 py-1 rounded-lg font-bold text-xs border focus:outline-none ${activeInvoice.status === 'Lunas' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : activeInvoice.status === 'Pending' ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-rose-50 text-rose-800 border-rose-300'}`}
+                  >
+                    <option value="Belum Lunas">Belum Lunas</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Lunas">Lunas</option>
+                  </select>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs text-slate-600">Metode Bayar:</span>
+                  {(() => {
+                    const currentMethod = activeInvoice.paymentMethod || '';
+                    const hasMatchingOpt = bankPaymentOptions.some((opt: any) => opt.value === currentMethod);
+                    return (
+                      <select
+                        value={currentMethod}
+                        onChange={e => handleChangePaymentMethod(activeInvoice.id, e.target.value)}
+                        className="bg-white border border-slate-300 px-2.5 py-1 rounded-lg font-semibold text-slate-700 focus:outline-none focus:border-cyan-500 text-xs max-w-[210px]"
+                      >
+                        {!hasMatchingOpt && currentMethod && (
+                          <option value={currentMethod}>{currentMethod}</option>
+                        )}
+                        {bankPaymentOptions.map((opt: any) => (
+                          <option key={opt.key} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPrinterGuide(true)}
+                  className="px-3.5 py-2 rounded-xl border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold text-xs flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-cyan-700"/>
+                  <span>Panduan Printer</span>
+                </button>
+                <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setPrintPaperSize('A5')}
+                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-all ${printPaperSize === 'A5' ? 'bg-white text-cyan-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    A5 Lanskap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintPaperSize('A4')}
+                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-all ${printPaperSize === 'A4' ? 'bg-white text-cyan-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    A4 Potret
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDetailModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs bg-white hover:bg-slate-50 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrintInvoice(activeInvoice, printPaperSize)}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+                  title={`Cetak dokumen Invoice (${printPaperSize}) ke printer fisik`}
+                >
+                  <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Cetak Fisik ({printPaperSize})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadInvoicePdf(activeInvoice)}
+                  disabled={isDownloadingInvPdf}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  {isDownloadingInvPdf ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isDownloadingInvPdf ? 'Menyimpan PDF...' : 'Simpan / Download PDF A5'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL KIRIM INVOICE WHATSAPP */}
+      {showWaModal && liveActiveInvoice && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-base">Admin Mengirim Invoice Fisik via WhatsApp</h3>
+              <button type="button" onClick={() => setShowWaModal(false)} className="text-slate-400 hover:text-slate-600">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Metode Pembayaran / Rekening Tujuan ({liveActiveInvoice.id})</label>
+                {(() => {
+                  const currentMethod = liveActiveInvoice.paymentMethod || '';
+                  const hasMatchingOpt = bankPaymentOptions.some((opt: any) => opt.value === currentMethod);
+                  return (
+                    <select
+                      value={currentMethod}
+                      onChange={e => handleChangePaymentMethod(liveActiveInvoice.id, e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-700 focus:outline-none focus:border-cyan-500"
+                    >
+                      {!hasMatchingOpt && currentMethod && (
+                        <option value={currentMethod}>{currentMethod}</option>
+                      )}
+                      {bankPaymentOptions.map((opt: any) => (
+                        <option key={opt.key} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  );
+                })()}
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Template Pesan Invoice</label>
+                <select value={selectedTemplateId} onChange={e => setSelectedTemplateId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                  {whatsappTemplates.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Preview Isi Pesan WhatsApp:</label>
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                  {(() => {
+                    const tmp = whatsappTemplates.find(t => t.id === selectedTemplateId);
+                    if (!tmp) return '';
+                    return buildInvoiceWaMessage(liveActiveInvoice, tmp);
+                  })()}
+                </div>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowWaModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
+              <button type="button" onClick={sendInvoiceWa} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5">
+                <Send className="w-4 h-4" />
+                <span>Buka WhatsApp Sekarang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* On-demand synchronous printing is handled directly via printReactDocument */}
+
+      {/* MODAL PANDUAN CETAK PRINTER FISIK */}
+      <PrinterGuideModal
+        isOpen={showPrinterGuide}
+        onClose={() => setShowPrinterGuide(false)}
+        docType="Invoice"
+      />
+    </div>
+  );
+}
+
+// ==========================================
+// 14. REPORTS VIEW
+// ==========================================
+function ReportsView({ workOrders, units, invoices, formatIDR }) {
+  const totalRevenue = invoices.filter(i => i.status === 'Lunas').reduce((a, b) => a + b.total, 0);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">Laporan & Analitik Operasional</h2>
+        <p className="text-xs text-slate-500">Ringkasan pendapatan, volume pekerjaan, dan analitik servis HVAC.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Total Pendapatan Lunas</p>
+          <p className="text-2xl font-black text-emerald-600">{formatIDR(totalRevenue)}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Total Work Orders</p>
+          <p className="text-2xl font-black text-slate-900">{workOrders.length}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Unit AC Terdaftar</p>
+          <p className="text-2xl font-black text-cyan-600">{units.length}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 15. SETTINGS VIEW (ROLE MANAGER CONTROL & DATA MAINTENANCE)
+// ==========================================
+function SettingsView({
+  companySettings,
+  setCompanySettings,
+  handleResetDemo,
+  handleClearAll,
+  handleClearTransactions,
+  customersCount = 0,
+  unitsCount = 0,
+  workOrdersCount = 0,
+  invoicesCount = 0,
+  inventoryCount = 0,
+  discountsCount = 0,
+  showToast,
+  todayStr,
+  systemDateInfo,
+  handleForceSaveDatabase,
+  handleExportDatabase,
+  handleImportDatabase,
+  lastSavedTime
+}: any) {
+  // Date & Time settings state
+  const [dateMode, setDateMode] = useState<'auto' | 'custom'>(() => {
+    return companySettings?.dateMode || 'auto';
+  });
+  const [customDate, setCustomDate] = useState<string>(() => {
+    return companySettings?.customDate || todayStr || '2026-10-29';
+  });
+  const [customTime, setCustomTime] = useState<string>(() => {
+    return companySettings?.customTime || '12:00';
+  });
+
+  const [form, setForm] = useState({
+    name: companySettings?.name || '',
+    phone: companySettings?.phone || '',
+    whatsapp: companySettings?.whatsapp || '',
+    email: companySettings?.email || '',
+    address: companySettings?.address || '',
+    city: companySettings?.city || 'Jakarta Selatan, DKI Jakarta',
+    logoUrl: companySettings?.logoUrl || ''
+  });
+
+  useEffect(() => {
+    if (companySettings) {
+      setDateMode(companySettings.dateMode || 'auto');
+      if (companySettings.customDate) {
+        setCustomDate(companySettings.customDate);
+      }
+      if (companySettings.customTime) {
+        setCustomTime(companySettings.customTime);
+      }
+      setForm({
+        name: companySettings.name || '',
+        phone: companySettings.phone || '',
+        whatsapp: companySettings.whatsapp || '',
+        email: companySettings.email || '',
+        address: companySettings.address || '',
+        city: companySettings.city || 'Jakarta Selatan, DKI Jakarta',
+        logoUrl: companySettings.logoUrl || ''
+      });
+    }
+  }, [companySettings]);
+
+  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('Ukuran berkas logo terlalu besar! Maksimal 2 MB.', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result as string;
+      const updatedForm = { ...form, logoUrl: result };
+      setForm(updatedForm);
+      const updatedSettings = { ...companySettings, ...updatedForm };
+      setCompanySettings(updatedSettings);
+      try {
+        localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
+      } catch (err) {
+        console.error(err);
+      }
+      showToast('Logo berhasil diunggah dan langsung aktif di seluruh sistem!');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyLogoUrl = (url: string) => {
+    const updatedForm = { ...form, logoUrl: url };
+    setForm(updatedForm);
+    const updatedSettings = { ...companySettings, ...updatedForm };
+    setCompanySettings(updatedSettings);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast(url ? 'Logo berhasil diperbarui!' : 'Logo kustom dihapus (kembali ke default).', 'info');
+  };
+
+  const [bankAccounts, setBankAccounts] = useState<any[]>(() => {
+    return companySettings?.bankAccounts || INITIAL_COMPANY_SETTINGS.bankAccounts;
+  });
+
+  useEffect(() => {
+    if (companySettings?.bankAccounts) {
+      setBankAccounts(companySettings.bankAccounts);
+    }
+  }, [companySettings]);
+
+  const [showBankModal, setShowBankModal] = useState(false);
+  const [editingBankId, setEditingBankId] = useState<string | null>(null);
+  const [bankForm, setBankForm] = useState({
+    bankName: 'BCA',
+    customBankName: '',
+    accountNumber: '',
+    accountHolder: companySettings?.name || 'PT Coolpro Solusi Servisindo',
+    notes: 'Rekening Pembayaran Pelanggan',
+    isPrimary: false
+  });
+
+  const openAddBankModal = () => {
+    setEditingBankId(null);
+    setBankForm({
+      bankName: 'BCA',
+      customBankName: '',
+      accountNumber: '',
+      accountHolder: form.name || companySettings?.name || 'PT Coolpro Solusi Servisindo',
+      notes: 'Rekening Pembayaran',
+      isPrimary: bankAccounts.length === 0
+    });
+    setShowBankModal(true);
+  };
+
+  const openEditBankModal = (acc: any) => {
+    setEditingBankId(acc.id);
+    const commonBanks = ['BCA', 'Mandiri', 'BNI', 'BRI', 'BSI', 'Bank DKI', 'CIMB Niaga', 'Permata'];
+    const isCustom = !commonBanks.includes(acc.bankName);
+    setBankForm({
+      bankName: isCustom ? 'Lainnya' : acc.bankName,
+      customBankName: isCustom ? acc.bankName : '',
+      accountNumber: acc.accountNumber || '',
+      accountHolder: acc.accountHolder || '',
+      notes: acc.notes || '',
+      isPrimary: !!acc.isPrimary
+    });
+    setShowBankModal(true);
+  };
+
+  const handleSaveBank = (e: React.FormEvent) => {
+    e.preventDefault();
+    const finalBankName = bankForm.bankName === 'Lainnya'
+      ? (bankForm.customBankName.trim() || 'Bank')
+      : bankForm.bankName;
+
+    if (!bankForm.accountNumber.trim()) {
+      showToast('Nomor rekening tidak boleh kosong!', 'error');
+      return;
+    }
+    if (!bankForm.accountHolder.trim()) {
+      showToast('Nama pemilik rekening (atas nama) tidak boleh kosong!', 'error');
+      return;
+    }
+
+    let updatedList: any[] = [];
+    if (editingBankId) {
+      updatedList = bankAccounts.map(b => {
+        if (b.id === editingBankId) {
+          return {
+            ...b,
+            bankName: finalBankName,
+            accountNumber: bankForm.accountNumber.trim(),
+            accountHolder: bankForm.accountHolder.trim(),
+            notes: bankForm.notes.trim(),
+            isPrimary: bankForm.isPrimary
+          };
+        }
+        return bankForm.isPrimary ? { ...b, isPrimary: false } : b;
+      });
+    } else {
+      const newAcc = {
+        id: generateUniqueTimestampId(bankAccounts, 'BANK', 4),
+        bankName: finalBankName,
+        accountNumber: bankForm.accountNumber.trim(),
+        accountHolder: bankForm.accountHolder.trim(),
+        notes: bankForm.notes.trim(),
+        isPrimary: bankForm.isPrimary || bankAccounts.length === 0
+      };
+      if (newAcc.isPrimary) {
+        updatedList = bankAccounts.map(b => ({ ...b, isPrimary: false }));
+        updatedList.push(newAcc);
+      } else {
+        updatedList = [...bankAccounts, newAcc];
+      }
+    }
+
+    if (!updatedList.some(b => b.isPrimary) && updatedList.length > 0) {
+      updatedList[0].isPrimary = true;
+    }
+
+    setBankAccounts(updatedList);
+    const updatedSettings = {
+      ...companySettings,
+      ...form,
+      bankAccounts: updatedList
+    };
+    setCompanySettings(updatedSettings);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
+    } catch (err) {
+      console.error(err);
+    }
+    setShowBankModal(false);
+    showToast(editingBankId ? 'Rekening bank berhasil diperbarui!' : 'Rekening bank baru berhasil ditambahkan dan otomatis tampil di Invoice!');
+  };
+
+  const handleDeleteBank = (id: string) => {
+    if (bankAccounts.length <= 1) {
+      showToast('Minimal harus ada 1 rekening untuk dicantumkan di Invoice!', 'error');
+      return;
+    }
+    const filtered = bankAccounts.filter(b => b.id !== id);
+    if (!filtered.some(b => b.isPrimary) && filtered.length > 0) {
+      filtered[0].isPrimary = true;
+    }
+    setBankAccounts(filtered);
+    const updatedSettings = {
+      ...companySettings,
+      ...form,
+      bankAccounts: filtered
+    };
+    setCompanySettings(updatedSettings);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Rekening bank berhasil dihapus.');
+  };
+
+  const handleSetPrimaryBank = (id: string) => {
+    const updatedList = bankAccounts.map(b => ({
+      ...b,
+      isPrimary: b.id === id
+    }));
+    setBankAccounts(updatedList);
+    const updatedSettings = {
+      ...companySettings,
+      ...form,
+      bankAccounts: updatedList
+    };
+    setCompanySettings(updatedSettings);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Rekening utama berhasil diperbarui!');
+  };
+
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    type: 'reset' | 'clear_all' | 'clear_transactions' | null;
+    title: string;
+    description: string;
+    actionText: string;
+    isDanger: boolean;
+  }>({
+    isOpen: false,
+    type: null,
+    title: '',
+    description: '',
+    actionText: '',
+    isDanger: false
+  });
+
+  const handleSaveDateTime = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (dateMode === 'custom' && !customDate) {
+      showToast('Silakan pilih tanggal untuk mode manual!', 'error');
+      return;
+    }
+    const updated = {
+      ...companySettings,
+      dateMode,
+      customDate: dateMode === 'custom' ? customDate : '',
+      customTime: dateMode === 'custom' ? (customTime || '12:00') : ''
+    };
+    setCompanySettings(updated);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast(
+      dateMode === 'auto'
+        ? 'Waktu sistem diatur ke Otomatis Realtime (WIB - Asia/Jakarta)!'
+        : `Waktu sistem diatur ke Manual: ${customDate} ${customTime || '12:00'} WIB!`
+    );
+  };
+
+  const handleResetToAuto = () => {
+    setDateMode('auto');
+    setCustomDate('');
+    const updated = {
+      ...companySettings,
+      dateMode: 'auto',
+      customDate: '',
+      customTime: ''
+    };
+    setCompanySettings(updated);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Waktu sistem berhasil dikembalikan ke Otomatis Realtime (Asia/Jakarta, WIB)!');
+  };
+
+  const handleSaveCompany = (e) => {
+    e.preventDefault();
+    const updated = {
+      ...companySettings,
+      ...form,
+      bankAccounts: bankAccounts,
+      dateMode,
+      customDate: dateMode === 'custom' ? customDate : '',
+      customTime: dateMode === 'custom' ? (customTime || '12:00') : ''
+    };
+    setCompanySettings(updated);
+    try {
+      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Profil & informasi perusahaan berhasil diperbarui!');
+  };
+
+  const handleConfirmAction = () => {
+    if (confirmModal.type === 'reset') {
+      handleResetDemo();
+    } else if (confirmModal.type === 'clear_all') {
+      handleClearAll();
+    } else if (confirmModal.type === 'clear_transactions') {
+      handleClearTransactions();
+    }
+    setConfirmModal({ isOpen: false, type: null, title: '', description: '', actionText: '', isDanger: false });
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      {/* Header with Manager Badge */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl shadow-lg">
+        <div>
+          <div className="flex items-center space-x-2">
+            <span className="text-[10px] uppercase tracking-widest bg-cyan-500/20 text-cyan-400 font-bold px-2.5 py-0.5 rounded-full border border-cyan-500/30">
+              Hak Akses Manager
+            </span>
+            <span className="text-xs text-slate-400">Super Administrator Sistem</span>
+          </div>
+          <h2 className="text-2xl font-black mt-1">Pengaturan Perusahaan & Sistem Database</h2>
+          <p className="text-slate-300 text-xs mt-1">
+            Kelola profil resmi perusahaan, audit ringkasan data, dan kontrol pemeliharaan reset data demo atau pembersihan data operasional.
+          </p>
+        </div>
+        <div className="flex items-center space-x-2 bg-slate-800/80 border border-slate-700 px-3.5 py-2 rounded-xl text-xs text-emerald-400 font-bold">
+          <ShieldCheck className="w-4 h-4" />
+          <span>Sistem Siap Digunakan</span>
+        </div>
+      </div>
+
+      {/* Database Overview Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Pelanggan CRM</p>
+          <p className="text-xl font-black text-slate-900">{customersCount}</p>
+          <p className="text-[10px] text-cyan-600 font-semibold">Tersimpan</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Unit AC Terdaftar</p>
+          <p className="text-xl font-black text-slate-900">{unitsCount}</p>
+          <p className="text-[10px] text-blue-600 font-semibold">Unit Aktif</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Work Orders</p>
+          <p className="text-xl font-black text-amber-600">{workOrdersCount}</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Total WO</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Invoices</p>
+          <p className="text-xl font-black text-emerald-600">{invoicesCount}</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Tagihan</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Sparepart</p>
+          <p className="text-xl font-black text-purple-600">{inventoryCount}</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Item Stok</p>
+        </div>
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-[10px] font-bold text-slate-400 uppercase">Kupon Diskon</p>
+          <p className="text-xl font-black text-rose-600">{discountsCount}</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Promo Aktif</p>
+        </div>
+      </div>
+
+      {/* Pengaturan Tanggal & Jam Sistem Operasional Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
+          <div className="flex items-center space-x-2">
+            <Clock className="w-5 h-5 text-cyan-600" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Pengaturan Tanggal & Waktu Sistem Operasional</h3>
+              <p className="text-[11px] text-slate-500">
+                Pilih mode tanggal & jam: <b>Otomatis Realtime (Asia/Jakarta WIB)</b> atau <b>Manual (Simulasi)</b>. Menentukan acuan Dashboard, Pengingat Cuci 3 Bulan, dan Kalender Penjadwalan.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center space-x-1 ${
+              dateMode === 'auto' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${dateMode === 'auto' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
+              <span>{dateMode === 'auto' ? 'Otomatis Realtime Aktif' : 'Mode Manual (Simulasi)'}</span>
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveDateTime} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Mode 1: Otomatis Realtime */}
+            <div 
+              onClick={() => setDateMode('auto')}
+              className={`p-4 rounded-2xl border-2 transition-all cursor-pointer space-y-2.5 ${
+                dateMode === 'auto' 
+                  ? 'bg-cyan-50/70 border-cyan-500 shadow-sm ring-1 ring-cyan-500/30' 
+                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${dateMode === 'auto' ? 'border-cyan-600' : 'border-slate-400'}`}>
+                    {dateMode === 'auto' && <div className="w-2 h-2 rounded-full bg-cyan-600"></div>}
+                  </div>
+                  <span className="font-bold text-slate-900 text-xs">1. Mode Otomatis Realtime (WIB)</span>
+                </div>
+                <span className="text-[9px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded uppercase">Rekomendasi</span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Sistem membaca jam dan tanggal saat ini secara langsung dari waktu perangkat/server (Asia/Jakarta, WIB). Jam berdetak realtime setiap detik dan tidak membeku pada tanggal lama.
+              </p>
+              <div className="p-2.5 bg-white rounded-xl border border-slate-200 text-xs font-mono">
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">Waktu Realtime Sekarang:</span>
+                <span className="font-bold text-cyan-800">{systemDateInfo?.fullDateLabel}</span>
+                <span className="text-slate-500 ml-2">(<LiveClockTime isRealtime={systemDateInfo?.isRealtime ?? true} staticTime={systemDateInfo?.timeStr || '12:00:00'} />)</span>
+              </div>
+            </div>
+
+            {/* Mode 2: Manual / Simulasi */}
+            <div 
+              onClick={() => setDateMode('custom')}
+              className={`p-4 rounded-2xl border-2 transition-all cursor-pointer space-y-2.5 ${
+                dateMode === 'custom' 
+                  ? 'bg-amber-50/70 border-amber-500 shadow-sm ring-1 ring-amber-500/30' 
+                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${dateMode === 'custom' ? 'border-amber-600' : 'border-slate-400'}`}>
+                    {dateMode === 'custom' && <div className="w-2 h-2 rounded-full bg-amber-600"></div>}
+                  </div>
+                  <span className="font-bold text-slate-900 text-xs">2. Mode Manual / Kustom (Simulasi)</span>
+                </div>
+                <span className="text-[9px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded uppercase">Kustom</span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Tentukan tanggal & jam spesifik secara manual. Cocok untuk simulasi pengujian pengingat cuci 3 bulan, melihat jadwal masa depan, atau audit riwayat.
+              </p>
+              
+              <div className="grid grid-cols-2 gap-2 pt-1" onClick={e => e.stopPropagation()}>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-700 block mb-0.5">Tanggal Kustom *</label>
+                  <input
+                    type="date"
+                    value={customDate}
+                    onChange={e => {
+                      setCustomDate(e.target.value);
+                      setDateMode('custom');
+                    }}
+                    className="w-full bg-white border border-slate-300 p-2 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-700 block mb-0.5">Jam Kustom</label>
+                  <input
+                    type="time"
+                    value={customTime}
+                    onChange={e => {
+                      setCustomTime(e.target.value);
+                      setDateMode('custom');
+                    }}
+                    className="w-full bg-white border border-slate-300 p-2 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div className="flex items-center space-x-2">
+              <span className="text-[11px] text-slate-500 font-medium">Shortcut Cepat:</span>
+              <button
+                type="button"
+                onClick={handleResetToAuto}
+                className="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg border border-slate-200 transition-colors cursor-pointer"
+              >
+                Gunakan Realtime Hari Ini
+              </button>
+            </div>
+            
+            <div className="flex items-center space-x-2">
+              {dateMode === 'custom' && (
+                <button
+                  type="button"
+                  onClick={handleResetToAuto}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                >
+                  Kembalikan ke Otomatis
+                </button>
+              )}
+              <button
+                type="submit"
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs shadow-md transition-all flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Pengaturan Waktu</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      {/* Logo & Visual Branding Perusahaan Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
+          <div className="flex items-center space-x-2">
+            <ImageIcon className="w-5 h-5 text-cyan-600" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Logo & Visual Branding Perusahaan</h3>
+              <p className="text-[11px] text-slate-500">Logo otomatis ditampilkan pada Header Aplikasi, Kop Surat Fisik SPK (A4), Invoice Tagihan, dan Interface Mobile Tim.</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            {form.logoUrl ? (
+              <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center space-x-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Logo Aktif</span>
+              </span>
+            ) : (
+              <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full border border-slate-200">
+                Ikon Bawaan (Default)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+          {/* Kolom Kiri: Pratinjau Logo Realtime */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center text-center space-y-3">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500">Pratinjau Logo Aktif</span>
+            
+            <div className="w-28 h-28 rounded-2xl border-2 border-slate-200 bg-white shadow-inner flex items-center justify-center p-2.5 overflow-hidden relative">
+              {form.logoUrl ? (
+                <img
+                  src={form.logoUrl}
+                  alt="Logo Perusahaan"
+                  className="max-h-full max-w-full object-contain"
+                />
+              ) : (
+                <div className="text-center text-slate-400 flex flex-col items-center">
+                  <Wrench className="w-10 h-10 text-cyan-500 mb-1" />
+                  <span className="text-[10px] font-semibold text-slate-400">Default Ikon</span>
+                </div>
+              )}
+            </div>
+
+            {/* Simulasi Tampilan Real di Header & SPK */}
+            <div className="w-full space-y-2 pt-2 border-t border-slate-200 text-left">
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide text-center">Simulasi Tampilan</p>
+              
+              {/* Mini Header Preview */}
+              <div className="bg-slate-900 p-2 rounded-xl flex items-center space-x-2 text-white text-[10px]">
+                {form.logoUrl ? (
+                  <div className="w-6 h-6 bg-slate-800 p-0.5 rounded border border-slate-700 flex items-center justify-center shrink-0">
+                    <img src={form.logoUrl} alt="logo" className="max-h-full max-w-full object-contain" />
+                  </div>
+                ) : (
+                  <div className="w-6 h-6 bg-cyan-500 p-1 rounded text-slate-900 flex items-center justify-center shrink-0">
+                    <Wrench className="w-3.5 h-3.5" />
+                  </div>
+                )}
+                <div className="truncate">
+                  <p className="font-bold text-cyan-400 truncate">{form.name || 'Coolpro AC'}</p>
+                  <p className="text-[8px] text-slate-400">Header Bar</p>
+                </div>
+              </div>
+
+              {/* Mini SPK A4 Preview */}
+              <div className="bg-white border border-slate-300 p-2 rounded-xl flex items-center space-x-2 text-slate-900 text-[10px] shadow-sm">
+                {form.logoUrl ? (
+                  <div className="w-7 h-7 border border-slate-200 p-0.5 rounded bg-white flex items-center justify-center shrink-0">
+                    <img src={form.logoUrl} alt="logo" className="max-h-full max-w-full object-contain" />
+                  </div>
+                ) : (
+                  <div className="w-7 h-7 bg-slate-900 p-1 rounded text-cyan-400 flex items-center justify-center shrink-0">
+                    <Wrench className="w-3.5 h-3.5" />
+                  </div>
+                )}
+                <div className="truncate">
+                  <p className="font-black uppercase text-[9px] truncate">{form.name || 'COOLPRO AC'}</p>
+                  <p className="text-[8px] text-cyan-800 font-semibold">Kop Surat SPK A4</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Kolom Kanan: Pilihan Input & Upload Logo */}
+          <div className="md:col-span-2 space-y-4 text-xs">
+            {/* 1. Unggah Berkas File Gambar */}
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-800 flex items-center space-x-1.5">
+                <Upload className="w-4 h-4 text-cyan-600" />
+                <span>1. Unggah File Gambar Logo dari Komputer/HP</span>
+              </label>
+              
+              <div className="relative border-2 border-dashed border-slate-300 hover:border-cyan-500 bg-slate-50/60 hover:bg-cyan-50/20 rounded-2xl p-5 text-center transition-all cursor-pointer group">
+                <input
+                  type="file"
+                  accept="image/png, image/jpeg, image/jpg, image/svg+xml, image/webp"
+                  onChange={handleLogoFileUpload}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                />
+                <div className="flex flex-col items-center justify-center space-y-2 pointer-events-none">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-800 text-xs">Klik untuk memilih file logo atau seret ke sini</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Format: PNG (transparan disarankan), JPG, SVG, WebP (Maks. 2 MB)</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Masukkan URL Gambar Online */}
+            <div className="space-y-1.5">
+              <label className="font-bold text-slate-800 flex items-center space-x-1.5">
+                <LinkIcon className="w-4 h-4 text-slate-600" />
+                <span>2. Atau Masukkan Tautan / URL Logo Gambar Online</span>
+              </label>
+              <div className="flex space-x-2">
+                <input
+                  type="url"
+                  placeholder="https://contoh.com/logo-coolpro.png"
+                  value={form.logoUrl?.startsWith('data:') ? '' : form.logoUrl}
+                  onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
+                  className="flex-1 bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplyLogoUrl(form.logoUrl)}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-sm transition-all"
+                >
+                  Terapkan URL
+                </button>
+              </div>
+            </div>
+
+            {/* 3. Aksi Cepat Preset & Reset */}
+            <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Preset:</span>
+                <button
+                  type="button"
+                  onClick={() => handleApplyLogoUrl(COOLPRO_PRESET_LOGO)}
+                  className="px-3 py-1.5 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 rounded-xl font-bold text-[11px] transition-all flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>Gunakan Logo Preset Coolpro AC</span>
+                </button>
+              </div>
+
+              {form.logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => handleApplyLogoUrl('')}
+                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-[11px] transition-all flex items-center space-x-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus Logo (Gunakan Ikon)</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* REKENING BANK PERUSAHAAN (BISA LEBIH DARI 1 REKENING - INVOICE) */}
+      {/* ============================================================== */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0 shadow-xs">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h3 className="font-bold text-slate-900 text-sm">Rekening Bank Perusahaan (Ditampilkan di Invoice)</h3>
+                <span className="text-[10px] font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded-full border border-cyan-200">
+                  {bankAccounts.length} Rekening Aktif
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Kelola satu atau beberapa nomor rekening bank resmi perusahaan. Seluruh rekening ini otomatis dicantumkan di lembar Invoice Fisik A5 Landscape.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openAddBankModal}
+            className="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-sm flex items-center space-x-1.5 transition-all self-start sm:self-auto cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Rekening Baru</span>
+          </button>
+        </div>
+
+        {/* Daftar Kartu Rekening Bank */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          {bankAccounts.map((acc, idx) => (
+            <div
+              key={acc.id || idx}
+              className={`p-4 rounded-xl border transition-all ${
+                acc.isPrimary
+                  ? 'bg-cyan-50/70 border-cyan-300 shadow-xs ring-1 ring-cyan-200'
+                  : 'bg-slate-50 border-slate-200 hover:bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center space-x-2">
+                  <span className={`px-2.5 py-1 rounded-lg font-black text-xs uppercase tracking-wider ${
+                    acc.bankName === 'BCA' ? 'bg-blue-600 text-white' :
+                    acc.bankName === 'Mandiri' ? 'bg-amber-600 text-white' :
+                    acc.bankName === 'BNI' ? 'bg-orange-600 text-white' :
+                    acc.bankName === 'BRI' ? 'bg-blue-700 text-white' :
+                    acc.bankName === 'BSI' ? 'bg-emerald-600 text-white' :
+                    'bg-slate-800 text-white'
+                  }`}>
+                    {acc.bankName}
+                  </span>
+                  {acc.isPrimary && (
+                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center space-x-1">
+                      <Star className="w-3 h-3 fill-emerald-600 text-emerald-600" />
+                      <span>Rekening Utama</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center space-x-1">
+                  {!acc.isPrimary && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetPrimaryBank(acc.id)}
+                      className="p-1.5 text-slate-400 hover:text-amber-500 hover:bg-amber-50 rounded-lg text-xs transition-colors cursor-pointer"
+                      title="Jadikan Rekening Utama"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEditBankModal(acc)}
+                    className="p-1.5 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg text-xs transition-colors cursor-pointer"
+                    title="Edit Rekening Ini"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  {bankAccounts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBank(acc.id)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs transition-colors cursor-pointer"
+                      title="Hapus Rekening Ini"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-2.5 space-y-0.5">
+                <div className="font-mono text-base font-black text-slate-900 tracking-wider">
+                  {acc.accountNumber}
+                </div>
+                <div className="text-xs font-semibold text-slate-700">
+                  a.n <span className="font-bold text-slate-900">{acc.accountHolder}</span>
+                </div>
+                {acc.notes && (
+                  <div className="text-[10px] text-slate-500 italic pt-0.5">
+                    {acc.notes}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Live Simulation Box di Invoice */}
+        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+            <span className="flex items-center space-x-1.5">
+              <FileText className="w-3.5 h-3.5 text-cyan-600" />
+              <span>Simulasi Tampilan Rekening di Lembar Invoice Fisik A5 Landscape:</span>
+            </span>
+            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
+              Sinkron Otomatis
+            </span>
+          </div>
+          <div className="p-3 bg-white rounded-lg border border-slate-300 text-[9px] text-slate-700 shadow-inner">
+            <div className="flex justify-between items-center text-[8px] font-bold uppercase text-slate-500 border-b border-slate-200 pb-1 mb-2">
+              <span>Rekening Pembayaran Transfer Resmi {form.name || companySettings?.name || 'Coolpro AC'} ({bankAccounts.length} Bank):</span>
+              <span className="text-cyan-800 font-mono text-[7.5px] truncate max-w-[200px]">
+                {bankAccounts.map(b => b.bankName).join(' / ')}
+              </span>
+            </div>
+            <div className={`grid ${bankAccounts.length > 2 ? 'grid-cols-3' : 'grid-cols-2'} gap-2 text-[8px]`}>
+              {bankAccounts.map((b, i) => (
+                <div key={b.id || i} className="bg-slate-50 p-1.5 rounded border border-slate-200">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600 font-bold">Bank {b.bankName}</span>
+                    {b.isPrimary && <span className="text-[6.5px] bg-emerald-100 text-emerald-800 font-bold px-1 rounded">Utama</span>}
+                  </div>
+                  <b className="font-mono text-slate-900 block text-[9px] tracking-tight">{b.accountNumber}</b>
+                  <div className="text-[7.5px] text-slate-500 truncate" title={`a.n ${b.accountHolder}`}>
+                    a.n {b.accountHolder}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* KARTU JAMINAN PENYIMPANAN PERMANEN & CADANGAN DATABASE */}
+      <div className="bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-900 text-white rounded-3xl p-6 shadow-xl border border-emerald-600/40 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-800/60">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-black text-white text-base">Penyimpanan Permanen & Cadangan Data (Anti-Hilang)</h3>
+              <p className="text-xs text-emerald-300">
+                Data otomatis tersimpan ke penyimpanan lokal (localStorage) browser & siap dicadangkan.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <span className="text-[11px] font-extrabold bg-emerald-500 text-slate-950 px-3 py-1 rounded-full flex items-center space-x-1.5 shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-slate-950 animate-ping"></span>
+              <span>Otomatis Tersimpan Aktif</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/60 text-xs space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-slate-200 leading-relaxed font-medium">
+              <b className="text-emerald-400">Jaminan Keamanan:</b> Semua data pelanggan, spesifikasi unit AC, riwayat Work Order, tagihan invoice, dan pengaturan tersimpan secara permanen di browser ini dan <b>TIDAK AKAN HILANG</b> saat browser ditutup, tab di-refresh, atau laptop dimatikan.
+            </p>
+            <div className="shrink-0 text-[11px] text-slate-400 font-mono bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-700">
+              Sinkronisasi: <span className="text-emerald-300 font-bold">{lastSavedTime || 'Tersimpan'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3 Tombol Aksi Kontrol Data */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          {/* 1. Kunci & Simpan Sekarang */}
+          <button
+            type="button"
+            onClick={handleForceSaveDatabase}
+            className="px-4 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl text-xs font-black shadow-lg flex items-center justify-center space-x-2 transition-all cursor-pointer"
+            title="Paksa simpan seluruh data ke localStorage sekarang"
+          >
+            <Save className="w-4 h-4 text-slate-950" />
+            <span>Kunci & Simpan Data Sekarang</span>
+          </button>
+
+          {/* 2. Download File Cadangan (JSON) */}
+          <button
+            type="button"
+            onClick={handleExportDatabase}
+            className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 rounded-2xl text-xs font-bold shadow-sm flex items-center justify-center space-x-2 transition-all cursor-pointer"
+            title="Download seluruh database ke file JSON di komputer/HP"
+          >
+            <Download className="w-4 h-4 text-cyan-400" />
+            <span>Download Backup (File JSON)</span>
+          </button>
+
+          {/* 3. Pulihkan dari Backup File (JSON) */}
+          <label className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-600 rounded-2xl text-xs font-bold shadow-sm flex items-center justify-center space-x-2 transition-all cursor-pointer">
+            <Upload className="w-4 h-4 text-amber-400" />
+            <span>Pulihkan dari File Backup</span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  handleImportDatabase(file);
+                  e.target.value = '';
+                }
+              }}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Company Profile Settings Form */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center space-x-2 pb-3 border-b border-slate-200">
+            <Briefcase className="w-4 h-4 text-cyan-600" />
+            <h3 className="font-bold text-slate-900 text-sm">Profil & Identitas Perusahaan</h3>
+          </div>
+
+          <form onSubmit={handleSaveCompany} className="space-y-3 text-xs">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Nama Perusahaan / Usaha *</label>
+              <input
+                type="text"
+                required
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nomor Telepon Kantor *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.phone}
+                  onChange={e => setForm({ ...form, phone: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nomor WhatsApp CS</label>
+                <input
+                  type="text"
+                  value={form.whatsapp}
+                  onChange={e => setForm({ ...form, whatsapp: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Email Resmi</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm({ ...form, email: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Alamat Kantor / Workshop</label>
+              <textarea
+                rows={2}
+                value={form.address}
+                onChange={e => setForm({ ...form, address: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+              ></textarea>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Kota / Wilayah Operasional</label>
+              <input
+                type="text"
+                value={form.city}
+                onChange={e => setForm({ ...form, city: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="submit"
+                className="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center space-x-1.5"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Perubahan Profil</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* Database & Demo Management Actions */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 flex flex-col justify-between">
+          <div className="space-y-3.5">
+            <div className="flex items-center space-x-2 pb-3 border-b border-slate-200">
+              <Database className="w-4 h-4 text-cyan-600" />
+              <h3 className="font-bold text-slate-900 text-sm">Zona Kontrol Pemeliharaan Data (Manager)</h3>
+            </div>
+
+            {/* Action 1: Reset Demo */}
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-900 text-xs flex items-center space-x-1.5">
+                  <RotateCcw className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>Reset ke Data Demo Bawaan</span>
+                </span>
+                <span className="text-[10px] font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded">Rekomendasi</span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Memulihkan seluruh data aplikasi (Pelanggan SCBD/Pluit, Unit AC, Teknisi, Work Orders sampel, Invoices, dan template) ke setelan awal demo.
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirmModal({
+                  isOpen: true,
+                  type: 'reset',
+                  title: 'Konfirmasi Reset ke Data Demo',
+                  description: 'Apakah Anda yakin ingin memulihkan seluruh data aplikasi (CRM Pelanggan, Unit AC, Work Orders, Teknisi & Karyawan, Suku Cadang, Invoices, Template WA, dan Pengaturan) kembali ke data awal demo? Semua data yang telah Anda ubah akan kembali ke setelan sampel awal.',
+                  actionText: 'Ya, Reset Data Demo',
+                  isDanger: false
+                })}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Data Demo Sekarang</span>
+              </button>
+            </div>
+
+            {/* Action 2: Clear Transactions Only */}
+            <div className="bg-amber-50/60 p-4 rounded-xl border border-amber-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-900 text-xs flex items-center space-x-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Kosongkan Riwayat Transaksi Saja</span>
+                </span>
+                <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">WO & Invoice</span>
+              </div>
+              <p className="text-[11px] text-amber-800/80">
+                Menghapus semua riwayat Work Orders dan tagihan Invoice, namun tetap menyimpan daftar kontak Pelanggan dan Unit AC Anda.
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirmModal({
+                  isOpen: true,
+                  type: 'clear_transactions',
+                  title: 'Konfirmasi Kosongkan Riwayat Transaksi',
+                  description: 'Tindakan ini akan mengosongkan riwayat Work Orders dan tagihan Invoice, namun tetap mempertahankan master data Pelanggan, Unit AC, Teknisi, dan Stok Sparepart.',
+                  actionText: 'Ya, Kosongkan Transaksi',
+                  isDanger: true
+                })}
+                className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Kosongkan WO & Invoice</span>
+              </button>
+            </div>
+
+            {/* Action 3: Clear All */}
+            <div className="bg-rose-50/70 p-4 rounded-xl border border-rose-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-rose-900 text-xs flex items-center space-x-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                  <span>Bersihkan Semua Data Operasional</span>
+                </span>
+                <span className="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded">Zona Bahaya</span>
+              </div>
+              <p className="text-[11px] text-rose-700">
+                Menghapus seluruh kontak pelanggan, unit AC, work order, dan invoice untuk membersihkan sistem secara total.
+              </p>
+              <button
+                type="button"
+                onClick={() => setConfirmModal({
+                  isOpen: true,
+                  type: 'clear_all',
+                  title: 'Konfirmasi Bersihkan Semua Data Operasional',
+                  description: 'PERINGATAN: Tindakan ini akan mengosongkan seluruh data operasional (semua Pelanggan, Unit AC terdaftar, Work Orders, dan Invoices). Tindakan ini bersifat permanen.',
+                  actionText: 'Ya, Bersihkan Semua Data',
+                  isDanger: true
+                })}
+                className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Bersihkan Semua Data</span>
+              </button>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-slate-400 italic text-center pt-2">
+            * Seluruh perubahan data akan langsung disinkronkan ke penyimpanan lokal (localStorage) browser.
+          </p>
+        </div>
+      </div>
+
+      {/* IN-APP CONFIRMATION MODAL (No window.confirm, 100% works in iFrame) */}
+      {confirmModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-start pb-2 border-b border-slate-100">
+              <div className="flex items-center space-x-2.5">
+                <div className={`p-2 rounded-xl ${confirmModal.isDanger ? 'bg-rose-100 text-rose-600' : 'bg-cyan-100 text-cyan-700'}`}>
+                  {confirmModal.isDanger ? <AlertTriangle className="w-5 h-5" /> : <RotateCcw className="w-5 h-5" />}
+                </div>
+                <h3 className="font-black text-slate-900 text-base">{confirmModal.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
+              {confirmModal.description}
+            </p>
+
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-500 space-y-1">
+              <p className="font-bold text-slate-700">Ringkasan Efek Tindakan:</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {confirmModal.type === 'reset' && (
+                  <>
+                    <li>Memulihkan {INITIAL_CUSTOMERS.length} pelanggan demo Coolpro AC</li>
+                    <li>Memulihkan {INITIAL_UNITS.length} unit AC demo terdaftar</li>
+                    <li>Memulihkan {INITIAL_WORK_ORDERS.length} work orders demo</li>
+                    <li>Memulihkan {INITIAL_INVOICES.length} invoices demo</li>
+                    <li>Memulihkan {INITIAL_TECHNICIANS.length} staf & teknisi default</li>
+                  </>
+                )}
+                {confirmModal.type === 'clear_all' && (
+                  <>
+                    <li>Total Pelanggan: menjadi 0</li>
+                    <li>Total Unit AC: menjadi 0</li>
+                    <li>Total Work Orders: menjadi 0</li>
+                    <li>Total Invoices: menjadi 0</li>
+                  </>
+                )}
+                {confirmModal.type === 'clear_transactions' && (
+                  <>
+                    <li>Total Work Orders: menjadi 0</li>
+                    <li>Total Invoices: menjadi 0</li>
+                    <li>Data CRM Pelanggan & Unit AC tetap tersimpan</li>
+                  </>
+                )}
+              </ul>
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-100 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAction}
+                className={`px-5 py-2.5 rounded-xl font-bold text-xs text-white shadow-md transition-all flex items-center space-x-1.5 ${
+                  confirmModal.isDanger
+                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/30'
+                    : 'bg-cyan-600 hover:bg-cyan-700 shadow-cyan-600/30'
+                }`}
+              >
+                {confirmModal.isDanger ? <Trash2 className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                <span>{confirmModal.actionText}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TAMBAH / EDIT REKENING BANK PERUSAHAAN */}
+      {showBankModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <div className="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center">
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <h3 className="font-black text-slate-900 text-base">
+                  {editingBankId ? 'Edit Rekening Bank Perusahaan' : 'Tambah Rekening Bank Perusahaan'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBankModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBank} className="space-y-3.5 text-xs">
+              {/* Pilihan Bank Preset */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Bank *</label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {['BCA', 'Mandiri', 'BNI', 'BRI', 'BSI', 'Bank DKI', 'CIMB Niaga', 'Lainnya'].map(bn => (
+                    <button
+                      key={bn}
+                      type="button"
+                      onClick={() => setBankForm({ ...bankForm, bankName: bn })}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        bankForm.bankName === bn
+                          ? 'bg-cyan-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {bn}
+                    </button>
+                  ))}
+                </div>
+                {bankForm.bankName === 'Lainnya' && (
+                  <input
+                    type="text"
+                    required
+                    placeholder="Masukkan nama bank lain..."
+                    value={bankForm.customBankName}
+                    onChange={e => setBankForm({ ...bankForm, customBankName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                  />
+                )}
+              </div>
+
+              {/* Nomor Rekening */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nomor Rekening Bank *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: 5410-8899-23"
+                  value={bankForm.accountNumber}
+                  onChange={e => setBankForm({ ...bankForm, accountNumber: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-slate-900 focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Atas Nama */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Nama Pemilik Rekening (Atas Nama) *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: PT Coolpro Solusi Servisindo"
+                  value={bankForm.accountHolder}
+                  onChange={e => setBankForm({ ...bankForm, accountHolder: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Keterangan / Catatan */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Keterangan / Cabang (Opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Rekening Operasional & Servis"
+                  value={bankForm.notes}
+                  onChange={e => setBankForm({ ...bankForm, notes: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Checkbox Rekening Utama */}
+              <div className="flex items-center space-x-2 pt-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <input
+                  type="checkbox"
+                  id="isPrimaryBank"
+                  checked={bankForm.isPrimary}
+                  onChange={e => setBankForm({ ...bankForm, isPrimary: e.target.checked })}
+                  className="w-4 h-4 text-cyan-600 rounded border-slate-300 focus:ring-cyan-500 cursor-pointer"
+                />
+                <label htmlFor="isPrimaryBank" className="font-bold text-slate-700 cursor-pointer text-xs">
+                  Jadikan Rekening Utama Perusahaan (Prioritas Utama di Invoice)
+                </label>
+              </div>
+
+              <div className="pt-2 flex justify-end space-x-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowBankModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer"
+                >
+                  Simpan Rekening
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 16. TECH MOBILE VIEW (Strict 4-Step Workflow for Washing Specialists)
+// ==========================================
+function TechMobileView({ technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices = [], setInvoices = null }: any) {
+  const activeTech = technicians.find((t: any) => t.id === selectedTechMobile) || technicians[0];
+  const assignedJobs = workOrders.filter((w: any) => w.technicianId === activeTech?.id);
+  
+  const currentToday = todayStr || '2026-10-25';
+  const [selectedDateStr, setSelectedDateStr] = useState(currentToday);
+  const [viewMode, setViewMode] = useState('today'); // 'today' | 'weekly_grid' | 'weekly_history'
+  const [weekOffset, setWeekOffset] = useState(0); // 0 = Minggu Ini, -1 = Minggu Lalu, 1 = Minggu Depan
+  const [gridFilterStatus, setGridFilterStatus] = useState('all'); // 'all' | 'pending' | 'completed'
+  const [historyFilterStatus, setHistoryFilterStatus] = useState('all'); // 'all' | 'with_photos' | 'top_rated'
+  const [zoomPhoto, setZoomPhoto] = useState<any>(null); // { url, title }
+  const [showWeeklyPrintModal, setShowWeeklyPrintModal] = useState(false);
+
+  useEffect(() => {
+    if (todayStr) {
+      setSelectedDateStr(todayStr);
+    }
+  }, [todayStr]);
+
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [activeWoForReport, setActiveWoForReport] = useState<any>(null);
+  const [reportForm, setReportForm] = useState({
+    diagnosis: '',
+    action: '',
+    techNotes: '',
+    beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+    afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80'
+  });
+
+  const [showOnSiteRequestModal, setShowOnSiteRequestModal] = useState(false);
+  const [onSiteRequestText, setOnSiteRequestText] = useState('Pengecekan unit AC & Jadwalkan Teknisi Servis');
+  const [additionalServiceType, setAdditionalServiceType] = useState('Pengecekan Unit AC');
+
+  const isWashingSpecialist = activeTech?.roleType?.includes('Cuci') || activeTech?.specialty === 'cuci';
+
+  // Compute 7-day week (Senin to Minggu) for a given weekOffset
+  const getWeekDays = (offset = 0) => {
+    // Reference base date from system today
+    const [y, m, d] = currentToday.split('-').map(Number);
+    const baseDate = new Date(y, m - 1, d);
+    const dayOfWeek = baseDate.getDay(); // 0 is Sunday
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(baseDate);
+    monday.setDate(baseDate.getDate() + diffToMonday + (offset * 7));
+
+    const dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+    const dayNamesShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    const days = [];
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${yyyy}-${mm}-${dd}`;
+
+      const dayJobs = assignedJobs.filter((w: any) => w.scheduleDate === dateStr);
+      const dayCompleted = dayJobs.filter((w: any) => w.status === 'Selesai');
+      const dayPending = dayJobs.filter((w: any) => w.status !== 'Selesai');
+
+      days.push({
+        dateObj: d,
+        dateStr,
+        dayName: dayNames[i],
+        dayShort: dayNamesShort[i],
+        dayNum: d.getDate(),
+        monthShort: d.toLocaleDateString('id-ID', { month: 'short' }),
+        fullDateLabel: `${dayNames[i]}, ${d.getDate()} ${d.toLocaleDateString('id-ID', { month: 'short' })} ${yyyy}`,
+        isToday: dateStr === currentToday,
+        isSelected: dateStr === selectedDateStr,
+        jobs: dayJobs,
+        total: dayJobs.length,
+        completed: dayCompleted.length,
+        pending: dayPending.length
+      });
+    }
+
+    const first = days[0];
+    const last = days[6];
+    const rangeLabel = `${first.dayNum} ${first.monthShort} - ${last.dayNum} ${last.monthShort} ${last.dateObj.getFullYear()}`;
+    const relativeLabel = offset === 0 ? 'Minggu Ini' : offset === -1 ? 'Minggu Lalu' : offset === 1 ? 'Minggu Depan' : `${Math.abs(offset)} Minggu ${offset > 0 ? 'Mendatang' : 'Lalu'}`;
+
+    return { days, rangeLabel, relativeLabel };
+  };
+
+  const weekData = getWeekDays(weekOffset);
+  const weekDateStrs = weekData.days.map(d => d.dateStr);
+  const weeklyAssignedJobs = assignedJobs.filter((w: any) => weekDateStrs.includes(w.scheduleDate));
+  const weeklyCompletedJobs = weeklyAssignedJobs.filter((w: any) => w.status === 'Selesai');
+  const weeklyPendingJobs = weeklyAssignedJobs.filter((w: any) => w.status !== 'Selesai');
+  const weeklyTotalEarnings = weeklyCompletedJobs.reduce((sum: number, w: any) => sum + (w.totalCost || w.serviceFee || 0), 0);
+  const weeklyUnitsCompleted = weeklyCompletedJobs.length;
+  const weeklyRatedJobs = weeklyCompletedJobs.filter((w: any) => w.rating && w.rating > 0);
+  const weeklyAvgRating = weeklyRatedJobs.length > 0 
+    ? (weeklyRatedJobs.reduce((sum: number, w: any) => sum + w.rating, 0) / weeklyRatedJobs.length).toFixed(1)
+    : '5.0';
+  const weeklyCompletionRate = weeklyAssignedJobs.length > 0 
+    ? Math.round((weeklyCompletedJobs.length / weeklyAssignedJobs.length) * 100) 
+    : 0;
+
+  // Selected Date Jobs (for focused day view)
+  const selectedDateJobs = assignedJobs.filter((w: any) => w.scheduleDate === selectedDateStr);
+  const pendingSelectedJobs = selectedDateJobs.filter((w: any) => w.status !== 'Selesai');
+  const completedSelectedJobs = selectedDateJobs.filter((w: any) => w.status === 'Selesai');
+
+  const handleNextStatus = (wo: any) => {
+    if (wo.scheduleDate > currentToday) {
+      showToast(`Pekerjaan ini terjadwal pada ${wo.scheduleDate}. Anda belum dapat mengonfirmasi atau memulai pekerjaan sebelum tanggal tersebut tiba!`, 'error');
+      return;
+    }
+
+    let nextStatus = '';
+    const current = wo.status;
+
+    if (current === 'Terjadwal') nextStatus = 'Konfirmasi';
+    else if (current === 'Konfirmasi') nextStatus = 'Dalam perjalanan';
+    else if (current === 'Dalam perjalanan' || current === 'Disetujui Pelanggan') nextStatus = 'Sedang dikerjakan';
+    else if (current === 'Sedang dikerjakan') {
+      setActiveWoForReport(wo);
+      setReportForm({
+        diagnosis: wo.diagnosis || 'Pengecekan di lokasi & pencucian rutin.',
+        action: wo.action || 'Pencucian indoor & outdoor jet cleaner selesai.',
+        techNotes: wo.techNotes || 'AC kembali bersih dan dingin.',
+        beforePhoto: wo.beforePhoto || 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+        afterPhoto: wo.afterPhoto || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80'
+      });
+      setShowReportModal(true);
+      return;
+    }
+    else return;
+
+    setWorkOrders(workOrders.map(w => {
+      if (w.id === wo.id) {
+        return {
+          ...w,
+          status: nextStatus,
+          statusHistory: [...(w.statusHistory || []), { status: nextStatus, time: new Date().toLocaleString() }]
+        };
+      }
+      return w;
+    }));
+    showToast(`Status WO ${wo.id} diperbarui ke: ${nextStatus}`);
+  };
+
+  const handleOpenOnSiteRequest = (wo) => {
+    if (wo.scheduleDate > todayStr) {
+      showToast(`Pekerjaan ini terjadwal pada ${wo.scheduleDate}. Belum dapat melakukan permintaan tindakan on-site sebelum hari H!`, 'error');
+      return;
+    }
+    setActiveWoForReport(wo);
+    setOnSiteRequestText(isWashingSpecialist ? 'Pengecekan unit AC & Jadwalkan Teknisi Servis' : 'Flushing & tambah oli Kompresor R32 & Isi Freon R32 Baru');
+    setAdditionalServiceType(isWashingSpecialist ? 'Pengecekan Unit AC' : 'Perbaikan / Repair (On-Site Check)');
+    setShowOnSiteRequestModal(true);
+  };
+
+  const handleSubmitOnSiteRequest = (e) => {
+    e.preventDefault();
+    if (!activeWoForReport) return;
+
+    setWorkOrders(workOrders.map(w => {
+      if (w.id === activeWoForReport.id) {
+        return {
+          ...w,
+          status: 'Menunggu Persetujuan Pelanggan',
+          onSiteRequestNotes: `${onSiteRequestText} [Tambahan Layanan: ${additionalServiceType}]`,
+          onSiteRequestRead: false,
+          adminApprovedForTech: false,
+          statusHistory: [...(w.statusHistory || []), { status: 'Menunggu Persetujuan Pelanggan', time: new Date().toLocaleString() }]
+        };
+      }
+      return w;
+    }));
+
+    setShowOnSiteRequestModal(false);
+    showToast('Permintaan tindakan on-site & jenis layanan tambahan berhasil dikirim ke Admin!');
+  };
+
+  const handleSaveReportAndComplete = (e: any) => {
+    e.preventDefault();
+    if (!activeWoForReport) return;
+
+    const updatedWoItem = {
+      ...activeWoForReport,
+      status: 'Selesai',
+      diagnosis: reportForm.diagnosis,
+      action: reportForm.action,
+      techNotes: reportForm.techNotes,
+      beforePhoto: reportForm.beforePhoto,
+      afterPhoto: reportForm.afterPhoto,
+      statusHistory: [...(activeWoForReport.statusHistory || []), { status: 'Selesai', time: new Date().toLocaleString() }]
+    };
+
+    const updatedWos = workOrders.map((w: any) => {
+      if (w.id === activeWoForReport.id) {
+        return updatedWoItem;
+      }
+      return w;
+    });
+    setWorkOrders(updatedWos);
+    try {
+      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
+    } catch (err) {}
+
+    // Synchronize or create official invoice immediately!
+    const effectiveInvs = syncInvoiceForCompletedWo(updatedWoItem, invoices, currentToday);
+    if (setInvoices) {
+      setInvoices(effectiveInvs);
+    }
+    try {
+      localStorage.setItem('coolpro_invoices', JSON.stringify(effectiveInvs));
+    } catch (err) {}
+
+    // Synchronize and finalize unit status in customer's unit database
+    if (setUnits && (activeWoForReport.unitId || activeWoForReport.units?.length > 0)) {
+      setUnits((prevUnits: any[]) => {
+        const updatedUnits = prevUnits.map((u: any) => {
+          const isTarget = u.id === activeWoForReport.unitId || activeWoForReport.units?.some((item: any) => item.unitId === u.id);
+          if (isTarget) {
+            return {
+              ...u,
+              status: 'Aktif (Terpasang & Selesai Dikerjakan)',
+              warrantyStatus: 'Aktif',
+              installDate: activeWoForReport.scheduleDate || currentToday,
+              notes: u.notes
+                ? `${u.notes} | Selesai dikerjakan teknisi ${activeTech?.name || 'Coolpro'}`
+                : `Pemasangan unit baru selesai dikerjakan teknisi ${activeTech?.name || 'Coolpro'}. Garansi aktif.`
+            };
+          }
+          return u;
+        });
+        try {
+          localStorage.setItem('coolpro_units', JSON.stringify(updatedUnits));
+        } catch (err) {}
+        return updatedUnits;
+      });
+    }
+
+    const invId = `INV-2026-${activeWoForReport.id.replace('WO-', '')}`;
+    setShowReportModal(false);
+    showToast(`Pekerjaan ${activeWoForReport.id} selesai! Invoice resmi ${invId} otomatis diterbitkan dan tersimpan.`);
+  };
+
+  const getNextActionLabel = (status) => {
+    switch (status) {
+      case 'Terjadwal': return '1. Konfirmasi';
+      case 'Konfirmasi': return '2. Mulai Perjalanan';
+      case 'Dalam perjalanan': return '3. Mulai Pengerjaan';
+      case 'Disetujui Pelanggan': return '3. Mulai Pengerjaan';
+      case 'Sedang dikerjakan': return '4. Selesai & Buat Laporan Akhir';
+      default: return '4. Selesai & Buat Laporan Akhir';
+    }
+  };
+
+  const getNextActionColor = (status) => {
+    switch (status) {
+      case 'Terjadwal': return 'bg-cyan-600 hover:bg-cyan-700 text-white';
+      case 'Konfirmasi': return 'bg-blue-600 hover:bg-blue-700 text-white';
+      case 'Dalam perjalanan': return 'bg-amber-600 hover:bg-amber-700 text-white';
+      case 'Disetujui Pelanggan': return 'bg-amber-600 hover:bg-amber-700 text-white';
+      case 'Sedang dikerjakan': return 'bg-emerald-600 hover:bg-emerald-700 text-white';
+      default: return 'bg-emerald-600 hover:bg-emerald-700 text-white';
+    }
+  };
+
+  return (
+    <div className="space-y-5 max-w-2xl mx-auto pb-20">
+      {/* 1. Header Profil Teknisi */}
+      <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-lg space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            {companySettings?.logoUrl && (
+              <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 p-1 flex items-center justify-center shrink-0 shadow-inner">
+                <img src={companySettings.logoUrl} alt="Logo" className="max-h-full max-w-full object-contain rounded" />
+              </div>
+            )}
+            <div>
+              <span className="text-xs text-cyan-400 font-bold uppercase tracking-wider flex items-center space-x-1">
+                <span>Dashboard Teknisi Lapangan</span>
+                <span className="bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full text-[10px]">HP Mobile</span>
+              </span>
+              <h3 className="text-xl font-black">{activeTech?.name}</h3>
+              <span className="inline-block mt-0.5 px-2.5 py-0.5 bg-cyan-500 text-slate-950 font-bold text-[10px] rounded-full">
+                {activeTech?.roleType || activeTech?.specialty}
+              </span>
+            </div>
+          </div>
+          <select 
+            value={selectedTechMobile} 
+            onChange={e => setSelectedTechMobile(e.target.value)} 
+            className="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-cyan-500 cursor-pointer"
+          >
+            {technicians.filter(t => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair').map(t => (
+              <option key={t.id} value={t.id}>{t.name} ({t.roleType || t.specialty})</option>
+            ))}
+          </select>
+        </div>
+
+        {/* MODE TABS (Hari Ini / Grid Perminggu / Riwayat Minggu Ini) */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/70 rounded-xl border border-slate-800 text-xs">
+          <button
+            onClick={() => setViewMode('today')}
+            className={`py-2 px-2 rounded-lg font-bold flex flex-col items-center justify-center transition-all cursor-pointer ${
+              viewMode === 'today'
+                ? 'bg-cyan-500 text-slate-950 shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <div className="flex items-center space-x-1">
+              <Calendar className="w-3.5 h-3.5"/>
+              <span>Tugas Harian</span>
+            </div>
+            <span className="text-[10px] opacity-80 mt-0.5">Focus Hari Ini</span>
+          </button>
+
+          <button
+            onClick={() => setViewMode('weekly_grid')}
+            className={`py-2 px-2 rounded-lg font-bold flex flex-col items-center justify-center transition-all cursor-pointer ${
+              viewMode === 'weekly_grid'
+                ? 'bg-cyan-500 text-slate-950 shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <div className="flex items-center space-x-1">
+              <Grid className="w-3.5 h-3.5"/>
+              <span>Grid Perminggu</span>
+            </div>
+            <span className="text-[10px] opacity-80 mt-0.5">{weeklyAssignedJobs.length} Tugas</span>
+          </button>
+
+          <button
+            onClick={() => setViewMode('weekly_history')}
+            className={`py-2 px-2 rounded-lg font-bold flex flex-col items-center justify-center transition-all cursor-pointer ${
+              viewMode === 'weekly_history'
+                ? 'bg-emerald-500 text-slate-950 shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <div className="flex items-center space-x-1">
+              <TrendingUp className="w-3.5 h-3.5"/>
+              <span>Riwayat Minggu</span>
+            </div>
+            <span className="text-[10px] opacity-80 mt-0.5">{weeklyCompletedJobs.length} Selesai</span>
+          </button>
+        </div>
+
+        {/* Quick Weekly KPI Bar */}
+        <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800 text-center">
+          <div className="bg-slate-800/80 p-2 rounded-xl">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Minggu Ini</p>
+            <p className="text-lg font-black text-cyan-400">{weeklyAssignedJobs.length} Tugas</p>
+          </div>
+          <div className="bg-slate-800/80 p-2 rounded-xl">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Selesai</p>
+            <p className="text-lg font-black text-emerald-400">{weeklyCompletedJobs.length} WO</p>
+          </div>
+          <div className="bg-slate-800/80 p-2 rounded-xl">
+            <p className="text-[10px] text-slate-400 uppercase font-bold">Rating Teknisi</p>
+            <p className="text-lg font-black text-amber-400 flex items-center justify-center space-x-0.5">
+              <span>{weeklyAvgRating}</span>
+              <Star className="w-3.5 h-3.5 fill-amber-400"/>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. KONTROL TANGGAL & PILIHAN RIWAYAT MINGGU INI */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        {/* Navigasi Minggu & Label Range */}
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <button
+            onClick={() => setWeekOffset(prev => prev - 1)}
+            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs flex items-center space-x-1 transition-all cursor-pointer"
+            title="Lihat Minggu Sebelumnya"
+          >
+            <ChevronLeft className="w-4 h-4"/>
+            <span className="hidden sm:inline">Minggu Lalu</span>
+          </button>
+
+          <div className="text-center">
+            <div className="flex items-center justify-center space-x-1.5">
+              <CalendarDays className="w-4 h-4 text-cyan-600"/>
+              <span className="font-black text-slate-900 text-sm">{weekData.rangeLabel}</span>
+            </div>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${weekOffset === 0 ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-600'}`}>
+              {weekData.relativeLabel}
+            </span>
+          </div>
+
+          <div className="flex items-center space-x-1">
+            {weekOffset !== 0 && (
+              <button
+                onClick={() => { setWeekOffset(0); setSelectedDateStr(todayStr); }}
+                className="px-2 py-1 bg-cyan-50 text-cyan-700 hover:bg-cyan-100 rounded-lg font-bold text-[10px] transition-all cursor-pointer"
+                title="Kembali ke Minggu Ini"
+              >
+                Minggu Ini
+              </button>
+            )}
+            <button
+              onClick={() => setWeekOffset(prev => prev + 1)}
+              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs flex items-center space-x-1 transition-all cursor-pointer"
+              title="Lihat Minggu Berikutnya"
+            >
+              <span className="hidden sm:inline">Minggu Depan</span>
+              <ChevronRight className="w-4 h-4"/>
+            </button>
+          </div>
+        </div>
+
+        {/* 7-DAY STRIP (Senin - Minggu) */}
+        <div className="grid grid-cols-7 gap-1">
+          {weekData.days.map((item, idx) => (
+            <button
+              key={idx}
+              onClick={() => {
+                setSelectedDateStr(item.dateStr);
+                if (viewMode === 'weekly_history') setViewMode('today');
+              }}
+              className={`p-2 rounded-xl text-center border transition-all cursor-pointer relative ${
+                item.isSelected && viewMode === 'today'
+                  ? 'bg-cyan-600 text-white border-cyan-600 shadow-md ring-2 ring-cyan-400/40'
+                  : item.isToday
+                    ? 'bg-cyan-50/80 border-cyan-400 text-slate-900 hover:bg-cyan-100/50'
+                    : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+              }`}
+            >
+              {item.isToday && (
+                <span className={`absolute -top-1 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase px-1 rounded-full ${
+                  item.isSelected && viewMode === 'today' ? 'bg-amber-400 text-slate-950' : 'bg-cyan-500 text-slate-950'
+                }`}>
+                  Hari Ini
+                </span>
+              )}
+              <p className={`text-[10px] uppercase font-bold ${
+                item.isSelected && viewMode === 'today' ? 'text-cyan-100' : 'text-slate-500'
+              }`}>
+                {item.dayShort}
+              </p>
+              <p className={`text-sm font-black my-0.5 ${
+                item.isSelected && viewMode === 'today' ? 'text-white' : item.isToday ? 'text-cyan-700 font-extrabold' : 'text-slate-800'
+              }`}>
+                {item.dayNum}
+              </p>
+              <div className="mt-0.5 flex flex-col items-center">
+                <span className={`text-[9px] px-1 py-0.2 rounded-full font-bold ${
+                  item.isSelected && viewMode === 'today'
+                    ? 'bg-cyan-800 text-white'
+                    : item.total > 0
+                      ? (item.completed === item.total ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')
+                      : 'bg-slate-200 text-slate-500'
+                }`}>
+                  {item.total > 0 ? `${item.completed}/${item.total}` : '0'}
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Pilihan Cepat: BUKA RIWAYAT MINGGU INI & GRID */}
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <button
+            onClick={() => {
+              setViewMode('weekly_history');
+            }}
+            className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer shadow-sm ${
+              viewMode === 'weekly_history'
+                ? 'bg-emerald-600 text-white ring-2 ring-emerald-400/40'
+                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4"/>
+            <span>Pilihan: Buka Riwayat Minggu Ini ({weeklyCompletedJobs.length} Selesai)</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setViewMode('weekly_grid');
+            }}
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm ${
+              viewMode === 'weekly_grid'
+                ? 'bg-cyan-600 text-white ring-2 ring-cyan-400/40'
+                : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200'
+            }`}
+          >
+            <Grid className="w-4 h-4"/>
+            <span>Grid Perminggu</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* 3. TAMPILAN VIEW: A. GRID PERMINGGU                            */}
+      {/* ============================================================== */}
+      {viewMode === 'weekly_grid' && (
+        <div className="space-y-4">
+          <div className="bg-gradient-to-r from-cyan-900 to-slate-900 text-white p-4 rounded-2xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center space-x-2">
+                <Grid className="w-5 h-5 text-cyan-400"/>
+                <h4 className="font-bold text-base text-white">Daftar Tugas Terbaru (Grid Perminggu)</h4>
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Sebaran jadwal & pengerjaan 7 hari ({weekData.rangeLabel})
+              </p>
+            </div>
+
+            {/* Filter Status Grid */}
+            <div className="flex items-center space-x-1 bg-slate-800/90 p-1 rounded-xl border border-slate-700 text-xs self-start sm:self-auto">
+              {[
+                { id: 'all', label: `Semua (${weeklyAssignedJobs.length})` },
+                { id: 'pending', label: `Aktif (${weeklyPendingJobs.length})` },
+                { id: 'completed', label: `Selesai (${weeklyCompletedJobs.length})` }
+              ].map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => setGridFilterStatus(f.id)}
+                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                    gridFilterStatus === f.id
+                      ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* GRID TAMPILAN 7 HARI MINGGUAN */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {weekData.days.map((dayItem) => {
+              const dayFilteredJobs = dayItem.jobs.filter(wo => {
+                if (gridFilterStatus === 'completed') return wo.status === 'Selesai';
+                if (gridFilterStatus === 'pending') return wo.status !== 'Selesai';
+                return true;
+              });
+
+              return (
+                <div
+                  key={dayItem.dateStr}
+                  className={`rounded-2xl border-2 transition-all p-4 space-y-3 ${
+                    dayItem.isToday
+                      ? 'bg-cyan-50/20 border-cyan-500 shadow-md ring-2 ring-cyan-400/20'
+                      : dayItem.isSelected
+                        ? 'bg-white border-slate-300 shadow-sm'
+                        : 'bg-white border-slate-200'
+                  }`}
+                >
+                  {/* Header Hari Dalam Grid */}
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <div className="flex items-center space-x-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${
+                        dayItem.isToday ? 'bg-cyan-500 animate-pulse' : dayItem.total > 0 ? (dayItem.completed === dayItem.total ? 'bg-emerald-500' : 'bg-amber-500') : 'bg-slate-300'
+                      }`}></span>
+                      <div>
+                        <h5 className="font-black text-slate-900 text-sm">{dayItem.fullDateLabel}</h5>
+                        {dayItem.isToday && (
+                          <span className="text-[9px] bg-cyan-500 text-slate-950 font-black px-1.5 py-0.2 rounded-full uppercase">
+                            Hari Ini
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center space-x-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        dayItem.total === 0
+                          ? 'bg-slate-100 text-slate-500'
+                          : dayItem.completed === dayItem.total
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {dayItem.total} Tugas {dayItem.completed > 0 ? `(${dayItem.completed} Selesai)` : ''}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Daftar Tugas Hari Tersebut */}
+                  {dayFilteredJobs.length === 0 ? (
+                    <div className="p-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                      {dayItem.total === 0 ? 'Tidak ada jadwal pengerjaan' : 'Tidak ada tugas yang cocok dengan filter'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {dayFilteredJobs.map(wo => {
+                        const cust = customers.find(c => c.id === wo.customerId);
+                        const unit = units.find(u => u.id === wo.unitId);
+                        const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+                        const isDone = wo.status === 'Selesai';
+                        const isWorking = wo.status === 'Sedang dikerjakan';
+
+                        return (
+                          <div
+                            key={wo.id}
+                            className={`p-3 rounded-xl border text-xs space-y-2 transition-all ${
+                              isDone
+                                ? 'bg-emerald-50/40 border-emerald-200'
+                                : isWorking
+                                  ? 'bg-amber-50/60 border-amber-300 ring-1 ring-amber-400'
+                                  : 'bg-slate-50/70 border-slate-200 hover:border-cyan-300'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-1">
+                              <div>
+                                <span className="font-mono text-[10px] font-bold text-slate-500">{wo.id}</span>
+                                <h6 className="font-bold text-slate-900 text-xs">{jobTypesStr}</h6>
+                                <p className="text-[11px] text-cyan-800 font-bold flex items-center space-x-1 mt-0.5">
+                                  <Clock className="w-3 h-3 text-cyan-600"/>
+                                  <span>{wo.startTime} - {wo.endTime} WIB</span>
+                                </p>
+                              </div>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                isDone
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : isWorking
+                                    ? 'bg-amber-500 text-slate-950 animate-pulse'
+                                    : wo.status === 'Dalam perjalanan'
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : 'bg-slate-200 text-slate-700'
+                              }`}>
+                                {isDone ? '✓ Selesai' : wo.status}
+                              </span>
+                            </div>
+
+                            <div className="text-[11px] text-slate-600 space-y-0.5 pt-1 border-t border-slate-200/60">
+                              <p className="font-semibold text-slate-900 flex items-center space-x-1">
+                                <Users className="w-3 h-3 text-slate-400"/>
+                                <span>{cust?.name} ({cust?.district})</span>
+                              </p>
+                              <p className="text-slate-500">
+                                Unit: <b>{unit?.brand} {unit?.pk}</b> — {unit?.location}
+                              </p>
+                            </div>
+
+                            {/* Tombol Aksi Langsung dari Grid */}
+                            <div className="pt-1.5 flex items-center justify-between gap-2 border-t border-slate-200/60">
+                              <a
+                                href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC.`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] flex items-center space-x-1 shadow-sm"
+                              >
+                                <Phone className="w-3 h-3"/>
+                                <span>WA</span>
+                              </a>
+
+                              <button
+                                onClick={() => {
+                                  setSelectedDateStr(wo.scheduleDate);
+                                  setViewMode('today');
+                                }}
+                                className={`px-2.5 py-1 rounded-lg font-bold text-[10px] flex items-center space-x-1 transition-all cursor-pointer ${
+                                  isDone
+                                    ? 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                                    : 'bg-cyan-600 hover:bg-cyan-700 text-white shadow-sm'
+                                }`}
+                              >
+                                <span>{isDone ? 'Lihat Bukti Selesai' : 'Buka & Kerjakan'}</span>
+                                <ChevronRight className="w-3 h-3"/>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <TrendingUp className="w-5 h-5 text-emerald-700"/>
+              <div>
+                <p className="text-xs font-bold text-emerald-950">Ingin melihat rincian riwayat yang sudah selesai?</p>
+                <p className="text-[11px] text-emerald-700">Tersedia foto sebelum/sesudah, diagnosis, serta rating kepuasan customer.</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setViewMode('weekly_history')}
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition-all cursor-pointer shrink-0"
+            >
+              Buka Riwayat Minggu Ini
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 3. TAMPILAN VIEW: B. RIWAYAT DALAM MINGGU                     */}
+      {/* ============================================================== */}
+      {viewMode === 'weekly_history' && (
+        <div className="space-y-4">
+          {/* Header Riwayat Mingguan */}
+          <div className="bg-gradient-to-r from-emerald-900 to-slate-900 text-white p-5 rounded-2xl shadow-lg space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-xs text-emerald-400 font-bold uppercase tracking-wider flex items-center space-x-1">
+                  <Award className="w-4 h-4"/>
+                  <span>Riwayat Dalam Minggu Ini ({weekData.rangeLabel})</span>
+                </span>
+                <h3 className="text-xl font-black mt-0.5">Rekapitulasi Kinerja Teknisi</h3>
+                <p className="text-xs text-slate-300">
+                  Daftar seluruh pekerjaan yang telah diselesaikan oleh <b>{activeTech?.name}</b> pada minggu ini.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setShowWeeklyPrintModal(true)}
+                className="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs flex items-center space-x-1.5 shadow-md self-start sm:self-auto transition-all cursor-pointer"
+              >
+                <Printer className="w-4 h-4"/>
+                <span>Cetak / Bagikan Rekap</span>
+              </button>
+            </div>
+
+            {/* 4 Kartu KPI Riwayat Mingguan */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-emerald-800/60">
+              <div className="bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+                <p className="text-[10px] text-slate-400 uppercase font-bold">Tugas Selesai</p>
+                <p className="text-lg font-black text-emerald-400 mt-0.5">
+                  {weeklyCompletedJobs.length} <span className="text-xs font-normal text-slate-400">/ {weeklyAssignedJobs.length}</span>
+                </p>
+                <span className="text-[9px] text-emerald-300 font-bold">{weeklyCompletionRate}% Berhasil</span>
+              </div>
+
+              <div className="bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+                <p className="text-[10px] text-slate-400 uppercase font-bold">Unit AC Selesai</p>
+                <p className="text-lg font-black text-cyan-400 mt-0.5">{weeklyUnitsCompleted} Unit</p>
+                <span className="text-[9px] text-cyan-300 font-bold">Cuci & Servis</span>
+              </div>
+
+              <div className="bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+                <p className="text-[10px] text-slate-400 uppercase font-bold">Total Nilai WO</p>
+                <p className="text-sm font-black text-amber-400 mt-1">{formatIDR(weeklyTotalEarnings)}</p>
+                <span className="text-[9px] text-amber-300 font-bold">Invoice Terbit</span>
+              </div>
+
+              <div className="bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+                <p className="text-[10px] text-slate-400 uppercase font-bold">Rating Customer</p>
+                <p className="text-lg font-black text-amber-300 mt-0.5 flex items-center space-x-1">
+                  <span>{weeklyAvgRating}</span>
+                  <Star className="w-4 h-4 fill-amber-300"/>
+                </p>
+                <span className="text-[9px] text-slate-300 font-bold">{weeklyRatedJobs.length} Ulasan</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Distribusi Harian Minggu Ini */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+            <h5 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 uppercase tracking-wider text-slate-500">
+              <Calendar className="w-3.5 h-3.5 text-cyan-600"/>
+              <span>Distribusi Pengerjaan Harian (Senin s/d Minggu)</span>
+            </h5>
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {weekData.days.map((d, i) => (
+                <div
+                  key={i}
+                  className={`p-2 rounded-xl border text-xs ${
+                    d.completed > 0
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-bold'
+                      : d.total > 0
+                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-400'
+                  }`}
+                >
+                  <p className="text-[10px] text-slate-500">{d.dayShort}</p>
+                  <p className="text-xs font-black">{d.dayNum}</p>
+                  <span className={`text-[9px] block mt-0.5 rounded px-1 font-bold ${
+                    d.completed > 0 ? 'bg-emerald-200 text-emerald-900' : d.total > 0 ? 'bg-amber-200 text-amber-900' : 'text-slate-400'
+                  }`}>
+                    {d.completed > 0 ? `✓ ${d.completed}` : d.total > 0 ? `${d.total} WO` : '-'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Filter Tab Riwayat */}
+          <div className="flex items-center justify-between">
+            <h4 className="font-black text-slate-900 text-base">
+              Daftar Riwayat Selesai ({weeklyCompletedJobs.length})
+            </h4>
+
+            <div className="flex items-center space-x-1 text-xs bg-slate-100 p-1 rounded-xl">
+              <button
+                onClick={() => setHistoryFilterStatus('all')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                  historyFilterStatus === 'all' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Semua ({weeklyCompletedJobs.length})
+              </button>
+              <button
+                onClick={() => setHistoryFilterStatus('with_photos')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                  historyFilterStatus === 'with_photos' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Ada Foto
+              </button>
+              <button
+                onClick={() => setHistoryFilterStatus('top_rated')}
+                className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
+                  historyFilterStatus === 'top_rated' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                5 Bintang ★
+              </button>
+            </div>
+          </div>
+
+          {/* List Kartu Riwayat Selesai */}
+          {weeklyCompletedJobs.length === 0 ? (
+            <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <CheckCircle2 className="w-12 h-12 text-slate-300 mx-auto"/>
+              <p className="text-slate-800 font-bold text-base">
+                Belum ada tugas yang selesai pada rentang {weekData.rangeLabel}.
+              </p>
+              <p className="text-slate-500 text-xs max-w-md mx-auto">
+                Silakan buka tab "Tugas Harian" atau "Grid Perminggu" untuk memulai pengerjaan tugas terjadwal.
+              </p>
+              <button
+                onClick={() => setViewMode('today')}
+                className="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
+              >
+                Buka Tugas Hari Ini
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {weeklyCompletedJobs
+                .filter(wo => {
+                  if (historyFilterStatus === 'with_photos') return wo.beforePhoto || wo.afterPhoto;
+                  if (historyFilterStatus === 'top_rated') return wo.rating === 5;
+                  return true;
+                })
+                .map(wo => {
+                  const cust = customers.find(c => c.id === wo.customerId);
+                  const unit = units.find(u => u.id === wo.unitId);
+                  const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+
+                  return (
+                    <div key={wo.id} className="bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-sm space-y-4 relative overflow-hidden">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-lg border border-emerald-300">
+                              {wo.id}
+                            </span>
+                            <span className="text-xs text-slate-500 font-bold">
+                              {wo.scheduleDate} • {wo.startTime} - {wo.endTime} WIB
+                            </span>
+                          </div>
+                          <h4 className="font-black text-slate-900 text-base mt-1">{jobTypesStr}</h4>
+                        </div>
+
+                        <div className="text-right">
+                          <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 block">
+                            Biaya: {formatIDR(wo.totalCost)}
+                          </span>
+                          <span className="text-[10px] text-slate-400 mt-0.5 block">Invoice Fisik Terbit</span>
+                        </div>
+                      </div>
+
+                      {/* Detail Pelanggan & Lokasi */}
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <p className="font-bold text-slate-900 text-sm flex items-center space-x-1">
+                            <Users className="w-3.5 h-3.5 text-slate-500"/>
+                            <span>{cust?.name}</span>
+                          </p>
+                          <a
+                            href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20terima%20kasih%20telah%20menggunakan%20jasa%20Coolpro%20AC.`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-700 font-bold hover:underline flex items-center space-x-1"
+                          >
+                            <Phone className="w-3 h-3"/>
+                            <span>Chat Pelanggan ({cust?.phone})</span>
+                          </a>
+                        </div>
+                        <p className="text-slate-600 flex items-start space-x-1">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"/>
+                          <span>{cust?.address}, {cust?.district}</span>
+                        </p>
+                        <p className="text-slate-700 font-medium pt-1 border-t border-slate-200/80">
+                          Unit AC: <b>{unit?.brand} ({unit?.pk})</b> — {unit?.location} {unit?.serialNo ? `[SN: ${unit.serialNo}]` : ''}
+                        </p>
+                      </div>
+
+                      {/* Hasil Diagnosis & Tindakan Teknisi */}
+                      <div className="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200 text-xs space-y-2">
+                        <div>
+                          <p className="font-bold text-emerald-950 flex items-center space-x-1">
+                            <Wrench className="w-3.5 h-3.5 text-emerald-700"/>
+                            <span>Hasil Diagnosis & Pemeriksaan Teknisi:</span>
+                          </p>
+                          <p className="text-emerald-900 mt-0.5 pl-4">{wo.diagnosis || 'Pemeriksaan standar selesai di lokasi.'}</p>
+                        </div>
+
+                        <div className="pt-1.5 border-t border-emerald-200/80">
+                          <p className="font-bold text-emerald-950 flex items-center space-x-1">
+                            <CheckSquare className="w-3.5 h-3.5 text-emerald-700"/>
+                            <span>Tindakan & Catatan Pengerjaan:</span>
+                          </p>
+                          <p className="text-emerald-900 mt-0.5 pl-4">{wo.action || wo.techNotes || 'Pencucian & pengujian selesai tanpa kendala.'}</p>
+                        </div>
+
+                        {/* Foto Dokumentasi Sebelum / Sesudah */}
+                        <div className="pt-2 border-t border-emerald-200/80 grid grid-cols-2 gap-3">
+                          <div>
+                            <p className="text-[10px] font-bold text-slate-600 mb-1 flex items-center space-x-1">
+                              <Camera className="w-3 h-3 text-slate-400"/>
+                              <span>Foto Sebelum (Before):</span>
+                            </p>
+                            {wo.beforePhoto ? (
+                              <div
+                                onClick={() => setZoomPhoto({ url: wo.beforePhoto, title: `Foto Sebelum - ${wo.id}` })}
+                                className="relative rounded-lg overflow-hidden border border-slate-300 group cursor-pointer"
+                              >
+                                <img src={wo.beforePhoto} alt="Before" className="w-full h-24 object-cover group-hover:scale-105 transition-transform"/>
+                                <span className="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[9px] px-1.5 py-0.5 rounded font-bold flex items-center space-x-0.5">
+                                  <Eye className="w-2.5 h-2.5"/>
+                                  <span>Perbesar</span>
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="h-20 bg-slate-100 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 italic">
+                                Tidak ada foto
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-bold text-slate-600 mb-1 flex items-center space-x-1">
+                              <Camera className="w-3 h-3 text-slate-400"/>
+                              <span>Foto Sesudah (After):</span>
+                            </p>
+                            {wo.afterPhoto ? (
+                              <div
+                                onClick={() => setZoomPhoto({ url: wo.afterPhoto, title: `Foto Sesudah - ${wo.id}` })}
+                                className="relative rounded-lg overflow-hidden border border-slate-300 group cursor-pointer"
+                              >
+                                <img src={wo.afterPhoto} alt="After" className="w-full h-24 object-cover group-hover:scale-105 transition-transform"/>
+                                <span className="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[9px] px-1.5 py-0.5 rounded font-bold flex items-center space-x-0.5">
+                                  <Eye className="w-2.5 h-2.5"/>
+                                  <span>Perbesar</span>
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="h-20 bg-slate-100 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 italic">
+                                Tidak ada foto
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Ulasan & Rating Customer */}
+                      {wo.rating > 0 && (
+                        <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200 text-xs flex items-start space-x-2.5">
+                          <div className="flex text-amber-500 shrink-0 mt-0.5">
+                            {[...Array(5)].map((_, i) => (
+                              <Star key={i} className={`w-3.5 h-3.5 ${i < wo.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}`}/>
+                            ))}
+                          </div>
+                          <div>
+                            <p className="font-bold text-amber-950">Review Kepuasan Pelanggan:</p>
+                            <p className="italic text-amber-900 mt-0.5">"{wo.customerReview || 'Pelayanan memuaskan dan AC kembali dingin.'}"</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 3. TAMPILAN VIEW: C. TUGAS HARIAN / PER TANGGAL (WORKFLOW)     */}
+      {/* ============================================================== */}
+      {viewMode === 'today' && (
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h4 className="font-black text-slate-900 text-base">Daftar Tugas ({selectedDateStr})</h4>
+              <p className="text-xs text-slate-500">
+                Pengerjaan langsung dengan 4 tahapan SOP teknisi Coolpro AC.
+              </p>
+            </div>
+            <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2.5 py-1 rounded-lg border border-cyan-200">
+              {selectedDateStr === todayStr ? 'Hari Ini' : selectedDateStr > todayStr ? 'Mendatang' : 'Riwayat Lalu'}
+            </span>
+          </div>
+
+          {selectedDateJobs.length === 0 ? (
+            <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <CheckCircle2 className="w-12 h-12 text-slate-300 mx-auto"/>
+              <p className="text-slate-800 font-bold text-base">
+                Tidak ada jadwal kunjungan pada tanggal {selectedDateStr}.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  onClick={() => setSelectedDateStr(todayStr)}
+                  className="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
+                >
+                  Kembali ke Hari Ini ({todayStr})
+                </button>
+                <button
+                  onClick={() => setViewMode('weekly_grid')}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 cursor-pointer"
+                >
+                  Lihat Grid Perminggu
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Tugas Aktif / Pending */}
+              {pendingSelectedJobs.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold text-amber-700 uppercase tracking-wider flex items-center space-x-1">
+                    <Clock className="w-3.5 h-3.5"/>
+                    <span>Pekerjaan Aktif ({pendingSelectedJobs.length})</span>
+                  </p>
+
+                  {pendingSelectedJobs.map(wo => {
+                    const cust = customers.find(c => c.id === wo.customerId);
+                    const unit = units.find(u => u.id === wo.unitId);
+                    const isWaitingApproval = wo.status === 'Menunggu Persetujuan Pelanggan';
+                    const isApproved = wo.status === 'Disetujui Pelanggan';
+                    const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+                    const isFutureJob = wo.scheduleDate > todayStr;
+
+                    return (
+                      <div key={wo.id} className={`bg-white rounded-2xl border-2 p-5 shadow-md space-y-4 relative overflow-hidden ${isWaitingApproval ? 'border-amber-400 bg-amber-50/20' : isApproved ? 'border-emerald-500 bg-emerald-50/10' : 'border-slate-200'} ${isFutureJob ? 'opacity-80 bg-slate-50' : ''}`}>
+                        <div className={`absolute top-0 right-0 font-bold text-[10px] px-3 py-1 rounded-bl-xl uppercase tracking-wider ${isWaitingApproval ? 'bg-amber-500 text-slate-950 animate-pulse' : isApproved ? 'bg-emerald-600 text-white font-bold' : isFutureJob ? 'bg-slate-400 text-white' : 'bg-slate-900 text-white'}`}>
+                          {isFutureJob ? `Terjadwal (${wo.scheduleDate})` : wo.status}
+                        </div>
+
+                        <div className="pr-20">
+                          <span className="text-xs font-mono font-bold text-cyan-700">{wo.id}</span>
+                          <h4 className="font-bold text-slate-900 text-base">{jobTypesStr}</h4>
+                          <p className="text-xs text-slate-500 mt-0.5">Jam Kunjungan: <b className="text-slate-800">{wo.startTime} - {wo.endTime} WIB</b></p>
+                        </div>
+
+                        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                          <p className="font-bold text-slate-900 text-sm flex items-center space-x-1">
+                            <Users className="w-3.5 h-3.5 text-slate-500"/>
+                            <span>{cust?.name}</span>
+                          </p>
+                          <p className="text-slate-600 flex items-start space-x-1">
+                            <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"/>
+                            <span>{cust?.address}, {cust?.district}</span>
+                          </p>
+                          <div className="pt-2 flex flex-wrap gap-2">
+                            <a href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC%20siap%20menuju%20lokasi.`} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm">
+                              <Phone className="w-3.5 h-3.5"/>
+                              <span>WhatsApp Pelanggan</span>
+                            </a>
+                            {cust?.mapLink && (
+                              <a href={cust.mapLink} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm">
+                                <MapPin className="w-3.5 h-3.5"/>
+                                <span>Buka Maps</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200 text-xs space-y-1">
+                          <p className="font-bold text-blue-900">Unit AC: {unit?.brand} ({unit?.pk}) — {unit?.location}</p>
+                          <p className="text-blue-800"><b>Keluhan Pelanggan:</b> {wo.complaint || 'Pemeriksaan / Perawatan berkala standar.'}</p>
+                          {wo.diagnosis && <p className="text-blue-700 pt-1 border-t border-blue-200"><b>Diagnosis Awal:</b> {wo.diagnosis}</p>}
+                          
+                          {wo.onSiteRequestNotes && (
+                            <div className={`mt-2 p-3 rounded-lg border text-xs ${wo.adminApprovedForTech ? 'bg-emerald-100 border-emerald-300 text-emerald-900 font-bold' : 'bg-amber-100 border-amber-300 text-amber-900'}`}>
+                              <p className="font-bold">Permintaan Tindakan On-Site:</p>
+                              <p className="italic">{wo.onSiteRequestNotes}</p>
+                              <p className="mt-1">
+                                {wo.adminApprovedForTech ? '✓ Disetujui Admin! Silakan klik Mulai Pengerjaan.' : '⏳ Menunggu persetujuan admin & pelanggan...'}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        {isFutureJob && (
+                          <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 text-xs text-rose-800 font-bold flex items-center space-x-2">
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0"/>
+                            <span>Pekerjaan ini terjadwal pada tanggal {wo.scheduleDate}. Tombol aksi dikunci hingga hari H tiba.</span>
+                          </div>
+                        )}
+
+                        <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <p className="text-[11px] font-bold text-slate-400 uppercase">Tahapan Sistem:</p>
+                            <p className="text-xs font-semibold text-slate-700">Status: <span className="text-cyan-700 font-bold">{wo.status}</span></p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {(wo.status === 'Sedang dikerjakan' || wo.status === 'Disetujui Pelanggan') && (
+                              <button onClick={() => handleOpenOnSiteRequest(wo)} disabled={isFutureJob} className={`px-3 py-2.5 rounded-xl text-xs font-bold shadow-md flex items-center space-x-1.5 ${isFutureJob ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer'}`}>
+                                <Wrench className="w-4 h-4"/>
+                                <span>{isWashingSpecialist ? 'Tambah/Ganti Layanan' : 'Tambah Tindakan On-Site'}</span>
+                              </button>
+                            )}
+                            <button 
+                              onClick={() => {
+                                if (wo.status === 'Sedang dikerjakan') {
+                                  setActiveWoForReport(wo);
+                                  setReportForm({
+                                    diagnosis: wo.diagnosis || 'Pengecekan di lokasi & tindakan on-site selesai.',
+                                    action: wo.action || 'Perbaikan dan pencucian sesuai permintaan.',
+                                    techNotes: wo.techNotes || 'AC berfungsi normal kembali.',
+                                    beforePhoto: wo.beforePhoto || 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
+                                    afterPhoto: wo.afterPhoto || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80'
+                                  });
+                                  setShowReportModal(true);
+                                } else {
+                                  handleNextStatus(wo);
+                                }
+                              }} 
+                              disabled={isFutureJob || isWaitingApproval || (wo.onSiteRequestNotes && !wo.adminApprovedForTech && wo.status !== 'Disetujui Pelanggan')} 
+                              className={`px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-all flex items-center space-x-2 cursor-pointer ${(isFutureJob || isWaitingApproval || (wo.onSiteRequestNotes && !wo.adminApprovedForTech && wo.status !== 'Disetujui Pelanggan')) ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : getNextActionColor(wo.status)}`}
+                            >
+                              <span>{isFutureJob ? 'Terkunci (Bukan Hari Ini)' : isWaitingApproval ? 'Menunggu Persetujuan Pelanggan' : (wo.onSiteRequestNotes && !wo.adminApprovedForTech && wo.status !== 'Disetujui Pelanggan') ? 'Menunggu Persetujuan Admin' : getNextActionLabel(wo.status)}</span>
+                              <ChevronRight className="w-4 h-4"/>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Riwayat Selesai Hari Ini */}
+              {completedSelectedJobs.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center space-x-1">
+                    <CheckCircle2 className="w-3.5 h-3.5"/>
+                    <span>Riwayat Selesai Pada Tanggal Ini ({completedSelectedJobs.length})</span>
+                  </p>
+                  {completedSelectedJobs.map(wo => {
+                    const cust = customers.find(c => c.id === wo.customerId);
+                    const unit = units.find(u => u.id === wo.unitId);
+                    const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+                    return (
+                      <div key={wo.id} className="bg-slate-50 rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <span className="text-xs font-mono font-bold text-emerald-700">{wo.id} — SELESAI</span>
+                            <h4 className="font-bold text-slate-900 text-base">{jobTypesStr}</h4>
+                          </div>
+                          <span className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full font-bold">Selesai</span>
+                        </div>
+                        <p className="text-xs text-slate-600">Pelanggan: <b>{cust?.name}</b> ({cust?.address})</p>
+                        <p className="text-xs text-slate-500">Unit: {unit?.brand} ({unit?.location}) — Total Tagihan: <b className="text-emerald-700">{formatIDR(wo.totalCost)}</b></p>
+                        <div className="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 text-xs space-y-1.5">
+                          <p className="font-bold text-emerald-900">Hasil Diagnosis & Pemeriksaan On-Site:</p>
+                          <p className="text-emerald-800">{wo.diagnosis || 'Pemeriksaan standar selesai.'}</p>
+                          <p className="font-bold text-emerald-900 pt-1 border-t border-emerald-200">Catatan Pengerjaan & Tindakan:</p>
+                          <p className="text-emerald-800">{wo.action || wo.techNotes || 'Pekerjaan selesai dengan baik tanpa kendala.'}</p>
+
+                          <div className="pt-2 border-t border-emerald-200 grid grid-cols-2 gap-3">
+                            <div>
+                              <p className="text-[10px] font-bold text-slate-500 mb-1">Foto Sebelum:</p>
+                              {wo.beforePhoto ? (
+                                <img 
+                                  src={wo.beforePhoto} 
+                                  alt="Before" 
+                                  onClick={() => setZoomPhoto({ url: wo.beforePhoto, title: `Foto Sebelum - ${wo.id}` })}
+                                  className="w-full h-24 object-cover rounded-lg border cursor-pointer hover:opacity-90 transition-opacity"
+                                />
+                              ) : (
+                                <div className="text-[10px] text-slate-400 italic">Tidak ada foto</div>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-bold text-slate-500 mb-1">Foto Sesudah:</p>
+                              {wo.afterPhoto ? (
+                                <img 
+                                  src={wo.afterPhoto} 
+                                  alt="After" 
+                                  onClick={() => setZoomPhoto({ url: wo.afterPhoto, title: `Foto Sesudah - ${wo.id}` })}
+                                  className="w-full h-24 object-cover rounded-lg border cursor-pointer hover:opacity-90 transition-opacity"
+                                />
+                              ) : (
+                                <div className="text-[10px] text-slate-400 italic">Tidak ada foto</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="pt-2 border-t border-emerald-100 flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-200 flex items-center space-x-1">
+                            <FileText className="w-3 h-3 text-emerald-600"/>
+                            <span>Invoice Fisik: {`INV-2026-${wo.id.replace('WO-', '')}`}</span>
+                          </span>
+                          <span className="text-[11px] text-emerald-700 font-bold flex items-center space-x-1">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600"/>
+                            <span>Tersimpan di Sistem</span>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 4. MODAL: PERMINTAAN ON-SITE                                   */}
+      {/* ============================================================== */}
+      {showOnSiteRequestModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSubmitOnSiteRequest} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <h3 className="font-black text-slate-900 text-base">{isWashingSpecialist ? 'Tambah / Ganti Layanan' : 'Permintaan Tindakan & Layanan Tambahan'}</h3>
+              <button type="button" onClick={() => setShowOnSiteRequestModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-600">
+                {isWashingSpecialist 
+                  ? 'Sebagai Teknisi Spesialis Cuci, Anda dapat memilih pengecekan atau menjadwalkan teknisi servis lanjutan untuk dilaporkan ke admin.' 
+                  : 'Beritahu Admin mengenai temuan kerusakan dan tindakan on-site serta pilih jenis layanan tambahan.'}
+              </p>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Pilih Jenis Layanan / Pengecekan</label>
+                <select value={additionalServiceType} onChange={e => setAdditionalServiceType(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                  {isWashingSpecialist ? (
+                    <>
+                      <option value="Pengecekan Unit AC">Pengecekan Unit AC (Rp 100.000)</option>
+                      <option value="Jadwalkan Teknisi Servis Lanjutan">Jadwalkan Teknisi Servis Lanjutan (Rp 250.000)</option>
+                    </>
+                  ) : (
+                    serviceTypes.map(s => <option key={s.id} value={s.name}>{s.name} ({formatIDR(s.defaultFee)})</option>)
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Tindakan & Keterangan *</label>
+                <textarea rows={4} required value={onSiteRequestText} onChange={e => setOnSiteRequestText(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Keterangan pengecekan atau penjadwalan..."></textarea>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowOnSiteRequestModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">Kirim Permintaan ke Admin</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 5. MODAL: LAPORAN AKHIR & PENYELESAIAN TUGAS                    */}
+      {/* ============================================================== */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveReportAndComplete} className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div>
+                <span className="text-xs font-mono font-bold text-cyan-700">{activeWoForReport?.id}</span>
+                <h3 className="font-black text-slate-900 text-lg">Laporan Akhir Pengerjaan (Teknisi)</h3>
+              </div>
+              <button type="button" onClick={() => setShowReportModal(false)} className="text-slate-400 hover:text-slate-600"><XCircle className="w-6 h-6"/></button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Hasil Diagnosis & Pemeriksaan Lapangan *</label>
+                <textarea rows={2} required value={reportForm.diagnosis} onChange={e => setReportForm({...reportForm, diagnosis: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Hasil pemeriksaan & temuan kerusakan di lokasi..."></textarea>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Tindakan Perbaikan yang Dilakukan *</label>
+                <textarea rows={2} required value={reportForm.action} onChange={e => setReportForm({...reportForm, action: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Tindakan perbaikan atau pencucian..."></textarea>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Catatan Akhir Teknisi *</label>
+                <textarea rows={2} required value={reportForm.techNotes} onChange={e => setReportForm({...reportForm, techNotes: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" placeholder="Kondisi unit AC setelah selesai pengerjaan..."></textarea>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">URL Foto Sebelum (Before)</label>
+                  <input type="text" value={reportForm.beforePhoto} onChange={e => setReportForm({...reportForm, beforePhoto: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs"/>
+                  {reportForm.beforePhoto && <img src={reportForm.beforePhoto} alt="Preview Before" className="mt-2 w-full h-20 object-cover rounded-lg border"/>}
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">URL Foto Sesudah (After)</label>
+                  <input type="text" value={reportForm.afterPhoto} onChange={e => setReportForm({...reportForm, afterPhoto: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs"/>
+                  {reportForm.afterPhoto && <img src={reportForm.afterPhoto} alt="Preview After" className="mt-2 w-full h-20 object-cover rounded-lg border"/>}
+                </div>
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end space-x-2">
+              <button type="button" onClick={() => setShowReportModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer">Batal</button>
+              <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">Simpan Laporan & Selesaikan Tugas</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 6. MODAL: ZOOM FOTO SEBELUM / SESUDAH                          */}
+      {/* ============================================================== */}
+      {zoomPhoto && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={() => setZoomPhoto(null)}>
+          <div className="bg-slate-900 rounded-3xl max-w-lg w-full p-4 space-y-3 shadow-2xl border border-slate-700" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center text-white pb-2 border-b border-slate-800">
+              <span className="font-bold text-sm text-cyan-400">{zoomPhoto.title}</span>
+              <button onClick={() => setZoomPhoto(null)} className="text-slate-400 hover:text-white cursor-pointer">
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+            <div className="rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center">
+              <img src={zoomPhoto.url} alt="Zoom" className="max-h-[70vh] w-auto object-contain"/>
+            </div>
+            <div className="text-center pt-1">
+              <button onClick={() => setZoomPhoto(null)} className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl cursor-pointer">
+                Tutup Preview
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 7. MODAL: CETAK / BAGIKAN REKAP RIWAYAT MINGGUAN               */}
+      {/* ============================================================== */}
+      {showWeeklyPrintModal && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-200">
+              <div className="flex items-center space-x-2">
+                <Printer className="w-5 h-5 text-emerald-600"/>
+                <h3 className="font-black text-slate-900 text-base">Rekap Riwayat Kerja Mingguan</h3>
+              </div>
+              <button onClick={() => setShowWeeklyPrintModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <XCircle className="w-6 h-6"/>
+              </button>
+            </div>
+
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-black text-slate-900 text-sm">{companySettings.name}</h4>
+                  <p className="text-slate-500 text-[11px]">Teknisi: <b>{activeTech?.name}</b> ({activeTech?.roleType})</p>
+                </div>
+                <div className="text-right">
+                  <span className="font-bold text-slate-700 block">Periode:</span>
+                  <span className="font-mono text-cyan-800 font-bold">{weekData.rangeLabel}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 p-2.5 bg-white rounded-xl border border-slate-200 text-center font-bold">
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase">Selesai</span>
+                  <span className="text-emerald-700 text-sm font-black">{weeklyCompletedJobs.length} Tugas</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase">Unit AC</span>
+                  <span className="text-cyan-700 text-sm font-black">{weeklyUnitsCompleted} Unit</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 block uppercase">Nilai WO</span>
+                  <span className="text-slate-900 text-xs font-black">{formatIDR(weeklyTotalEarnings)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <p className="font-bold text-slate-800">Daftar WO Selesai ({weeklyCompletedJobs.length}):</p>
+                {weeklyCompletedJobs.map((w, idx) => {
+                  const cust = customers.find(c => c.id === w.customerId);
+                  return (
+                    <div key={w.id} className="p-2 bg-white rounded-lg border border-slate-200 text-[11px] flex justify-between items-center">
+                      <div>
+                        <span className="font-mono font-bold text-slate-700">{idx + 1}. {w.id} ({w.scheduleDate})</span>
+                        <p className="text-slate-600 font-medium">{cust?.name} • {w.jobTypes ? w.jobTypes.join(', ') : w.jobType}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-bold text-emerald-700">{formatIDR(w.totalCost)}</span>
+                        <span className="text-[9px] block text-slate-400">{w.rating > 0 ? `${w.rating}★ Rating` : 'Selesai'}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setShowWeeklyPrintModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.print();
+                  setShowWeeklyPrintModal(false);
+                }}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4"/>
+                <span>Cetak Lembar Rekap</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 17. HELPER MOBILE VIEW (Dedicated Field Assistant Interface)
+// ==========================================
+function HelperMobileView({ technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }: any) {
+  const activeHelper = technicians.find((t: any) => t.id === selectedHelperMobile) || technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') || technicians[0];
+  const assignedJobs = workOrders.filter((w: any) => w.helperId === activeHelper?.id);
+  
+  const currentToday = todayStr || '2026-10-25';
+  const [selectedDateStr, setSelectedDateStr] = useState(currentToday);
+  const [checklist, setChecklist] = useState<any>({});
+
+  useEffect(() => {
+    if (todayStr) {
+      setSelectedDateStr(todayStr);
+    }
+  }, [todayStr]);
+
+  const toggleChecklistItem = (woId: string, itemKey: string) => {
+    setChecklist((prev: any) => ({
+      ...prev,
+      [woId]: {
+        ...(prev[woId] || {}),
+        [itemKey]: !(prev[woId]?.[itemKey])
+      }
+    }));
+  };
+
+  const helperChecklistItems = [
+    { key: 'jet_cleaner', label: 'Jet Cleaner & Selang High Pressure' },
+    { key: 'cover_ac', label: 'Plastik Cover / Terpal Corong Cuci AC' },
+    { key: 'ladder', label: 'Tangga Lipat Aluminium' },
+    { key: 'manifold', label: 'Manifold Gauge Freon R32 / R410A' },
+    { key: 'bucket_drain', label: 'Ember Penampung & Selang Pembuangan' },
+    { key: 'towels', label: 'Lap Microfiber Kering & Kanebo Bersih' },
+    { key: 'ppe', label: 'APD (Sarung Tangan, Masker, Sepatu Karet)' }
+  ];
+
+  const [y, m, d] = currentToday.split('-').map(Number);
+  const todayDateObj = new Date(y, m - 1, d);
+  const weekDays = [];
+  for (let i = -3; i <= 3; i++) {
+    const dayDate = new Date(todayDateObj);
+    dayDate.setDate(todayDateObj.getDate() + i);
+    const yyyy = dayDate.getFullYear();
+    const mm = String(dayDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(dayDate.getDate()).padStart(2, '0');
+    const dStr = `${yyyy}-${mm}-${dd}`;
+    const count = assignedJobs.filter((w: any) => w.scheduleDate === dStr).length;
+    const completedCount = assignedJobs.filter((w: any) => w.scheduleDate === dStr && w.status === 'Selesai').length;
+    weekDays.push({
+      dateStr: dStr,
+      dayName: dayDate.toLocaleDateString('id-ID', { weekday: 'short' }),
+      dayNum: dayDate.getDate(),
+      fullDateLabel: dayDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+      isToday: dStr === currentToday,
+      isSelected: dStr === selectedDateStr,
+      total: count,
+      completed: completedCount
+    });
+  }
+
+  const selectedDateJobs = assignedJobs.filter(w => w.scheduleDate === selectedDateStr);
+
+  return (
+    <div className="space-y-6 max-w-xl mx-auto pb-16">
+      {/* Helper Profile Card */}
+      <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-lg space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            {companySettings?.logoUrl && (
+              <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 p-1 flex items-center justify-center shrink-0 shadow-inner">
+                <img src={companySettings.logoUrl} alt="Logo" className="max-h-full max-w-full object-contain rounded" />
+              </div>
+            )}
+            <div>
+              <span className="text-xs text-amber-400 font-bold uppercase tracking-wider">Dashboard Helper Lapangan</span>
+              <h3 className="text-xl font-black">{activeHelper?.name}</h3>
+              <span className="inline-block mt-1 px-2.5 py-0.5 bg-amber-500 text-slate-950 font-bold text-[10px] rounded-full">
+                Jabatan: Helper / Asisten Teknisi Pendingin
+              </span>
+            </div>
+          </div>
+          <select
+            value={selectedHelperMobile}
+            onChange={e => setSelectedHelperMobile(e.target.value)}
+            className="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-amber-500"
+          >
+            {technicians.filter(t => t.roleType?.includes('Helper') || t.specialty === 'helper').map(t => (
+              <option key={t.id} value={t.id}>{t.name} (Helper)</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="bg-amber-950/50 border border-amber-800/60 p-3.5 rounded-xl flex items-center justify-between">
+          <div className="flex items-center space-x-2.5">
+            <div className="bg-amber-500 p-2 rounded-lg text-slate-950 font-bold">
+              <UserCheck className="w-4 h-4"/>
+            </div>
+            <div>
+              <p className="text-[10px] text-amber-300 uppercase font-bold tracking-wider">Total Penugasan Helper</p>
+              <p className="text-sm font-black text-white">{assignedJobs.length} Pekerjaan Terjadwal</p>
+            </div>
+          </div>
+          <span className="text-[10px] bg-amber-500 text-slate-950 font-bold px-2.5 py-1 rounded-full">Aktif Lapangan</span>
+        </div>
+      </div>
+
+      {/* Week Calendar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div className="flex justify-between items-center">
+          <h4 className="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
+            <Calendar className="w-4 h-4 text-amber-600"/>
+            <span>Pilih Jadwal Pendampingan (1 Minggu)</span>
+          </h4>
+          <span className="text-xs text-amber-700 font-bold">Pilih hari</span>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5 pt-1">
+          {weekDays.map((item, idx) => (
+            <button
+              key={idx}
+              onClick={() => setSelectedDateStr(item.dateStr)}
+              className={`p-2 rounded-xl text-center border transition-all cursor-pointer ${
+                item.isSelected
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-md ring-2 ring-amber-400/30'
+                  : item.isToday
+                  ? 'bg-amber-50 border-amber-400'
+                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <p className={`text-[10px] uppercase font-bold ${item.isSelected ? 'text-amber-100' : 'text-slate-500'}`}>{item.dayName}</p>
+              <p className={`text-sm font-black my-0.5 ${item.isSelected ? 'text-white' : item.isToday ? 'text-amber-700' : 'text-slate-800'}`}>{item.dayNum}</p>
+              <div className="mt-1 flex flex-col items-center">
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                  item.isSelected
+                    ? 'bg-amber-800 text-white'
+                    : item.total > 0
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {item.total} job
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Assigned Jobs List for Helper */}
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <h4 className="font-bold text-slate-900 text-base">Tugas Pendampingan ({selectedDateStr})</h4>
+          <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+            {selectedDateJobs.length} Tugas Helper
+          </span>
+        </div>
+
+        {selectedDateJobs.length === 0 ? (
+          <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-sm space-y-2">
+            <UserCheck className="w-12 h-12 text-slate-300 mx-auto"/>
+            <p className="text-slate-800 font-bold text-base">Tidak ada penugasan pendampingan untuk Anda pada tanggal ini.</p>
+            <p className="text-slate-500 text-xs">Pilih tanggal lain di atas atau hubungi Admin operasional jika ada penugasan baru.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {selectedDateJobs.map(wo => {
+              const cust = customers.find(c => c.id === wo.customerId);
+              const unit = units.find(u => u.id === wo.unitId);
+              const leadTech = technicians.find(t => t.id === wo.technicianId);
+              const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+              const woChecklist = checklist[wo.id] || {};
+
+              return (
+                <div key={wo.id} className="bg-white rounded-2xl border-2 border-amber-200 p-5 shadow-md space-y-4">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">{wo.id}</span>
+                      <h4 className="font-bold text-slate-900 text-base mt-1">{jobTypesStr}</h4>
+                      <p className="text-xs text-slate-500">Jadwal: <b className="text-slate-800">{wo.startTime} - {wo.endTime} WIB</b></p>
+                    </div>
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-cyan-100 text-cyan-800">
+                      Status: {wo.status}
+                    </span>
+                  </div>
+
+                  {/* Lead Technician Info */}
+                  <div className="p-3.5 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-xl space-y-2">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-[10px] text-cyan-400 uppercase font-bold tracking-wider">Teknisi Utama yang Didampingi</p>
+                        <p className="font-black text-sm">{leadTech?.name || 'Teknisi Utama'}</p>
+                        <p className="text-[11px] text-slate-300">Spesialisasi: {leadTech?.roleType || leadTech?.specialty}</p>
+                      </div>
+                      {leadTech?.phone && (
+                        <a
+                          href={`https://wa.me/${formatWhatsAppNumber(leadTech.phone)}?text=Halo%20Mas%20${encodeURIComponent(leadTech.name)},%20saya%20${encodeURIComponent(activeHelper.name)}%20(Helper)%20siap%20mendampingi%20untuk%20WO%20${wo.id}.`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center space-x-1 shadow-sm"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Hubungi Teknisi</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Customer & Unit Details */}
+                  <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                    <p className="font-bold text-slate-900 text-sm flex items-center space-x-1">
+                      <Users className="w-3.5 h-3.5 text-slate-500"/>
+                      <span>Pelanggan: {cust?.name}</span>
+                    </p>
+                    <p className="text-slate-600 flex items-start space-x-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"/>
+                      <span>{cust?.address}, {cust?.district}</span>
+                    </p>
+                    <p className="text-slate-600 pt-1 border-t border-slate-200">
+                      Unit AC: <b>{unit?.brand} ({unit?.pk})</b> — Lokasi: <b>{unit?.location}</b>
+                    </p>
+                    <div className="pt-2 flex flex-wrap gap-2">
+                      <a
+                        href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20tim%20teknisi%20dan%20helper%20Coolpro%20AC%20siap%20menuju%20lokasi.`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm"
+                      >
+                        <Phone className="w-3.5 h-3.5"/>
+                        <span>WA Pelanggan</span>
+                      </a>
+                      {cust?.mapLink && (
+                        <a
+                          href={cust.mapLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm"
+                        >
+                          <MapPin className="w-3.5 h-3.5"/>
+                          <span>Buka Maps</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Checklist Peralatan Helper */}
+                  <div className="bg-amber-50/70 p-4 rounded-xl border border-amber-200 text-xs space-y-2.5">
+                    <div className="flex justify-between items-center">
+                      <p className="font-bold text-amber-900 flex items-center space-x-1.5">
+                        <CheckSquare className="w-4 h-4 text-amber-700"/>
+                        <span>Checklist Peralatan & APD Helper:</span>
+                      </p>
+                      <span className="text-[10px] text-amber-800 font-semibold">
+                        {Object.values(woChecklist).filter(Boolean).length} / {helperChecklistItems.length} siap
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {helperChecklistItems.map(item => {
+                        const isChecked = !!woChecklist[item.key];
+                        return (
+                          <div
+                            key={item.key}
+                            onClick={() => toggleChecklistItem(wo.id, item.key)}
+                            className={`flex items-center space-x-2 p-2 rounded-lg border cursor-pointer transition-all ${
+                              isChecked
+                                ? 'bg-amber-100/80 border-amber-400 font-bold text-amber-950'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50/50'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {}}
+                              className="rounded text-amber-600 focus:ring-amber-500 w-4 h-4 pointer-events-none"
+                            />
+                            <span className="text-xs">{item.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => showToast(`Helper ${activeHelper.name} telah mengonfirmasi kesiapan peralatan untuk WO ${wo.id}!`)}
+                      className="w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center space-x-1.5 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4"/>
+                      <span>Konfirmasi Kesiapan Pendampingan</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 18. ROLE NORMALIZATION & AUTHENTICATION ENGINE
+// ==========================================
+const getNormalizedRoleFromUser = (user: any): { role: string; defaultTab: string; techId?: string; helperId?: string } => {
+  if (!user) return { role: 'Manager', defaultTab: 'dashboard' };
+  const rType = (user.roleType || user.role || '').toLowerCase();
+  const spec = (user.specialty || '').toLowerCase();
+
+  if (rType.includes('manager') || spec === 'manager') {
+    return { role: 'Manager', defaultTab: 'dashboard' };
+  }
+  if (rType.includes('admin') || rType.includes('karyawan') || spec === 'admin' || spec === 'staff') {
+    return { role: 'Admin', defaultTab: 'dashboard' };
+  }
+  if (rType.includes('helper') || spec === 'helper') {
+    return { role: 'Helper', defaultTab: 'helper_mobile', helperId: user.id };
+  }
+  if (rType.includes('teknisi') || spec === 'cuci' || spec === 'repair') {
+    return { role: 'Teknisi', defaultTab: 'tech_mobile', techId: user.id };
+  }
+  return { role: 'Manager', defaultTab: 'dashboard' };
+};
+
+const findUserByLoginIdentifier = (identifier: string, techniciansList: any[]) => {
+  const clean = (identifier || '').trim().toLowerCase();
+  if (!clean) return null;
+  return techniciansList.find((t: any) => {
+    const uname = (t.username || '').toLowerCase();
+    const phone = (t.phone || '').replace(/[^0-9]/g, '');
+    const name = (t.name || '').toLowerCase();
+    const cleanId = (t.id || '').toLowerCase();
+
+    if (uname === clean) return true;
+    if (cleanId === clean) return true;
+    if (phone === clean.replace(/[^0-9]/g, '') && phone.length > 5) return true;
+    if (name === clean || name.startsWith(clean)) return true;
+
+    // Aliases for fast user testing
+    if (clean === 'manager' && (t.roleType?.includes('Manager') || t.specialty === 'manager')) return true;
+    if (clean === 'admin' && (t.roleType?.includes('Admin') || t.specialty === 'admin')) return true;
+    if (clean === 'budi' && name.includes('budi')) return true;
+    if (clean === 'agus' && name.includes('agus')) return true;
+    if (clean === 'joko' && name.includes('joko')) return true;
+    if (clean === 'ahmad' && name.includes('ahmad')) return true;
+    if (clean === 'rian' && name.includes('rian')) return true;
+    if (clean === 'dimas' && name.includes('dimas')) return true;
+    if (clean === 'siti' && name.includes('siti')) return true;
+    if (clean === 'dewi' && name.includes('dewi')) return true;
+    return false;
+  });
+};
+
+function LoginScreen({ technicians, onLogin, showToast, todayStr, systemDateInfo, companySettings }: any) {
+  const [activeLoginTab, setActiveLoginTab] = useState<'quick' | 'form'>('quick');
+  const [usernameInput, setUsernameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [loginError, setLoginError] = useState('');
+
+  // Live detection of role while user types
+  const detectedUser = usernameInput.trim() ? findUserByLoginIdentifier(usernameInput, technicians) : null;
+  const detectedNormalized = detectedUser ? getNormalizedRoleFromUser(detectedUser) : null;
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+
+    if (!usernameInput.trim()) {
+      setLoginError('Silakan masukkan Username atau ID Karyawan!');
+      return;
+    }
+    if (!passwordInput) {
+      setLoginError('Silakan masukkan Password akun Anda!');
+      return;
+    }
+
+    const matched = findUserByLoginIdentifier(usernameInput, technicians);
+    if (!matched) {
+      setLoginError('Username atau ID Karyawan tidak ditemukan dalam database staf.');
+      return;
+    }
+
+    // Password validation: match exact password, or allow default credentials for demo convenience
+    const isPwValid = 
+      matched.password === passwordInput || 
+      (matched.roleType?.includes('Manager') && (passwordInput === 'manager123' || passwordInput === 'password123')) ||
+      passwordInput === 'password123';
+
+    if (!isPwValid) {
+      setLoginError('Password yang Anda masukkan salah. Periksa kembali atau gunakan password akun.');
+      return;
+    }
+
+    onLogin(matched);
+  };
+
+  const handleQuickSelect = (tech: any) => {
+    onLogin(tech);
+  };
+
+  // Group quick accounts by role
+  const managerAccount = technicians.find((t: any) => t.roleType?.includes('Manager') || t.specialty === 'manager') || technicians[0];
+  const adminAccount = technicians.find((t: any) => t.roleType?.includes('Admin') || t.specialty === 'admin') || technicians[1];
+  const techCuciAccount = technicians.find((t: any) => t.specialty === 'cuci' || t.roleType?.includes('Cuci')) || technicians[0];
+  const techRepairAccount = technicians.find((t: any) => t.specialty === 'repair' || t.roleType?.includes('Repair')) || technicians[3];
+  const helperAccount = technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') || technicians[4];
+
+  const quickRolesList = [
+    {
+      user: managerAccount,
+      roleBadge: 'Manager',
+      badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+      iconColor: 'bg-purple-600',
+      title: 'Manager / Direktur',
+      desc: 'Hak akses penuh seluruh modul sistem, analitik keuangan, operasional, & pengaturan master.'
+    },
+    {
+      user: adminAccount,
+      roleBadge: 'Admin Operasional',
+      badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+      iconColor: 'bg-blue-600',
+      title: 'Admin Operasional & CS',
+      desc: 'Kelola Work Order, terbitkan Invoice A5 & SPK resmi, kelola pelanggan, stok sparepart & kupon promo.'
+    },
+    {
+      user: techCuciAccount,
+      roleBadge: 'Teknisi Lapangan',
+      badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+      iconColor: 'bg-cyan-600',
+      title: 'Teknisi Spesialis Cuci AC',
+      desc: 'Tampilan mobile HP teknisi: alur cuci berkala, foto sebelum/sesudah, dan checklist cuci.'
+    },
+    {
+      user: techRepairAccount,
+      roleBadge: 'Teknisi Lapangan',
+      badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+      iconColor: 'bg-rose-600',
+      title: 'Teknisi Spesialis Repair',
+      desc: 'Tampilan mobile HP teknisi: diagnosa kerusakan berat, penggantian suku cadang, bongkar pasang & freon.'
+    },
+    {
+      user: helperAccount,
+      roleBadge: 'Helper Lapangan',
+      badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+      iconColor: 'bg-amber-600',
+      title: 'Helper / Asisten Teknisi',
+      desc: 'Tampilan mobile HP helper: checklist peralatan, persiapan unit tangga/jet cleaner, dan asistensi teknisi.'
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between font-sans selection:bg-cyan-500 selection:text-slate-950 relative overflow-hidden">
+      {/* Background Glow Accents */}
+      <div className="absolute top-0 left-1/4 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      {/* Top Header Bar */}
+      <header className="p-4 sm:p-6 border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md flex items-center justify-between z-10">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 text-white font-black">
+            <Wrench className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center space-x-2">
+              <h1 className="font-black text-base sm:text-lg tracking-tight text-white uppercase">
+                {companySettings?.name || 'COOLPRO AC JAKARTA'}
+              </h1>
+              <span className="bg-cyan-500/20 text-cyan-300 text-[10px] font-black px-2 py-0.5 rounded-full border border-cyan-500/30">
+                PRO
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 font-medium">Sistem Informasi Servis AC & Manajemen Lapangan</p>
+          </div>
+        </div>
+
+        {/* Realtime Clock Badge */}
+        <div className="hidden sm:flex items-center space-x-2 text-xs bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+          <Clock className="w-3.5 h-3.5 text-cyan-400" />
+          <span className="font-bold text-slate-300">{todayStr}</span>
+          <span>•</span>
+          <LiveClockTime isRealtime={systemDateInfo?.isRealtime ?? true} staticTime={systemDateInfo?.timeStr || '09:00:00'} className="font-mono font-bold text-cyan-300" />
+        </div>
+      </header>
+
+      {/* Main Login Card Container */}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 z-10">
+        <div className="w-full max-w-2xl bg-slate-900/90 border border-slate-800 shadow-2xl rounded-3xl p-5 sm:p-8 space-y-6 backdrop-blur-xl">
+          {/* Header Description */}
+          <div className="text-center space-y-1.5">
+            <div className="inline-flex items-center space-x-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-3 py-1 rounded-full font-bold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Otentikasi & Deteksi Role Otomatis</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Selamat Datang di Portal Coolpro AC
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
+              Silakan login untuk mengakses sistem kerja. Hak akses dan dashboard kerja Anda akan otomatis disesuaikan dengan Role akun yang Anda gunakan.
+            </p>
+          </div>
+
+          {/* Mode Selector Tabs */}
+          <div className="flex bg-slate-950 p-1 rounded-2xl border border-slate-800 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => { setActiveLoginTab('quick'); setLoginError(''); }}
+              className={`flex-1 py-2.5 rounded-xl transition-all flex items-center justify-center space-x-2 cursor-pointer ${
+                activeLoginTab === 'quick'
+                  ? 'bg-cyan-500 text-slate-950 shadow-md font-black'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Masuk Cepat 1-Klik (Pilih Akun Role)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveLoginTab('form'); setLoginError(''); }}
+              className={`flex-1 py-2.5 rounded-xl transition-all flex items-center justify-center space-x-2 cursor-pointer ${
+                activeLoginTab === 'form'
+                  ? 'bg-cyan-500 text-slate-950 shadow-md font-black'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Lock className="w-4 h-4" />
+              <span>Input Username & Password</span>
+            </button>
+          </div>
+
+          {/* TAB 1: QUICK ROLE 1-CLICK LOGIN */}
+          {activeLoginTab === 'quick' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Pilih akun staf untuk masuk langsung sesuai role:</span>
+                <span className="font-mono text-cyan-400 font-bold">{quickRolesList.length} Role Tersedia</span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+                {quickRolesList.map((item, idx) => {
+                  const u = item.user;
+                  if (!u) return null;
+                  return (
+                    <button
+                      key={u.id || idx}
+                      type="button"
+                      onClick={() => handleQuickSelect(u)}
+                      className="text-left bg-slate-850 hover:bg-slate-800/90 border border-slate-800 hover:border-cyan-500/50 p-3.5 rounded-2xl transition-all duration-150 group cursor-pointer flex items-center justify-between gap-3 shadow-xs"
+                    >
+                      <div className="flex items-center space-x-3.5 min-w-0">
+                        <div className={`w-11 h-11 rounded-2xl ${item.iconColor} text-white flex items-center justify-center font-black text-sm shrink-0 shadow-md group-hover:scale-105 transition-transform`}>
+                          {u.name ? u.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('') : 'CP'}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                            <span className="font-bold text-white text-sm group-hover:text-cyan-300 transition-colors">
+                              {u.name}
+                            </span>
+                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${item.badgeColor}`}>
+                              {item.roleBadge}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
+                              {u.username || u.id}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">{item.desc}</p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 flex items-center space-x-1.5 bg-slate-800 group-hover:bg-cyan-500 text-slate-300 group-hover:text-slate-950 px-3 py-1.5 rounded-xl text-xs font-black transition-all">
+                        <span>Masuk</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-[11px] text-slate-400 flex items-center space-x-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  Sistem otomatis mengarahkan ke tampilan yang tepat: <b>Teknisi & Helper</b> langsung ke antarmuka Mobile HP, sedangkan <b>Manager & Admin</b> langsung ke Dashboard & Modul Operasional.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: MANUAL FORM LOGIN */}
+          {activeLoginTab === 'form' && (
+            <form onSubmit={handleFormSubmit} className="space-y-4">
+              {loginError && (
+                <div className="p-3 bg-rose-500/20 border border-rose-500/40 rounded-xl text-rose-300 text-xs flex items-center space-x-2 animate-shake">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              {/* Username Input with Live Detection */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300 block">
+                    Username / ID Karyawan *
+                  </label>
+                  {detectedUser && detectedNormalized && (
+                    <span className="text-[11px] font-bold text-emerald-400 flex items-center space-x-1 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                      <Check className="w-3 h-3 text-emerald-400" />
+                      <span>Terdeteksi: {detectedUser.name} ({detectedNormalized.role})</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="text"
+                    value={usernameInput}
+                    onChange={e => { setUsernameInput(e.target.value); setLoginError(''); }}
+                    placeholder="Contoh: USR10001, USR11223, USR73921, atau ketik manager/admin/budi"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3 py-2.5 text-xs text-white placeholder-slate-500 font-medium focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              {/* Password Input */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300 block">
+                    Password Akun *
+                  </label>
+                  <span className="text-[10px] text-slate-500">
+                    Default demo: <b>password123</b> / <b>manager123</b>
+                  </span>
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                    <Key className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={passwordInput}
+                    onChange={e => { setPasswordInput(e.target.value); setLoginError(''); }}
+                    placeholder="Masukkan password akun Anda"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 font-medium focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-300 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Remember Me Checkbox */}
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center space-x-2 text-xs text-slate-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={e => setRememberMe(e.target.checked)}
+                    className="rounded bg-slate-950 border-slate-700 text-cyan-600 focus:ring-cyan-500"
+                  />
+                  <span>Ingat saya di browser ini (Tetap masuk saat browser ditutup)</span>
+                </label>
+              </div>
+
+              {/* Submit Button */}
+              <button
+                type="submit"
+                className="w-full py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs sm:text-sm rounded-xl shadow-lg shadow-cyan-500/20 flex items-center justify-center space-x-2 transition-all cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Masuk ke Sistem (Baca Hak Akses Role Otomatis)</span>
+              </button>
+
+              {/* Quick Credentials Cheatsheet */}
+              <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-[11px] space-y-1 text-slate-400">
+                <span className="font-bold text-slate-300 block mb-1">Daftar Akun Kredensial Bawaan:</span>
+                <div className="grid grid-cols-2 gap-1 font-mono text-[10.5px]">
+                  <div>• Manager: <b>USR10001</b> (pw: manager123)</div>
+                  <div>• Admin CS: <b>USR11223</b> (pw: password123)</div>
+                  <div>• Teknisi Cuci: <b>USR73921</b> (pw: password123)</div>
+                  <div>• Helper: <b>USR55101</b> (pw: password123)</div>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* Persistent Data Guarantee Badge */}
+          <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="flex items-center space-x-1.5 text-emerald-400">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span><b>Data Tersimpan Permanen:</b> Tidak terhapus saat browser ditutup.</span>
+            </div>
+            <span className="font-mono text-slate-600 hidden sm:inline">Coolpro Engine v2.4</span>
+          </div>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="p-4 text-center text-xs text-slate-600 border-t border-slate-900 bg-slate-950/60 z-10">
+        PT Coolpro Solusi Servisindo • Sistem Informasi Manajemen AC Terpadu
+      </footer>
+    </div>
+  );
+}
+
+// ==========================================
+// MAIN APP COMPONENT
+// ==========================================
+export default function App() {
+  // 1. Persistent Authentication & Role State
+  const [currentUser, setCurrentUser] = useState<any>(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_auth_user');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return null;
+  });
+
+  const initialAuth = currentUser ? getNormalizedRoleFromUser(currentUser) : null;
+  const [role, setRole] = useState(initialAuth?.role || 'Manager');
+  const [activeTab, setActiveTab] = useState(initialAuth?.defaultTab || 'dashboard');
+  const [selectedTechMobile, setSelectedTechMobile] = useState(initialAuth?.techId || 'TECH-01');
+  const [selectedHelperMobile, setSelectedHelperMobile] = useState(initialAuth?.helperId || 'HELP-01');
+  const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
+
+  const [lastSavedTime, setLastSavedTime] = useState<string>(() => {
+    return localStorage.getItem('coolpro_last_saved') || 'Tersimpan Otomatis';
+  });
+
+  const [serviceTypes, setServiceTypes] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_servicetypes');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'SRV', 2, 'coolpro_servicetypes');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_SERVICE_TYPES;
+  });
+
+  const [technicians, setTechnicians] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_technicians');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'TECH', 2, 'coolpro_technicians');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_TECHNICIANS;
+  });
+
+  const [customers, setCustomers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_customers');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'CUST', 3, 'coolpro_customers');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_CUSTOMERS;
+  });
+
+  const [units, setUnits] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_units');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'UNIT', 3, 'coolpro_units');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_UNITS;
+  });
+
+  const [inventory, setInventory] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_inventory');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'PART', 3, 'coolpro_inventory');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_INVENTORY;
+  });
+
+  const [workOrders, setWorkOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_workorders');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'WO', 3, 'coolpro_workorders');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_WORK_ORDERS;
+  });
+
+  const [invoices, setInvoices] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_invoices');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'INV', 3, 'coolpro_invoices');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_INVOICES;
+  });
+
+  const [whatsappTemplates, setWhatsappTemplates] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_whatsapp_templates');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'TMP', 2, 'coolpro_whatsapp_templates');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_WHATSAPP_TEMPLATES;
+  });
+
+  const [companySettings, setCompanySettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (!parsed.bankAccounts || !Array.isArray(parsed.bankAccounts) || parsed.bankAccounts.length === 0) {
+          parsed.bankAccounts = INITIAL_COMPANY_SETTINGS.bankAccounts;
+        } else {
+          parsed.bankAccounts = sanitizeUniqueIds(parsed.bankAccounts, 'BANK', 2);
+        }
+        return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return INITIAL_COMPANY_SETTINGS;
+  });
+
+  const [discounts, setDiscounts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('coolpro_discounts');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'DISC', 3, 'coolpro_discounts');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return INITIAL_DISCOUNTS;
+  });
+
+  // Calendar date tracker: only triggers a root update if the date rolls over at midnight
+  // (Seconds tick locally inside <LiveClockTime /> so the entire app never re-renders every second!)
+  const [todayDateKey, setTodayDateKey] = useState<string>(() => WIB_DATE_FORMATTER.format(new Date()));
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const nextDateKey = WIB_DATE_FORMATTER.format(new Date());
+      setTodayDateKey(prev => (prev === nextDateKey ? prev : nextDateKey));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const systemDateInfo = useMemo(
+    () => getSystemDateTime(companySettings),
+    [companySettings, todayDateKey]
+  );
+  const todayStr = systemDateInfo.dateStr;
+
+  // Keep latest slices in a ref for zero-overhead unload flush & saveAllToStorage
+  const latestDataRef = useRef<any>({});
+  latestDataRef.current = {
+    serviceTypes,
+    technicians,
+    customers,
+    units,
+    inventory,
+    workOrders,
+    invoices,
+    whatsappTemplates,
+    companySettings,
+    discounts
+  };
+
+  // Central persistence function to save all state to localStorage (used on manual save, export, refresh, and tab close)
+  const saveAllToStorage = useCallback((customPayload?: any) => {
+    try {
+      const latest = latestDataRef.current;
+      const srv = customPayload?.serviceTypes ?? latest.serviceTypes;
+      const tch = customPayload?.technicians ?? latest.technicians;
+      const cst = customPayload?.customers ?? latest.customers;
+      const unt = customPayload?.units ?? latest.units;
+      const inv = customPayload?.inventory ?? latest.inventory;
+      const wos = customPayload?.workOrders ?? latest.workOrders;
+      const ivs = customPayload?.invoices ?? latest.invoices;
+      const tpl = customPayload?.whatsappTemplates ?? latest.whatsappTemplates;
+      const set = customPayload?.companySettings ?? latest.companySettings;
+      const dsc = customPayload?.discounts ?? latest.discounts;
+
+      localStorage.setItem('coolpro_servicetypes', JSON.stringify(srv));
+      localStorage.setItem('coolpro_technicians', JSON.stringify(tch));
+      localStorage.setItem('coolpro_customers', JSON.stringify(cst));
+      localStorage.setItem('coolpro_units', JSON.stringify(unt));
+      localStorage.setItem('coolpro_inventory', JSON.stringify(inv));
+      localStorage.setItem('coolpro_workorders', JSON.stringify(wos));
+      localStorage.setItem('coolpro_invoices', JSON.stringify(ivs));
+      localStorage.setItem('coolpro_whatsapp_templates', JSON.stringify(tpl));
+      localStorage.setItem('coolpro_settings', JSON.stringify(set));
+      localStorage.setItem('coolpro_discounts', JSON.stringify(dsc));
+
+      const now = new Date();
+      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
+      setLastSavedTime(timeLabel);
+      localStorage.setItem('coolpro_last_saved', timeLabel);
+      return true;
+    } catch (e) {
+      console.error('Save to localStorage failed:', e);
+      return false;
+    }
+  }, []);
+
+  // Automatically generate & synchronize official invoices whenever Work Orders are completed or updated
+  useEffect(() => {
+    const { updatedInvoices, changed } = syncAllCompletedWoInvoices(workOrders, invoices, todayStr);
+    if (changed) {
+      setInvoices(updatedInvoices);
+      try {
+        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
+      } catch (e) {}
+    }
+  }, [workOrders, todayStr]);
+
+  // Targeted per-slice persistence: only serializes the single collection that changed (no extra root re-renders!)
+  const persistMountedRef = useRef(false);
+  const persistSlice = (key: string, value: any) => {
+    if (!persistMountedRef.current) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      const now = new Date();
+      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
+      localStorage.setItem('coolpro_last_saved', timeLabel);
+    } catch (e) {
+      console.error(`Save ${key} to localStorage failed:`, e);
+    }
+  };
+
+  useEffect(() => { persistSlice('coolpro_servicetypes', serviceTypes); }, [serviceTypes]);
+  useEffect(() => { persistSlice('coolpro_technicians', technicians); }, [technicians]);
+  useEffect(() => { persistSlice('coolpro_customers', customers); }, [customers]);
+  useEffect(() => { persistSlice('coolpro_units', units); }, [units]);
+  useEffect(() => { persistSlice('coolpro_inventory', inventory); }, [inventory]);
+  useEffect(() => { persistSlice('coolpro_workorders', workOrders); }, [workOrders]);
+  useEffect(() => { persistSlice('coolpro_invoices', invoices); }, [invoices]);
+  useEffect(() => { persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates]);
+  useEffect(() => { persistSlice('coolpro_settings', companySettings); }, [companySettings]);
+  useEffect(() => { persistSlice('coolpro_discounts', discounts); }, [discounts]);
+  useEffect(() => { persistMountedRef.current = true; }, []);
+
+  // Synchronous flush before tab close / refresh (attached once, always reads latest ref)
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveAllToStorage();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
+    };
+  }, [saveAllToStorage]);
+
+  const [toast, setToast] = useState<any>(null);
+  const toastTimerRef = useRef<any>(null);
+  const showToast = useCallback((message: string, type = 'success') => {
+    setToast({ message, type });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const handlePerformLogin = (user: any, remember = true) => {
+    const normalized = getNormalizedRoleFromUser(user);
+    setCurrentUser(user);
+    setRole(normalized.role);
+    setActiveTab(normalized.defaultTab);
+    if (normalized.techId) setSelectedTechMobile(normalized.techId);
+    if (normalized.helperId) setSelectedHelperMobile(normalized.helperId);
+    if (remember) {
+      try {
+        localStorage.setItem('coolpro_auth_user', JSON.stringify(user));
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    showToast(`Login berhasil! Selamat datang, ${user.name} (${user.roleType || normalized.role}).`);
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('coolpro_auth_user');
+    } catch (e) {
+      console.warn(e);
+    }
+    setCurrentUser(null);
+    showToast('Anda berhasil keluar dari sesi sistem.');
+  };
+
+  const handleForceSaveDatabase = () => {
+    const ok = saveAllToStorage();
+    if (ok) {
+      showToast('Semua data berhasil disimpan permanen! Data tidak akan hilang saat browser ditutup.');
+    } else {
+      showToast('Gagal menyimpan data ke browser!', 'error');
+    }
+  };
+
+  const handleExportDatabase = () => {
+    try {
+      saveAllToStorage();
+      const backupData = {
+        appName: 'Coolpro AC Jakarta',
+        exportedAt: new Date().toISOString(),
+        version: '1.0',
+        data: {
+          customers,
+          units,
+          workOrders,
+          invoices,
+          inventory,
+          technicians,
+          serviceTypes,
+          whatsappTemplates,
+          companySettings,
+          discounts
+        }
+      };
+      const jsonBlob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(jsonBlob);
+      const downloadLink = document.createElement('a');
+      const datePart = todayStr || new Date().toISOString().split('T')[0];
+      downloadLink.href = url;
+      downloadLink.download = `coolpro_database_backup_${datePart}.json`;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+      URL.revokeObjectURL(url);
+      showToast('Berkas cadangan (backup JSON) berhasil diunduh ke perangkat Anda!');
+    } catch (err) {
+      console.error(err);
+      showToast('Gagal mengekspor data!', 'error');
+    }
+  };
+
+  const handleImportDatabase = (file: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const text = e.target?.result as string;
+        const parsed = JSON.parse(text);
+        const payload = parsed.data || parsed;
+
+        if (Array.isArray(payload.customers)) {
+          const clean = sanitizeUniqueIds(payload.customers, 'CUST', 3, 'coolpro_customers');
+          setCustomers(clean);
+        }
+        if (Array.isArray(payload.units)) {
+          const clean = sanitizeUniqueIds(payload.units, 'UNIT', 3, 'coolpro_units');
+          setUnits(clean);
+        }
+        if (Array.isArray(payload.workOrders)) {
+          const clean = sanitizeUniqueIds(payload.workOrders, 'WO', 3, 'coolpro_workorders');
+          setWorkOrders(clean);
+        }
+        if (Array.isArray(payload.invoices)) {
+          const clean = sanitizeUniqueIds(payload.invoices, 'INV', 3, 'coolpro_invoices');
+          setInvoices(clean);
+        }
+        if (Array.isArray(payload.inventory)) {
+          const clean = sanitizeUniqueIds(payload.inventory, 'PART', 3, 'coolpro_inventory');
+          setInventory(clean);
+        }
+        if (Array.isArray(payload.technicians)) {
+          const clean = sanitizeUniqueIds(payload.technicians, 'TECH', 2, 'coolpro_technicians');
+          setTechnicians(clean);
+        }
+        if (Array.isArray(payload.serviceTypes)) {
+          const clean = sanitizeUniqueIds(payload.serviceTypes, 'SRV', 2, 'coolpro_servicetypes');
+          setServiceTypes(clean);
+        }
+        if (Array.isArray(payload.whatsappTemplates)) {
+          const clean = sanitizeUniqueIds(payload.whatsappTemplates, 'TMP', 2, 'coolpro_whatsapp_templates');
+          setWhatsappTemplates(clean);
+        }
+        if (Array.isArray(payload.discounts)) {
+          const clean = sanitizeUniqueIds(payload.discounts, 'DISC', 3, 'coolpro_discounts');
+          setDiscounts(clean);
+        }
+        if (payload.companySettings && typeof payload.companySettings === 'object') {
+          if (Array.isArray(payload.companySettings.bankAccounts)) {
+            payload.companySettings.bankAccounts = sanitizeUniqueIds(payload.companySettings.bankAccounts, 'BANK', 2);
+          }
+          setCompanySettings(payload.companySettings);
+          localStorage.setItem('coolpro_settings', JSON.stringify(payload.companySettings));
+        }
+
+        const now = new Date();
+        const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
+        setLastSavedTime(timeLabel);
+        localStorage.setItem('coolpro_last_saved', timeLabel);
+        showToast('Data database berhasil dipulihkan secara penuh!');
+      } catch (err) {
+        console.error(err);
+        showToast('Format berkas cadangan JSON tidak valid!', 'error');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefreshData = () => {
+    setIsRefreshing(true);
+
+    try {
+      // 1. Ambil data terbaru dari localStorage agar sinkron antar tab / aksi latar belakang
+      let currentWos = workOrders;
+      const savedWos = localStorage.getItem('coolpro_workorders');
+      if (savedWos) {
+        try {
+          const parsed = JSON.parse(savedWos);
+          if (Array.isArray(parsed)) {
+            currentWos = sanitizeUniqueIds(parsed, 'WO', 3, 'coolpro_workorders');
+            setWorkOrders(currentWos);
+          }
+        } catch (e) {}
+      }
+
+      let currentInvs = invoices;
+      const savedInvs = localStorage.getItem('coolpro_invoices');
+      if (savedInvs) {
+        try {
+          const parsed = JSON.parse(savedInvs);
+          if (Array.isArray(parsed)) {
+            currentInvs = sanitizeUniqueIds(parsed, 'INV', 3, 'coolpro_invoices');
+          }
+        } catch (e) {}
+      }
+
+      // Sinkronkan juga tabel pelanggan, unit, inventaris, layanan, diskon dari storage
+      const savedCust = localStorage.getItem('coolpro_customers');
+      if (savedCust) { try { const p = JSON.parse(savedCust); if (Array.isArray(p)) setCustomers(sanitizeUniqueIds(p, 'CUST', 3, 'coolpro_customers')); } catch (e) {} }
+      const savedUnits = localStorage.getItem('coolpro_units');
+      if (savedUnits) { try { const p = JSON.parse(savedUnits); if (Array.isArray(p)) setUnits(sanitizeUniqueIds(p, 'UNIT', 3, 'coolpro_units')); } catch (e) {} }
+      const savedInv = localStorage.getItem('coolpro_inventory');
+      if (savedInv) { try { const p = JSON.parse(savedInv); if (Array.isArray(p)) setInventory(sanitizeUniqueIds(p, 'PART', 3, 'coolpro_inventory')); } catch (e) {} }
+      const savedSrv = localStorage.getItem('coolpro_servicetypes');
+      if (savedSrv) { try { const p = JSON.parse(savedSrv); if (Array.isArray(p)) setServiceTypes(sanitizeUniqueIds(p, 'SRV', 2, 'coolpro_servicetypes')); } catch (e) {} }
+      const savedDisc = localStorage.getItem('coolpro_discounts');
+      if (savedDisc) { try { const p = JSON.parse(savedDisc); if (Array.isArray(p)) setDiscounts(sanitizeUniqueIds(p, 'DISC', 3, 'coolpro_discounts')); } catch (e) {} }
+      const savedSettings = localStorage.getItem('coolpro_settings');
+      if (savedSettings) {
+        try {
+          const p = JSON.parse(savedSettings);
+          if (p && typeof p === 'object') {
+            if (Array.isArray(p.bankAccounts)) {
+              p.bankAccounts = sanitizeUniqueIds(p.bankAccounts, 'BANK', 2);
+            }
+            setCompanySettings(p);
+          }
+        } catch (e) {}
+      }
+
+      // 2. Jalankan sinkronisasi menyeluruh: buat invoice untuk semua WO Selesai yang belum punya invoice,
+      //    serta perbarui rincian harga, suku cadang & multi-diskon pada invoice
+      const { updatedInvoices } = syncAllCompletedWoInvoices(currentWos, currentInvs, todayStr);
+      setInvoices(updatedInvoices);
+      try {
+        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
+      } catch (e) {}
+
+      // 3. Perbarui catatan waktu penyimpanan
+      const now = new Date();
+      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
+      setLastSavedTime(timeLabel);
+      localStorage.setItem('coolpro_last_saved', timeLabel);
+
+      const completedCount = currentWos.filter((w: any) => w.status === 'Selesai').length;
+      showToast(`Data sistem & invoice berhasil diperbarui! ${updatedInvoices.length} Invoice aktif & ${completedCount} WO selesai tersinkron.`);
+    } catch (err) {
+      console.error('Refresh failed:', err);
+      showToast('Data berhasil disegarkan kembali.');
+    } finally {
+      setTimeout(() => {
+        setIsRefreshing(false);
+      }, 600);
+    }
+  };
+
+  const handleResetDemo = () => {
+    setServiceTypes(INITIAL_SERVICE_TYPES);
+    setTechnicians(INITIAL_TECHNICIANS);
+    setCustomers(INITIAL_CUSTOMERS);
+    setUnits(INITIAL_UNITS);
+    setInventory(INITIAL_INVENTORY);
+    setWorkOrders(INITIAL_WORK_ORDERS);
+    setInvoices(INITIAL_INVOICES);
+    setWhatsappTemplates(INITIAL_WHATSAPP_TEMPLATES);
+    setCompanySettings(INITIAL_COMPANY_SETTINGS);
+    setDiscounts(INITIAL_DISCOUNTS);
+
+    try {
+      localStorage.setItem('coolpro_servicetypes', JSON.stringify(INITIAL_SERVICE_TYPES));
+      localStorage.setItem('coolpro_technicians', JSON.stringify(INITIAL_TECHNICIANS));
+      localStorage.setItem('coolpro_customers', JSON.stringify(INITIAL_CUSTOMERS));
+      localStorage.setItem('coolpro_units', JSON.stringify(INITIAL_UNITS));
+      localStorage.setItem('coolpro_inventory', JSON.stringify(INITIAL_INVENTORY));
+      localStorage.setItem('coolpro_workorders', JSON.stringify(INITIAL_WORK_ORDERS));
+      localStorage.setItem('coolpro_invoices', JSON.stringify(INITIAL_INVOICES));
+      localStorage.setItem('coolpro_whatsapp_templates', JSON.stringify(INITIAL_WHATSAPP_TEMPLATES));
+      localStorage.setItem('coolpro_settings', JSON.stringify(INITIAL_COMPANY_SETTINGS));
+      localStorage.setItem('coolpro_discounts', JSON.stringify(INITIAL_DISCOUNTS));
+      const now = new Date();
+      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
+      setLastSavedTime(timeLabel);
+      localStorage.setItem('coolpro_last_saved', timeLabel);
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Data demo berhasil dipulihkan ke pengaturan awal!');
+  };
+
+  const handleClearAll = () => {
+    setCustomers([]);
+    setUnits([]);
+    setWorkOrders([]);
+    setInvoices([]);
+
+    try {
+      localStorage.setItem('coolpro_customers', JSON.stringify([]));
+      localStorage.setItem('coolpro_units', JSON.stringify([]));
+      localStorage.setItem('coolpro_workorders', JSON.stringify([]));
+      localStorage.setItem('coolpro_invoices', JSON.stringify([]));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Semua data operasional (Pelanggan, Unit AC, WO, Invoice) berhasil dibersihkan.', 'info');
+  };
+
+  const handleClearTransactions = () => {
+    setWorkOrders([]);
+    setInvoices([]);
+
+    try {
+      localStorage.setItem('coolpro_workorders', JSON.stringify([]));
+      localStorage.setItem('coolpro_invoices', JSON.stringify([]));
+    } catch (err) {
+      console.error(err);
+    }
+    showToast('Data transaksi Work Order & Invoice berhasil dikosongkan.', 'info');
+  };
+
+  const checkScheduleConflict = (techId, date, startTime, endTime, excludeWoId = null) => {
+    if (!techId || !date || !startTime || !endTime) return null;
+    for (const wo of workOrders) {
+      if (wo.id === excludeWoId) continue;
+      if (wo.technicianId === techId && wo.scheduleDate === date && ['Terjadwal', 'Konfirmasi', 'Dalam perjalanan', 'Sedang dikerjakan', 'Menunggu Persetujuan Pelanggan', 'Disetujui Pelanggan'].includes(wo.status)) {
+        if (!(endTime <= wo.startTime || startTime >= wo.endTime)) {
+          return wo;
+        }
+      }
+    }
+    return null;
+  };
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-950 font-sans">
+        {toast && (
+          <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-xl text-white font-medium flex items-center space-x-2 transition-all transform animate-bounce ${toast.type === 'error' ? 'bg-rose-600' : toast.type === 'info' ? 'bg-blue-600' : 'bg-emerald-600'}`}>
+            {toast.type === 'error' ? <XCircle className="w-5 h-5"/> : <CheckCircle2 className="w-5 h-5"/>}
+            <span>{toast.message}</span>
+          </div>
+        )}
+        <LoginScreen
+          technicians={technicians}
+          onLogin={handlePerformLogin}
+          showToast={showToast}
+          todayStr={todayStr}
+          systemDateInfo={systemDateInfo}
+          companySettings={companySettings}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-xl text-white font-medium flex items-center space-x-2 transition-all transform animate-bounce ${toast.type === 'error' ? 'bg-rose-600' : toast.type === 'info' ? 'bg-blue-600' : 'bg-emerald-600'}`}>
+          {toast.type === 'error' ? <XCircle className="w-5 h-5"/> : <CheckCircle2 className="w-5 h-5"/>}
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      {/* Switch Account & Role Modal */}
+      {showSwitchAccountModal && (
+        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-cyan-600/20 text-cyan-400 flex items-center justify-center border border-cyan-500/30">
+                  <UserCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-base">Ganti Akun & Alih Role Cepat</h3>
+                  <p className="text-xs text-slate-400">Pilih staf untuk beralih tampilan kerja & hak akses secara instan</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSwitchAccountModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 cursor-pointer"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+              {technicians.map((tech: any) => {
+                const norm = getNormalizedRoleFromUser(tech);
+                const isCurrent = currentUser?.id === tech.id;
+                return (
+                  <button
+                    key={tech.id}
+                    type="button"
+                    onClick={() => {
+                      handlePerformLogin(tech);
+                      setShowSwitchAccountModal(false);
+                    }}
+                    className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between cursor-pointer ${
+                      isCurrent
+                        ? 'bg-cyan-500/10 border-cyan-500/50 ring-1 ring-cyan-500/30'
+                        : 'bg-slate-850 border-slate-800 hover:bg-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 rounded-xl bg-slate-750 text-white font-bold flex items-center justify-center text-xs">
+                        {tech.name ? tech.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('') : 'CP'}
+                      </div>
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-bold text-white text-sm">{tech.name}</span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            norm.role === 'Manager' ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
+                            norm.role === 'Admin' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
+                            norm.role === 'Helper' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+                            'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                          }`}>
+                            {tech.roleType || norm.role}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 font-mono mt-0.5">
+                          ID: {tech.username || tech.id} • Telp: {tech.phone}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      {isCurrent ? (
+                        <span className="text-xs font-bold text-cyan-400 bg-cyan-950 px-2.5 py-1 rounded-lg border border-cyan-500/30">
+                          Sedang Aktif
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 px-2.5 py-1 rounded-lg transition-colors">
+                          Pilih Akun
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-xs text-slate-400">
+              <span className="flex items-center space-x-1 text-emerald-400">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Sesi otomatis tersimpan di LocalStorage</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSwitchAccountModal(false)}
+                className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <header className="bg-slate-900 text-white shadow-md sticky top-0 z-40 flex items-center justify-between px-4 lg:px-8 py-3">
+        <div className="flex items-center space-x-3">
+          {companySettings?.logoUrl ? (
+            <div className="bg-slate-800 p-1 rounded-xl border border-slate-700 shrink-0 flex items-center justify-center w-10 h-10 shadow-inner overflow-hidden">
+              <img
+                src={companySettings.logoUrl}
+                alt={companySettings.name || 'Logo'}
+                className="max-h-full max-w-full object-contain rounded"
+              />
+            </div>
+          ) : (
+            <div className="bg-cyan-500 p-2 rounded-xl text-slate-900 shadow-inner shrink-0">
+              <Wrench className="w-6 h-6 animate-pulse" />
+            </div>
+          )}
+          <div>
+            <h1 className="text-lg lg:text-xl font-bold tracking-tight text-cyan-400">{companySettings.name}</h1>
+            <p className="text-xs text-slate-400">Sistem Manajemen Servis & SPK HVAC Jakarta</p>
+          </div>
+        </div>
+
+        <div className="flex items-center space-x-3">
+          {/* Realtime Live Clock & Timezone Indicator */}
+          <div 
+            onClick={() => { if (role === 'Manager') setActiveTab('settings'); }}
+            className={`flex items-center space-x-2 px-3 py-1.5 rounded-xl border text-xs transition-all ${
+              role === 'Manager' ? 'cursor-pointer hover:opacity-90' : ''
+            } ${
+              systemDateInfo.isRealtime 
+                ? 'bg-slate-800/90 border-slate-700 text-slate-200' 
+                : 'bg-amber-950/70 border-amber-500/60 text-amber-200'
+            }`}
+            title={role === 'Manager' ? 'Klik untuk membuka Pengaturan Tanggal & Jam Sistem' : undefined}
+          >
+            <span className={`w-2 h-2 rounded-full ${systemDateInfo.isRealtime ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-ping'}`}></span>
+            <Clock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <div className="flex items-center space-x-1.5 text-[11px] leading-tight">
+              <span className="font-bold hidden sm:inline">{systemDateInfo.fullDateLabel}</span>
+              <span className="font-bold sm:hidden">{todayStr}</span>
+              <LiveClockTime isRealtime={systemDateInfo.isRealtime} staticTime={systemDateInfo.timeStr} className="font-mono font-bold text-cyan-300" />
+              <span className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase tracking-wide hidden md:inline ${
+                systemDateInfo.isRealtime ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+              }`}>
+                {systemDateInfo.isRealtime ? 'Realtime' : 'Manual'}
+              </span>
+            </div>
+          </div>
+
+          {/* Tombol Refresh Data & Munculkan Invoice Terbaru */}
+          <button
+            type="button"
+            onClick={handleRefreshData}
+            disabled={isRefreshing}
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white rounded-xl text-xs font-bold transition-all shadow-md border border-cyan-400/50 cursor-pointer active:scale-95 disabled:opacity-75"
+            title="Segarkan & Perbarui Data Sistem serta Munculkan Invoice Terbaru Secara Otomatis"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-white shrink-0 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline font-bold">Refresh Data & Invoice</span>
+            <span className="sm:hidden font-bold">Refresh</span>
+          </button>
+
+          {/* Realtime Persistence Status Badge */}
+          <div 
+            onClick={() => { if (role === 'Manager') setActiveTab('settings'); }}
+            className={`hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border text-xs bg-slate-800/90 border-slate-700 text-emerald-400 font-semibold transition-all ${role === 'Manager' ? 'cursor-pointer hover:bg-slate-800 hover:border-emerald-500/40' : ''}`}
+            title="Seluruh data pelanggan, unit AC, WO, dan invoice otomatis tersimpan permanen di perangkat ini (tidak akan hilang saat browser ditutup)"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="text-[11px] font-bold">Data Tersimpan Aman</span>
+          </div>
+
+          {/* Logged in User Profile & Role Info */}
+          <div className="flex items-center space-x-2 bg-slate-800/95 p-1 sm:p-1.5 rounded-2xl border border-slate-700/80">
+            {/* User Avatar & Name */}
+            <div className="flex items-center space-x-2 pl-1 pr-1.5">
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs text-white shrink-0 shadow-sm ${
+                role === 'Manager' ? 'bg-purple-600' :
+                role === 'Admin' ? 'bg-blue-600' :
+                role === 'Helper' ? 'bg-amber-600' : 'bg-cyan-600'
+              }`}>
+                {currentUser?.name ? currentUser.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('') : 'CP'}
+              </div>
+              <div className="hidden xl:block text-left leading-tight">
+                <p className="font-bold text-white text-xs truncate max-w-[130px]">{currentUser?.name || 'Staf Coolpro'}</p>
+                <p className="text-[10px] text-slate-400 font-mono">{currentUser?.username || currentUser?.id}</p>
+              </div>
+            </div>
+
+            {/* Role Badge */}
+            <span className={`text-[10.5px] font-black px-2.5 py-1 rounded-xl border ${
+              role === 'Manager' ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
+              role === 'Admin' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
+              role === 'Helper' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
+              'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+            }`}>
+              {role === 'Teknisi' ? 'Teknisi (HP)' : role === 'Helper' ? 'Helper (HP)' : role}
+            </span>
+
+            {/* Ganti Akun / Role Button */}
+            <button
+              type="button"
+              onClick={() => setShowSwitchAccountModal(true)}
+              className="px-2.5 py-1.5 bg-slate-750 hover:bg-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center space-x-1 cursor-pointer border border-slate-700"
+              title="Ganti Akun atau Alih Role Lain"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Ganti Akun</span>
+            </button>
+
+            {/* Logout Button */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="p-1.5 sm:px-2.5 sm:py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 hover:text-rose-200 border border-rose-500/40 rounded-xl text-xs font-bold transition-all flex items-center space-x-1 cursor-pointer"
+              title="Keluar dari Akun (Logout)"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex-1 flex flex-col lg:flex-row">
+        {role !== 'Teknisi' && role !== 'Helper' && (
+          <aside className="w-full lg:w-64 bg-slate-900 text-slate-300 flex lg:flex-col justify-between p-3 lg:p-4 border-t lg:border-t-0 lg:border-r border-slate-800 overflow-x-auto lg:overflow-x-visible">
+            <nav className="flex lg:flex-col space-x-2 lg:space-x-0 lg:space-y-1.5 w-full">
+              {[
+                { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['Manager', 'Admin'] },
+                { id: 'customers', label: 'Pelanggan & Unit', icon: Users, roles: ['Manager', 'Admin'] },
+                { id: 'services', label: 'Master Jasa Layanan', icon: Briefcase, roles: ['Manager', 'Admin'] },
+                { id: 'reminders', label: 'Pengingat Cuci (3 Bln)', icon: Clock, roles: ['Manager', 'Admin'] },
+                { id: 'whatsapp_templates', label: 'Template WA & Penilaian', icon: MessageSquare, roles: ['Manager', 'Admin'] },
+                { id: 'technicians', label: 'Master Teknisi & Karyawan', icon: UserCheck, roles: ['Manager', 'Admin'] },
+                { id: 'schedule', label: 'Jadwal & Kalender', icon: Calendar, roles: ['Manager', 'Admin'] },
+                { id: 'workorders', label: 'Work Orders (WO)', icon: FileText, roles: ['Manager', 'Admin'] },
+                { id: 'history', label: 'Riwayat Servis & Rating', icon: CheckCircle2, roles: ['Manager', 'Admin'] },
+                { id: 'spk', label: 'Surat Perintah Kerja (SPK)', icon: FileText, roles: ['Manager', 'Admin'] },
+                { id: 'warranty', label: 'Manajemen Garansi', icon: Shield, roles: ['Manager', 'Admin'] },
+                { id: 'inventory', label: 'Stok Suku Cadang', icon: Package, roles: ['Manager', 'Admin'] },
+                { id: 'discounts', label: 'Master Data Diskon', icon: Tag, roles: ['Manager', 'Admin'] },
+                { id: 'invoices', label: 'Invoice Fisik (A5) & Pembayaran', icon: DollarSign, roles: ['Manager', 'Admin'] },
+                { id: 'reports', label: 'Laporan & Analitik', icon: BarChart3, roles: ['Manager', 'Admin'] },
+                { id: 'settings', label: 'Pengaturan', icon: Settings, roles: ['Manager'] },
+              ]
+                .filter(item => item.roles.includes(role))
+                .map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  const unreadCount = item.id === 'workorders' ? workOrders.filter(w => w.onSiteRequestNotes && !w.onSiteRequestRead).length : 0;
+
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${isActive ? 'bg-cyan-500 text-slate-950 font-semibold shadow-lg shadow-cyan-500/20' : 'hover:bg-slate-800 text-slate-300 hover:text-white'}`}
+                    >
+                      <div className="flex items-center space-x-3">
+                        <Icon className={`w-5 h-5 ${isActive ? 'text-slate-950' : 'text-cyan-400'}`} />
+                        <span>{item.label}</span>
+                      </div>
+                      {unreadCount > 0 && (
+                        <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-bounce">
+                          {unreadCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </nav>
+
+            <div className="hidden lg:block pt-6 border-t border-slate-800 mt-6 text-xs text-slate-500">
+              <p className="font-semibold text-slate-400">Coolpro AC Jakarta</p>
+              <p className="mt-1">Sistem Terintegrasi Profesional.</p>
+            </div>
+          </aside>
+        )}
+
+        <main className="flex-1 p-4 lg:p-8 overflow-y-auto bg-slate-50">
+          {activeTab === 'dashboard' && <DashboardView {...{ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }} />}
+          {activeTab === 'customers' && <CustomersView {...{ customers, units, setCustomers, setUnits, workOrders, showToast }} />}
+          {activeTab === 'services' && <ServicesView {...{ serviceTypes, setServiceTypes, showToast, formatIDR }} />}
+          {activeTab === 'reminders' && <RemindersView {...{ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }} />}
+          {activeTab === 'whatsapp_templates' && <WhatsappTemplatesView {...{ whatsappTemplates, setWhatsappTemplates, showToast }} />}
+          {activeTab === 'technicians' && <TechniciansView {...{ technicians, setTechnicians, workOrders, showToast }} />}
+          {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, todayStr }} />}
+          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing }} />}
+          {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings }} />}
+          {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }} />}
+          {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
+          {activeTab === 'inventory' && <InventoryView {...{ inventory, setInventory, showToast, formatIDR }} />}
+          {activeTab === 'discounts' && <DiscountsView {...{ discounts, setDiscounts, showToast, formatIDR }} />}
+          {activeTab === 'invoices' && <InvoicesView {...{ invoices, setInvoices, customers, workOrders, units, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData, isRefreshing }} />}
+          {activeTab === 'reports' && <ReportsView {...{ workOrders, units, invoices, formatIDR }} />}
+          {activeTab === 'settings' && (
+            <SettingsView
+              companySettings={companySettings}
+              setCompanySettings={setCompanySettings}
+              handleResetDemo={handleResetDemo}
+              handleClearAll={handleClearAll}
+              handleClearTransactions={handleClearTransactions}
+              customersCount={customers.length}
+              unitsCount={units.length}
+              workOrdersCount={workOrders.length}
+              invoicesCount={invoices.length}
+              inventoryCount={inventory.length}
+              discountsCount={discounts.length}
+              showToast={showToast}
+              todayStr={todayStr}
+              systemDateInfo={systemDateInfo}
+              handleForceSaveDatabase={handleForceSaveDatabase}
+              handleExportDatabase={handleExportDatabase}
+              handleImportDatabase={handleImportDatabase}
+              lastSavedTime={lastSavedTime}
+            />
+          )}
+          {activeTab === 'tech_mobile' && <TechMobileView {...{ technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices }} />}
+          {activeTab === 'helper_mobile' && <HelperMobileView {...{ technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
+        </main>
+      </div>
+    </div>
+  );
+}

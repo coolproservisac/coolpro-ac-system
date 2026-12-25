@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+/* Screen mode: print portal is hidden completely from normal view */
+#coolpro-direct-print-portal {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 6mm;
+  }
+  
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* When printing-active, HIDE all standard UI nodes on document.body */
+  body.printing-active > *:not(#coolpro-direct-print-portal) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Show ONLY the direct print portal containing the document */
+  body.printing-active #coolpro-direct-print-portal {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-active #coolpro-direct-print-portal * {
+    visibility: visible !important;
+  }
+
+  /* Always hide app shell elements if printing without portal */
+  header, aside, nav, footer, .no-print, button, .no-print-area {
+    display: none !important;
+  }
+
+  /* SPK A4 sheet styles for direct printer */
+  .spk-a4-sheet {
+    width: 100% !important;
+    max-width: 210mm !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    margin: 0 auto !important;
+    padding: 6mm 8mm !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+    background: #ffffff !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Invoice A5 Landscape sheet styles */
+  .invoice-a5-landscape-sheet {
+    width: 100% !important;
+    max-width: 210mm !important;
+    min-height: 140mm !important;
+    box-shadow: none !important;
+    border: 1px solid #94a3b8 !important;
+    margin: 0 auto !important;
+    padding: 5mm 6mm !important;
+    page-break-after: avoid !important;
+    page-break-inside: avoid !important;
+    background: #ffffff !important;
+    display: flex !important;
+    visibility: visible !important;
+  }
+}

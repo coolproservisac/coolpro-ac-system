@@ -1,0 +1,6 @@
+{
+  "name": "Coolpro AC Jakarta",
+  "description": "Sistem Manajemen Servis AC, SPK, CRM Pelanggan, dan Operasional Teknisi Coolpro AC Jakarta.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

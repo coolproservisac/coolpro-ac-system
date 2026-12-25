@@ -1,0 +1,9 @@
+{
+  "name": "Coolpro AC Jakarta",
+  "short_name": "Coolpro AC",
+  "description": "Aplikasi Operasional & Teknisi Coolpro AC Jakarta",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0284c7"
+}
