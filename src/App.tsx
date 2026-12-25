@@ -15758,7 +15758,7 @@ export default function App() {
         </div>
       )}
 
-      <header className="bg-slate-900 text-white shadow-md sticky top-0 z-40 flex items-center justify-between px-4 lg:px-8 py-3">
+      <header className="bg-slate-900 text-white shadow-md sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 lg:px-8 py-2.5 sm:py-3 overflow-hidden">
         <div className="flex items-center space-x-3">
           {companySettings?.logoUrl ? (
             <div className="bg-slate-800 p-1 rounded-xl border border-slate-700 shrink-0 flex items-center justify-center w-10 h-10 shadow-inner overflow-hidden">
@@ -15775,11 +15775,11 @@ export default function App() {
           )}
           <div>
             <h1 className="text-lg lg:text-xl font-bold tracking-tight text-cyan-400">{companySettings.name}</h1>
-            <p className="text-xs text-slate-400">Sistem Manajemen Servis & SPK HVAC Jakarta</p>
+            <p className="hidden sm:block text-xs text-slate-400">Sistem Manajemen Servis & SPK HVAC Jakarta</p>
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center flex-wrap gap-2 sm:gap-3">
           {/* Realtime Live Clock & Timezone Indicator */}
           <div 
             onClick={() => { if (role === 'Manager') setActiveTab('settings'); }}
@@ -15830,7 +15830,8 @@ export default function App() {
           </div>
 
           {/* Logged in User Profile & Role Info */}
-          <div className="flex items-center space-x-2 bg-slate-800/95 p-1 sm:p-1.5 rounded-2xl border border-slate-700/80">
+          <div className="flex items-center space-x-1 sm:space-x-2 bg-slate-800/95 p-1 sm:p-1.5 rounded-2xl border border-slate-700/80 shrink-0">
+
             {/* User Avatar & Name */}
             <div className="flex items-center space-x-2 pl-1 pr-1.5">
               <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs text-white shrink-0 shadow-sm ${
@@ -15847,7 +15848,7 @@ export default function App() {
             </div>
 
             {/* Role Badge */}
-            <span className={`text-[10.5px] font-black px-2.5 py-1 rounded-xl border ${
+            <span className={`hidden sm:inline-flex text-[10.5px] font-black px-2.5 py-1 rounded-xl border ${
               role === 'Manager' ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
               role === 'Admin' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
               role === 'Helper' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
