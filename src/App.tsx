@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import jsPDF from 'jspdf';
 import { toPng } from 'html-to-image';
+import { getFirebaseCollections, saveFirebaseCollection } from './firebaseSync';
 import {
   LayoutDashboard, Users, Wrench, Calendar, FileText, Package, 
   DollarSign, BarChart3, Settings, Phone, MapPin, Search, 
@@ -5594,7 +5595,7 @@ function WorkOrdersView({
     showToast(`Unit AC ${newUnitObj.brand} (${newUnitObj.location}) berhasil didaftarkan dan dipilih!`);
   };
 
-  const handleSaveWO = (e: React.FormEvent) => {
+  const handleSaveWO = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if ((!form.selectedUnits || form.selectedUnits.length === 0) && !isBuyingNewUnit) {
@@ -5809,9 +5810,16 @@ function WorkOrdersView({
       };
       const updatedWos = [newWo, ...workOrders];
       setWorkOrders(updatedWos);
+      let firebaseSaveSucceeded = true;
       try {
         localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
       } catch (e) {}
+      try {
+        await saveFirebaseCollection('coolpro_workorders', updatedWos);
+      } catch (error) {
+        firebaseSaveSucceeded = false;
+        console.error('Gagal menyimpan Work Order ke Firebase:', error);
+      }
 
       // If status is 'Selesai', automatically create official invoice!
       if (targetStatus === 'Selesai') {
@@ -5822,11 +5830,14 @@ function WorkOrdersView({
       }
 
       setShowModal(false);
-      showToast(targetStatus === 'Selesai'
-        ? `Work Order berhasil dibuat & berstatus Selesai!${isBuyingNewUnit ? ' Unit AC baru otomatis ditambahkan ke daftar unit pelanggan &' : ''} Invoice resmi otomatis diterbitkan.`
-        : isBuyingNewUnit
-          ? `Work Order berhasil dibuat! Unit AC baru otomatis ditambahkan ke daftar unit AC milik pelanggan.`
-          : `Work Order berhasil dibuat! Multi-diskon tersimpan & data aman di sistem.`
+      showToast(firebaseSaveSucceeded
+        ? targetStatus === 'Selesai'
+          ? `Work Order berhasil dibuat & berstatus Selesai!${isBuyingNewUnit ? ' Unit AC baru otomatis ditambahkan ke daftar unit pelanggan &' : ''} Invoice resmi otomatis diterbitkan.`
+          : isBuyingNewUnit
+            ? `Work Order berhasil dibuat! Unit AC baru otomatis ditambahkan ke daftar unit AC milik pelanggan.`
+            : `Work Order berhasil dibuat! Multi-diskon tersimpan & data aman di sistem.`
+        : 'WO tersimpan di perangkat, tetapi gagal disimpan ke Firebase. Coba refresh dan periksa koneksi.',
+        firebaseSaveSucceeded ? 'success' : 'error'
       );
     }
   };
@@ -15575,10 +15586,26 @@ export default function App() {
 
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleRefreshData = () => {
+  const handleRefreshData = async () => {
     setIsRefreshing(true);
 
     try {
+      const remoteCollections = await getFirebaseCollections([
+        'coolpro_workorders',
+        'coolpro_invoices',
+        'coolpro_technicians'
+      ]);
+
+      if (Array.isArray(remoteCollections.coolpro_workorders)) {
+        setWorkOrders(sanitizeUniqueIds(remoteCollections.coolpro_workorders, 'WO', 3, 'coolpro_workorders'));
+      }
+      if (Array.isArray(remoteCollections.coolpro_invoices)) {
+        setInvoices(sanitizeUniqueIds(remoteCollections.coolpro_invoices, 'INV', 3, 'coolpro_invoices'));
+      }
+      if (Array.isArray(remoteCollections.coolpro_technicians)) {
+        setTechnicians(sanitizeUniqueIds(remoteCollections.coolpro_technicians, 'TECH', 2, 'coolpro_technicians'));
+      }
+
       // 1. Ambil data terbaru dari localStorage agar sinkron antar tab / aksi latar belakang
       let currentWos = workOrders;
       const savedWos = localStorage.getItem('coolpro_workorders');
@@ -15645,7 +15672,7 @@ export default function App() {
       showToast(`Data sistem & invoice berhasil diperbarui! ${updatedInvoices.length} Invoice aktif & ${completedCount} WO selesai tersinkron.`);
     } catch (err) {
       console.error('Refresh failed:', err);
-      showToast('Data berhasil disegarkan kembali.');
+      showToast('Gagal menarik data terbaru dari Firebase. Data lokal tidak diubah.', 'error');
     } finally {
       setTimeout(() => {
         setIsRefreshing(false);
