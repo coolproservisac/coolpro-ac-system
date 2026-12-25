@@ -13182,7 +13182,7 @@ function TechMobileView({ technicians, workOrders, setWorkOrders, inventory, cus
     <div className="space-y-5 max-w-2xl mx-auto pb-20">
       {/* 1. Header Profil Teknisi */}
       <div className="bg-slate-900 text-white p-5 rounded-2xl shadow-lg space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             {companySettings?.logoUrl && (
               <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 p-1 flex items-center justify-center shrink-0 shadow-inner">
@@ -13203,7 +13203,7 @@ function TechMobileView({ technicians, workOrders, setWorkOrders, inventory, cus
           <select 
             value={selectedTechMobile} 
             onChange={e => setSelectedTechMobile(e.target.value)} 
-            className="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-cyan-500 cursor-pointer"
+            className="w-full sm:w-auto bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-cyan-500 cursor-pointer"
           >
             {technicians.filter(t => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair').map(t => (
               <option key={t.id} value={t.id}>{t.name} ({t.roleType || t.specialty})</option>
