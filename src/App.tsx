@@ -12946,8 +12946,11 @@ function SettingsView({
 // ==========================================
 function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices }: any) {
 
-
-  const activeTech = technicians.find((t: any) => t.id === selectedTechMobile) || technicians[0];
+  const userRole = getNormalizedRoleFromUser(currentUser).role;
+  const isFieldUser = userRole === 'Teknisi' || userRole === 'Helper';
+  const canMonitorTechnicians = userRole === 'Manager' || userRole === 'Admin';
+  const activeTechId = isFieldUser ? currentUser?.id : selectedTechMobile;
+  const activeTech = technicians.find((t: any) => t.id === activeTechId) || (isFieldUser ? null : technicians[0]);
   const assignedJobs = workOrders.filter((w: any) => w.technicianId === activeTech?.id);
   
   const currentToday = todayStr || '2026-10-25';
@@ -13233,7 +13236,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
               </span>
             </div>
           </div>
-          {currentUser?.role !== 'Teknisi' && currentUser?.role !== 'Helper' && (
+          {canMonitorTechnicians && (
   <select
     value={selectedTechMobile}
     onChange={(e) => setSelectedTechMobile(e.target.value)}
@@ -14372,8 +14375,11 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 // ==========================================
 // 17. HELPER MOBILE VIEW (Dedicated Field Assistant Interface)
 // ==========================================
-function HelperMobileView({ technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }: any) {
-  const activeHelper = technicians.find((t: any) => t.id === selectedHelperMobile) || technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') || technicians[0];
+function HelperMobileView({ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }: any) {
+  const userRole = getNormalizedRoleFromUser(currentUser).role;
+  const canMonitorHelpers = userRole === 'Manager' || userRole === 'Admin';
+  const activeHelperId = canMonitorHelpers ? selectedHelperMobile : currentUser?.id;
+  const activeHelper = technicians.find((t: any) => t.id === activeHelperId) || (canMonitorHelpers ? technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') : null);
   const assignedJobs = workOrders.filter((w: any) => w.helperId === activeHelper?.id);
   
   const currentToday = todayStr || '2026-10-25';
@@ -14451,15 +14457,17 @@ function HelperMobileView({ technicians, workOrders, customers, units, selectedH
               </span>
             </div>
           </div>
-          <select
-            value={selectedHelperMobile}
-            onChange={e => setSelectedHelperMobile(e.target.value)}
-            className="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-amber-500"
-          >
-            {technicians.filter(t => t.roleType?.includes('Helper') || t.specialty === 'helper').map(t => (
-              <option key={t.id} value={t.id}>{t.name} (Helper)</option>
-            ))}
-          </select>
+          {canMonitorHelpers && (
+            <select
+              value={selectedHelperMobile}
+              onChange={e => setSelectedHelperMobile(e.target.value)}
+              className="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-amber-500"
+            >
+              {technicians.filter(t => t.roleType?.includes('Helper') || t.specialty === 'helper').map(t => (
+                <option key={t.id} value={t.id}>{t.name} (Helper)</option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="bg-amber-950/50 border border-amber-800/60 p-3.5 rounded-xl flex items-center justify-between">
@@ -16077,8 +16085,8 @@ export default function App() {
               lastSavedTime={lastSavedTime}
             />
           )}
-          {activeTab === 'tech_mobile' && <TechMobileView {...{ technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices }} />}
-          {activeTab === 'helper_mobile' && <HelperMobileView {...{ technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
+          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices }} />}
+          {activeTab === 'helper_mobile' && <HelperMobileView {...{ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
         </main>
       </div>
     </div>
