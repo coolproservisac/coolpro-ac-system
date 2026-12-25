@@ -22,15 +22,13 @@ const INITIAL_SERVICE_TYPES = [
 ];
 
 const INITIAL_TECHNICIANS = [
-  { id: 'TECH-01', username: 'USR73921', password: 'password123', name: 'Budi Santoso', phone: '081234567890', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 42, performanceNotes: 'Sangat rapi dan tepat waktu' },
-  { id: 'TECH-02', username: 'USR88210', password: 'password123', name: 'Agus Setiawan', phone: '081345678901', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 38, performanceNotes: 'Ramah dan teliti' },
-  { id: 'TECH-03', username: 'USR90123', password: 'password123', name: 'Joko Widodo', phone: '081456789012', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 29, performanceNotes: 'Cepat dalam pengerjaan cuci berkala' },
-  { id: 'TECH-04', username: 'USR44512', password: 'password123', name: 'Ahmad Repair', phone: '081567890123', roleType: 'Teknisi Spesialis Repair', specialty: 'repair', active: true, jobsCompleted: 55, performanceNotes: 'Spesialis bongkar pasang & perbaikan berat' },
-  { id: 'HELP-01', username: 'USR55101', password: 'password123', name: 'Rian Pratama', phone: '081901234567', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 24, performanceNotes: 'Helper sigap, spesialis pendamping cuci & instalasi' },
-  { id: 'HELP-02', username: 'USR55102', password: 'password123', name: 'Dimas Kurniawan', phone: '081912345678', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 19, performanceNotes: 'Helper teliti, ahli bongkar pasang & manifold freon' },
-  { id: 'STAFF-01', username: 'USR11223', password: 'password123', name: 'Siti Aminah', phone: '081678901234', roleType: 'Admin', specialty: 'admin', active: true, jobsCompleted: 0, performanceNotes: 'Admin operasional & customer service' },
-  { id: 'STAFF-02', username: 'USR66778', password: 'password123', name: 'Dewi Lestari', phone: '081789012345', roleType: 'Karyawan', specialty: 'staff', active: true, jobsCompleted: 0, performanceNotes: 'Staff administrasi & keuangan' },
-  { id: 'MGR-01', username: 'USR10001', password: 'manager123', name: 'H. Suhendra', phone: '081890123456', roleType: 'Manager', specialty: 'manager', active: true, jobsCompleted: 0, performanceNotes: 'Direktur Utama Coolpro AC' }
+  { id: 'MGR-01', username: 'andiridwan', password: 'password123', name: 'Andi Ridwan', phone: '085111045960', roleType: 'Manager', specialty: 'manager', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-01', username: 'threez', password: 'password123', name: 'Threez', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-02', username: 'yeyen', password: 'password123', name: 'Yeyen', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-03', username: 'majid', password: 'password123', name: 'Majid', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-01', username: 'andricacing', password: 'password123', name: 'Andri Cacing', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-02', username: 'andri2', password: 'password123', name: 'Andri 2', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-03', username: 'rehan', password: 'password123', name: 'Rehan', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
 ];
 
 const INITIAL_CUSTOMERS = [
@@ -12913,7 +12911,9 @@ function SettingsView({
 // ==========================================
 // 16. TECH MOBILE VIEW (Strict 4-Step Workflow for Washing Specialists)
 // ==========================================
-function TechMobileView({ technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices = [], setInvoices = null }: any) {
+function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices }: any) {
+
+
   const activeTech = technicians.find((t: any) => t.id === selectedTechMobile) || technicians[0];
   const assignedJobs = workOrders.filter((w: any) => w.technicianId === activeTech?.id);
   
@@ -13200,15 +13200,17 @@ function TechMobileView({ technicians, workOrders, setWorkOrders, inventory, cus
               </span>
             </div>
           </div>
-          <select 
-            value={selectedTechMobile} 
-            onChange={e => setSelectedTechMobile(e.target.value)} 
-            className="w-full sm:w-auto bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-cyan-500 cursor-pointer"
-          >
-            {technicians.filter(t => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair').map(t => (
-              <option key={t.id} value={t.id}>{t.name} ({t.roleType || t.specialty})</option>
-            ))}
-          </select>
+          {currentUser?.role !== 'Teknisi' && currentUser?.role !== 'Helper' && (
+  <select
+    value={selectedTechMobile}
+    onChange={(e) => setSelectedTechMobile(e.target.value)}
+    className="w-full sm:w-auto bg-slate-800 text-white text-xs px-3 py-2 rounded-xl border border-slate-700 font-semibold focus:outline-none focus:border-cyan-500 cursor-pointer"
+  >
+    {technicians.filter(t => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair').map(t => (
+      <option key={t.id} value={t.id}>{t.name} ({t.roleType || t.specialty})</option>
+    ))}
+  </select>
+)}
         </div>
 
         {/* MODE TABS (Hari Ini / Grid Perminggu / Riwayat Minggu Ini) */}
@@ -14687,7 +14689,7 @@ const findUserByLoginIdentifier = (identifier: string, techniciansList: any[]) =
 };
 
 function LoginScreen({ technicians, onLogin, showToast, todayStr, systemDateInfo, companySettings }: any) {
-  const [activeLoginTab, setActiveLoginTab] = useState<'quick' | 'form'>('quick');
+  const [activeLoginTab, setActiveLoginTab] = useState<'quick' | 'form'>('form');
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -15853,20 +15855,23 @@ export default function App() {
               role === 'Admin' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
               role === 'Helper' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
               'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-            }`}>
-              {role === 'Teknisi' ? 'Teknisi (HP)' : role === 'Helper' ? 'Helper (HP)' : role}
-            </span>
+                  }`}>
+        {role}
+      </span>
 
-            {/* Ganti Akun / Role Button */}
-            <button
-              type="button"
-              onClick={() => setShowSwitchAccountModal(true)}
-              className="px-2.5 py-1.5 bg-slate-750 hover:bg-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center space-x-1 cursor-pointer border border-slate-700"
-              title="Ganti Akun atau Alih Role Lain"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">Ganti Akun</span>
-            </button>
+      {role !== 'Teknisi' && role !== 'Helper' && (
+
+  <button
+    type="button"
+    onClick={() => setShowSwitchAccountModal(true)}
+    className="px-2.5 py-1.5 bg-slate-750 hover:bg-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-bold transition-all flex items-center space-x-1"
+    title="Ganti Akun atau Alih Role Lain"
+  >
+    <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
+    <span className="hidden sm:inline">Ganti Akun</span>
+  </button>
+)}
+           
 
             {/* Logout Button */}
             <button
