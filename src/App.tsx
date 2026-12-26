@@ -12971,6 +12971,12 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [activeWoForReport, setActiveWoForReport] = useState<any>(null);
+  const [showStartWorkPhotoModal, setShowStartWorkPhotoModal] = useState(false);
+  const [activeWoForStart, setActiveWoForStart] = useState<any>(null);
+  const [startBeforePhoto, setStartBeforePhoto] = useState('');
+  const [compressingStartPhoto, setCompressingStartPhoto] = useState(false);
+  const startCameraInputRef = useRef<HTMLInputElement>(null);
+  const startGalleryInputRef = useRef<HTMLInputElement>(null);
   const [compressingPhoto, setCompressingPhoto] = useState<string | null>(null);
   const beforeCameraInputRef = useRef<HTMLInputElement>(null);
   const beforeGalleryInputRef = useRef<HTMLInputElement>(null);
@@ -13003,6 +13009,25 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
     } finally {
       input.value = '';
       setCompressingPhoto(null);
+    }
+  };
+
+  const handleStartBeforePhotoSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setCompressingStartPhoto(true);
+    try {
+      const dataUrl = await compressPhotoToDataUrl(file);
+      setStartBeforePhoto(dataUrl);
+      showToast('Foto Before siap. Konfirmasi untuk mulai pekerjaan.');
+    } catch (error) {
+      console.error('Gagal memproses foto Before:', error);
+      showToast(error instanceof Error ? error.message : 'Foto Before gagal dikompres.', 'error');
+    } finally {
+      input.value = '';
+      setCompressingStartPhoto(false);
     }
   };
 
@@ -13149,7 +13174,12 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
     if (current === 'Terjadwal') nextStatus = 'Konfirmasi';
     else if (current === 'Konfirmasi') nextStatus = 'Dalam perjalanan';
-    else if (current === 'Dalam perjalanan' || current === 'Disetujui Pelanggan') nextStatus = 'Sedang dikerjakan';
+    else if (current === 'Dalam perjalanan' || current === 'Disetujui Pelanggan') {
+      setActiveWoForStart(wo);
+      setStartBeforePhoto(wo.beforePhoto?.startsWith('data:image/jpeg;base64,') ? wo.beforePhoto : '');
+      setShowStartWorkPhotoModal(true);
+      return;
+    }
     else if (current === 'Sedang dikerjakan') {
       setActiveWoForReport(wo);
       setReportForm({
@@ -13175,6 +13205,31 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
       return w;
     }));
     showToast(`Status WO ${wo.id} diperbarui ke: ${nextStatus}`);
+  };
+
+  const handleConfirmStartWork = async () => {
+    if (!activeWoForStart || !startBeforePhoto.startsWith('data:image/jpeg;base64,')) return;
+
+    const updatedWos = workOrders.map((wo: any) => wo.id === activeWoForStart.id
+      ? {
+          ...wo,
+          beforePhoto: startBeforePhoto,
+          status: 'Sedang dikerjakan',
+          statusHistory: [...(wo.statusHistory || []), { status: 'Sedang dikerjakan', time: new Date().toLocaleString() }]
+        }
+      : wo
+    );
+
+    try {
+      await saveFirebaseCollection('coolpro_workorders', updatedWos);
+      setWorkOrders(updatedWos);
+      setShowStartWorkPhotoModal(false);
+      setActiveWoForStart(null);
+      showToast(`Foto Before tersimpan. WO ${activeWoForStart.id} dimulai.`);
+    } catch (error) {
+      console.error('Gagal menyimpan foto Before ke Firebase:', error);
+      showToast('Foto Before gagal disimpan ke Firebase. Status pekerjaan belum berubah.', 'error');
+    }
   };
 
   const handleOpenOnSiteRequest = (wo) => {
@@ -14351,6 +14406,44 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
               <button type="button" onClick={() => handleSendSpkWhatsApp(spkWo)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
                 <MessageSquare className="h-4 w-4" />
                 Kirim SPK via WA
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showStartWorkPhotoModal && activeWoForStart && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <div className="border-b border-slate-200 pb-3">
+              <p className="text-[10px] font-bold uppercase text-cyan-700">{activeWoForStart.id}</p>
+              <h3 className="text-lg font-black text-slate-900">Upload Foto Sebelum (Before)</h3>
+              <p className="mt-1 text-xs text-slate-500">Ambil foto kondisi unit sebelum pekerjaan dimulai.</p>
+            </div>
+
+            <input ref={startCameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleStartBeforePhotoSelect} className="hidden" />
+            <input ref={startGalleryInputRef} type="file" accept="image/*" onChange={handleStartBeforePhotoSelect} className="hidden" />
+
+            <div className="flex h-52 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              {startBeforePhoto
+                ? <img src={startBeforePhoto} alt="Preview Foto Before" className="h-full w-full object-contain" />
+                : <div className="space-y-2 text-center text-slate-500"><Camera className="mx-auto h-8 w-8 text-slate-400"/><p className="text-xs">Foto Before wajib sebelum mulai kerja</p></div>}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={compressingStartPhoto} onClick={() => startCameraInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-100 disabled:opacity-50">
+                <Camera className="h-4 w-4" /> Ambil dari Kamera
+              </button>
+              <button type="button" disabled={compressingStartPhoto} onClick={() => startGalleryInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50">
+                <Upload className="h-4 w-4" /> Pilih dari Galeri
+              </button>
+            </div>
+            {compressingStartPhoto && <p className="text-xs font-semibold text-cyan-700">Mengompres foto...</p>}
+
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
+              <button type="button" disabled={compressingStartPhoto} onClick={() => { setShowStartWorkPhotoModal(false); setActiveWoForStart(null); }} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button>
+              <button type="button" disabled={compressingStartPhoto || !startBeforePhoto.startsWith('data:image/jpeg;base64,')} onClick={handleConfirmStartWork} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                Konfirmasi &amp; Mulai Pekerjaan
               </button>
             </div>
           </div>
