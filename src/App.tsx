@@ -12961,6 +12961,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   const [historyFilterStatus, setHistoryFilterStatus] = useState('all'); // 'all' | 'with_photos' | 'top_rated'
   const [zoomPhoto, setZoomPhoto] = useState<any>(null); // { url, title }
   const [showWeeklyPrintModal, setShowWeeklyPrintModal] = useState(false);
+  const [spkWo, setSpkWo] = useState<any>(null);
 
   useEffect(() => {
     if (todayStr) {
@@ -13010,6 +13011,61 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   const [additionalServiceType, setAdditionalServiceType] = useState('Pengecekan Unit AC');
 
   const isWashingSpecialist = activeTech?.roleType?.includes('Cuci') || activeTech?.specialty === 'cuci';
+
+  const getSpkDetails = (wo: any) => {
+    const customer = customers.find((item: any) => item.id === wo.customerId);
+    const unitIds = [...new Set([wo.unitId, ...(wo.units || []).map((item: any) => item.unitId)].filter(Boolean))];
+    const spkUnits = unitIds.map((id: string) => units.find((item: any) => item.id === id)).filter(Boolean);
+    const technician = technicians.find((item: any) => item.id === wo.technicianId) || activeTech;
+    const serviceNames = Array.isArray(wo.jobTypes) ? wo.jobTypes.join(', ') : (wo.jobType || '-');
+    const unitDetails = spkUnits.length
+      ? spkUnits.map((unit: any) => `${unit.brand || '-'} ${unit.model || ''} (${unit.pk || '-'})${unit.location ? `, lokasi ${unit.location}` : ''}`).join('; ')
+      : '-';
+
+    return { customer, technician, serviceNames, unitDetails };
+  };
+
+  const handleSendSpkWhatsApp = (wo: any) => {
+    const { customer, technician, serviceNames, unitDetails } = getSpkDetails(wo);
+    const rawPhone = customer?.whatsapp || customer?.phone || '';
+    const digits = String(rawPhone).replace(/\D/g, '');
+    const phone = digits.startsWith('0') ? `62${digits.slice(1)}` : digits.startsWith('62') ? digits : digits.startsWith('8') ? `62${digits}` : digits;
+    if (!phone) {
+      showToast('Nomor WhatsApp pelanggan belum tersedia.', 'error');
+      return;
+    }
+
+    const message = [
+      '*SURAT PERINTAH KERJA (SPK) - COOLPRO AC JAKARTA*',
+      `Nomor WO: ${wo.id || '-'}`,
+      `Nama pelanggan: ${customer?.name || '-'}`,
+      `Alamat: ${[customer?.address, customer?.district, customer?.city].filter(Boolean).join(', ') || '-'}`,
+      `Nomor HP: ${customer?.whatsapp || customer?.phone || '-'}`,
+      `Jenis layanan: ${serviceNames}`,
+      `Unit: ${unitDetails}`,
+      `Jadwal: ${wo.scheduleDate || '-'} | ${wo.startTime || '-'} - ${wo.endTime || '-'} WIB`,
+      `Status: ${wo.status || '-'}`,
+      `Catatan awal: ${wo.complaint || wo.adminNotes || wo.notes || '-'}`,
+      `Nama teknisi: ${technician?.name || '-'}`
+    ].join('\n');
+
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const renderSpkActions = (wo: any) => (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => setSpkWo(wo)} className="px-3 py-2 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 hover:bg-cyan-100 text-xs font-bold flex items-center space-x-1.5">
+        <FileText className="w-3.5 h-3.5" />
+        <span>Lihat SPK</span>
+      </button>
+      <button type="button" onClick={() => handleSendSpkWhatsApp(wo)} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm">
+        <MessageSquare className="w-3.5 h-3.5" />
+        <span>Kirim SPK via WA</span>
+      </button>
+    </div>
+  );
+
+  const spkDetails = spkWo ? getSpkDetails(spkWo) : null;
 
   // Compute 7-day week (Senin to Minggu) for a given weekOffset
   const getWeekDays = (offset = 0) => {
@@ -13611,7 +13667,9 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                             </div>
 
                             {/* Tombol Aksi Langsung dari Grid */}
-                            <div className="pt-1.5 flex items-center justify-between gap-2 border-t border-slate-200/60">
+                            <div className="pt-1.5 space-y-2 border-t border-slate-200/60">
+                              {renderSpkActions(wo)}
+                              <div className="flex items-center justify-between gap-2">
                               <a
                                 href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC.`}
                                 target="_blank"
@@ -13636,6 +13694,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                                 <span>{isDone ? 'Lihat Bukti Selesai' : 'Buka & Kerjakan'}</span>
                                 <ChevronRight className="w-3 h-3"/>
                               </button>
+                              </div>
                             </div>
                           </div>
                         );
@@ -13951,6 +14010,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                           </div>
                         </div>
                       )}
+                      {renderSpkActions(wo)}
                     </div>
                   );
                 })}
@@ -14073,6 +14133,10 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                           </div>
                         )}
 
+                        <div className="pt-2 border-t border-slate-100">
+                          {renderSpkActions(wo)}
+                        </div>
+
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
                             <p className="text-[11px] font-bold text-slate-400 uppercase">Tahapan Sistem:</p>
@@ -14182,6 +14246,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                             <span>Tersimpan di Sistem</span>
                           </span>
                         </div>
+                        {renderSpkActions(wo)}
                       </div>
                     );
                   })}
@@ -14231,6 +14296,64 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
               <button type="submit" className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">Kirim Permintaan ke Admin</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {spkWo && spkDetails && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" onClick={() => setSpkWo(null)}>
+          <div className="w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-cyan-700">Surat Perintah Kerja</p>
+                <h3 className="text-lg font-black text-slate-900">Ringkasan SPK</h3>
+                <p className="font-mono text-xs font-bold text-slate-500">{spkWo.id}</p>
+              </div>
+              <button type="button" onClick={() => setSpkWo(null)} aria-label="Tutup ringkasan SPK" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <XCircle className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+              <div className="space-y-1 rounded-xl bg-slate-50 p-3 sm:col-span-2">
+                <p className="font-bold text-slate-500">Pelanggan</p>
+                <p className="font-bold text-slate-900">{spkDetails.customer?.name || '-'}</p>
+                <p className="text-slate-700">{[spkDetails.customer?.address, spkDetails.customer?.district, spkDetails.customer?.city].filter(Boolean).join(', ') || '-'}</p>
+                <p className="text-slate-700">HP/WA: {spkDetails.customer?.whatsapp || spkDetails.customer?.phone || '-'}</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3">
+                <p className="font-bold text-slate-500">Jenis Layanan</p>
+                <p className="text-slate-900">{spkDetails.serviceNames}</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3">
+                <p className="font-bold text-slate-500">Unit AC</p>
+                <p className="text-slate-900">{spkDetails.unitDetails}</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3">
+                <p className="font-bold text-slate-500">Jadwal</p>
+                <p className="text-slate-900">{spkWo.scheduleDate || '-'} • {spkWo.startTime || '-'} - {spkWo.endTime || '-'} WIB</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3">
+                <p className="font-bold text-slate-500">Status</p>
+                <p className="font-bold text-slate-900">{spkWo.status || '-'}</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3 sm:col-span-2">
+                <p className="font-bold text-slate-500">Catatan Awal</p>
+                <p className="whitespace-pre-wrap text-slate-900">{spkWo.complaint || spkWo.adminNotes || spkWo.notes || '-'}</p>
+              </div>
+              <div className="space-y-1 rounded-xl border border-slate-200 p-3 sm:col-span-2">
+                <p className="font-bold text-slate-500">Nama Teknisi</p>
+                <p className="text-slate-900">{spkDetails.technician?.name || '-'}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
+              <button type="button" onClick={() => setSpkWo(null)} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Tutup</button>
+              <button type="button" onClick={() => handleSendSpkWhatsApp(spkWo)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                <MessageSquare className="h-4 w-4" />
+                Kirim SPK via WA
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
