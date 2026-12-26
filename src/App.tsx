@@ -14740,7 +14740,7 @@ const findUserByLoginIdentifier = (identifier: string, techniciansList: any[]) =
   });
 };
 
-function LoginScreen({ technicians, onLogin, onActivate, showToast, todayStr, systemDateInfo, companySettings, onInstall, canInstall }: any) {
+function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, showToast, todayStr, systemDateInfo, companySettings, onInstall, canInstall }: any) {
   const invitedPhone = new URLSearchParams(window.location.search).get('invite') || '';
   const savedTechPhone = localStorage.getItem('coolpro_last_tech_phone') || '';
   const savedTech = savedTechPhone ? technicians.find((tech: any) => normalizePhone(tech.phone || '') === normalizePhone(savedTechPhone)) : null;
@@ -14808,16 +14808,9 @@ function LoginScreen({ technicians, onLogin, onActivate, showToast, todayStr, sy
     onLogin(savedTech);
   };
 
-  const handleActivation = (e: React.FormEvent) => {
+  const handleActivation = async (e: React.FormEvent) => {
     e.preventDefault();
     setActivationError('');
-    const normalizedPhone = normalizePhone(activationPhone);
-    const matched = technicians.find((tech: any) => normalizePhone(tech.phone || '') === normalizedPhone && normalizedPhone.length >= 8);
-    const matchedRole = matched ? getNormalizedRoleFromUser(matched).role : '';
-    if (!matched || (matchedRole !== 'Teknisi' && matchedRole !== 'Helper')) {
-      setActivationError('Nomor HP tidak ditemukan pada akun teknisi/helper yang terdaftar.');
-      return;
-    }
     if (!/^\d{6}$/.test(activationPin)) {
       setActivationError('PIN harus terdiri dari 6 angka.');
       return;
@@ -14826,6 +14819,36 @@ function LoginScreen({ technicians, onLogin, onActivate, showToast, todayStr, sy
       setActivationError('Konfirmasi PIN tidak sama.');
       return;
     }
+
+    let latestTechnicians: any[];
+    try {
+      const collections = await getFirebaseCollections(['coolpro_technicians']);
+      if (!Array.isArray(collections.coolpro_technicians)) {
+        throw new Error('Data teknisi tidak tersedia di Firebase.');
+      }
+      latestTechnicians = collections.coolpro_technicians;
+      onTechniciansRefresh(latestTechnicians);
+    } catch (error) {
+      console.error('Gagal mengambil data teknisi untuk aktivasi:', error);
+      setActivationError('Data teknisi terbaru gagal dimuat dari Firebase. Periksa koneksi lalu coba lagi.');
+      return;
+    }
+
+    const normalizedInputPhone = normalizePhone(activationPhone);
+    const matched = latestTechnicians.find((tech: any) => {
+      const normalizedTechPhone = normalizePhone(tech.phone || '');
+      const roleFields = [tech.roleType, tech.role, tech.specialty].filter(Boolean).join(' ').toLowerCase();
+      const isManagerOrAdmin = roleFields.includes('manager') || roleFields.includes('admin');
+      return normalizedInputPhone.length >= 8 &&
+        normalizedTechPhone.length >= 8 &&
+        normalizedTechPhone === normalizedInputPhone &&
+        !isManagerOrAdmin;
+    });
+    if (!matched) {
+      setActivationError('Nomor HP tidak ditemukan pada akun karyawan yang dapat diaktivasi.');
+      return;
+    }
+
     onActivate(matched, activationPin);
   };
 
@@ -15767,6 +15790,7 @@ export default function App() {
         )}
         <LoginScreen
           technicians={technicians}
+          onTechniciansRefresh={setTechnicians}
           onLogin={handlePerformLogin}
           onActivate={handleActivateTechnician}
           showToast={showToast}
