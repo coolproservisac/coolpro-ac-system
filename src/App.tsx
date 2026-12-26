@@ -46,6 +46,42 @@ const toWhatsAppPhone = (phone: string) => {
   return digits;
 };
 
+const compressPhotoToDataUrl = async (file: File): Promise<string> => {
+  if (!file.type.startsWith('image/')) throw new Error('File harus berupa gambar.');
+
+  const objectUrl = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Foto tidak dapat dibaca.'));
+      image.src = objectUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  const maxDataUrlLength = 300_000;
+  let outputWidth = Math.min(800, image.naturalWidth);
+  while (outputWidth >= 160) {
+    const scale = outputWidth / image.naturalWidth;
+    const canvas = document.createElement('canvas');
+    canvas.width = outputWidth;
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas tidak tersedia untuk kompresi foto.');
+
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+    if (dataUrl.length <= maxDataUrlLength) return dataUrl;
+    outputWidth = Math.floor(outputWidth * 0.8);
+  }
+
+  throw new Error('Ukuran foto masih terlalu besar setelah dikompres.');
+};
+
 const INITIAL_CUSTOMERS = [
   { id: 'CUST-001', name: 'Ibu Siska Wijaya', phone: '08111222333', whatsapp: '08111222333', address: 'Jl. Sudirman Kav. 52-53, SCBD', district: 'Kebayoran Baru', city: 'Jakarta Selatan', mapLink: 'https://maps.google.com/?q=-6.225,106.805', notes: 'Apartemen lantai 15, parkir basement.', createdAt: '2026-01-10' },
   { id: 'CUST-002', name: 'Bapak Hendra Gunawan', phone: '08122333444', whatsapp: '08122333444', address: 'Jl. Pluit Karang Indah Blok M', district: 'Penjaringan', city: 'Jakarta Utara', mapLink: 'https://maps.google.com/?q=-6.125,106.790', notes: 'Rumah tinggal gerbang hitam.', createdAt: '2026-01-15' },
@@ -12934,6 +12970,11 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [activeWoForReport, setActiveWoForReport] = useState<any>(null);
+  const [compressingPhoto, setCompressingPhoto] = useState<string | null>(null);
+  const beforeCameraInputRef = useRef<HTMLInputElement>(null);
+  const beforeGalleryInputRef = useRef<HTMLInputElement>(null);
+  const afterCameraInputRef = useRef<HTMLInputElement>(null);
+  const afterGalleryInputRef = useRef<HTMLInputElement>(null);
   const [reportForm, setReportForm] = useState({
     diagnosis: '',
     action: '',
@@ -12941,6 +12982,28 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
     beforePhoto: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80',
     afterPhoto: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80'
   });
+
+  const handleReportPhotoSelect = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    field: 'beforePhoto' | 'afterPhoto'
+  ) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setCompressingPhoto(field);
+    try {
+      const dataUrl = await compressPhotoToDataUrl(file);
+      setReportForm(current => ({ ...current, [field]: dataUrl }));
+      showToast(`Foto ${field === 'beforePhoto' ? 'sebelum' : 'sesudah'} siap digunakan.`);
+    } catch (error) {
+      console.error('Gagal memproses foto laporan:', error);
+      showToast(error instanceof Error ? error.message : 'Foto gagal dikompres.', 'error');
+    } finally {
+      input.value = '';
+      setCompressingPhoto(null);
+    }
+  };
 
   const [showOnSiteRequestModal, setShowOnSiteRequestModal] = useState(false);
   const [onSiteRequestText, setOnSiteRequestText] = useState('Pengecekan unit AC & Jadwalkan Teknisi Servis');
@@ -14200,20 +14263,38 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">URL Foto Sebelum (Before)</label>
-                  <input type="text" value={reportForm.beforePhoto} onChange={e => setReportForm({...reportForm, beforePhoto: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs"/>
-                  {reportForm.beforePhoto && <img src={reportForm.beforePhoto} alt="Preview Before" className="mt-2 w-full h-20 object-cover rounded-lg border"/>}
+                  <label className="font-bold text-slate-700 block mb-1">Foto Sebelum (Before)</label>
+                  <input ref={beforeCameraInputRef} type="file" accept="image/*" capture="environment" onChange={event => handleReportPhotoSelect(event, 'beforePhoto')} className="hidden" />
+                  <input ref={beforeGalleryInputRef} type="file" accept="image/*" onChange={event => handleReportPhotoSelect(event, 'beforePhoto')} className="hidden" />
+                  <div className="mt-2 flex h-32 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                    {reportForm.beforePhoto ? <img src={reportForm.beforePhoto} alt="Preview Foto Sebelum" className="h-full w-full object-contain" /> : <span className="text-[11px] text-slate-500">Belum ada foto</span>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button type="button" disabled={compressingPhoto !== null} onClick={() => beforeCameraInputRef.current?.click()} className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1.5 text-[10px] font-bold text-cyan-800 hover:bg-cyan-100 disabled:opacity-50"><Camera className="h-3.5 w-3.5"/>Kamera</button>
+                    <button type="button" disabled={compressingPhoto !== null} onClick={() => beforeGalleryInputRef.current?.click()} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50"><Upload className="h-3.5 w-3.5"/>Galeri</button>
+                    {reportForm.beforePhoto && <button type="button" disabled={compressingPhoto !== null} onClick={() => setReportForm(current => ({ ...current, beforePhoto: '' }))} className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5"/>Hapus</button>}
+                  </div>
+                  {compressingPhoto === 'beforePhoto' && <p className="mt-1 text-[10px] text-cyan-700">Mengompres foto...</p>}
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">URL Foto Sesudah (After)</label>
-                  <input type="text" value={reportForm.afterPhoto} onChange={e => setReportForm({...reportForm, afterPhoto: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs"/>
-                  {reportForm.afterPhoto && <img src={reportForm.afterPhoto} alt="Preview After" className="mt-2 w-full h-20 object-cover rounded-lg border"/>}
+                  <label className="font-bold text-slate-700 block mb-1">Foto Sesudah (After)</label>
+                  <input ref={afterCameraInputRef} type="file" accept="image/*" capture="environment" onChange={event => handleReportPhotoSelect(event, 'afterPhoto')} className="hidden" />
+                  <input ref={afterGalleryInputRef} type="file" accept="image/*" onChange={event => handleReportPhotoSelect(event, 'afterPhoto')} className="hidden" />
+                  <div className="mt-2 flex h-32 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                    {reportForm.afterPhoto ? <img src={reportForm.afterPhoto} alt="Preview Foto Sesudah" className="h-full w-full object-contain" /> : <span className="text-[11px] text-slate-500">Belum ada foto</span>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button type="button" disabled={compressingPhoto !== null} onClick={() => afterCameraInputRef.current?.click()} className="inline-flex items-center gap-1 rounded-lg bg-cyan-50 px-2 py-1.5 text-[10px] font-bold text-cyan-800 hover:bg-cyan-100 disabled:opacity-50"><Camera className="h-3.5 w-3.5"/>Kamera</button>
+                    <button type="button" disabled={compressingPhoto !== null} onClick={() => afterGalleryInputRef.current?.click()} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50"><Upload className="h-3.5 w-3.5"/>Galeri</button>
+                    {reportForm.afterPhoto && <button type="button" disabled={compressingPhoto !== null} onClick={() => setReportForm(current => ({ ...current, afterPhoto: '' }))} className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5"/>Hapus</button>}
+                  </div>
+                  {compressingPhoto === 'afterPhoto' && <p className="mt-1 text-[10px] text-cyan-700">Mengompres foto...</p>}
                 </div>
               </div>
             </div>
             <div className="pt-2 flex justify-end space-x-2">
               <button type="button" onClick={() => setShowReportModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs cursor-pointer">Batal</button>
-              <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">Simpan Laporan & Selesaikan Tugas</button>
+              <button type="submit" disabled={compressingPhoto !== null} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer disabled:opacity-50">Simpan Laporan & Selesaikan Tugas</button>
             </div>
           </form>
         </div>
