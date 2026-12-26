@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import jsPDF from 'jspdf';
 import { toPng } from 'html-to-image';
-import { getFirebaseCollections, saveFirebaseCollection } from './firebaseSync';
+import { FIRESTORE_COLLECTION_KEYS, getFirebaseCollections, saveFirebaseCollection, subscribeFirebaseCollections } from './firebaseSync';
 import {
   LayoutDashboard, Users, Wrench, Calendar, FileText, Package, 
   DollarSign, BarChart3, Settings, Phone, MapPin, Search, 
@@ -1119,14 +1119,6 @@ const sanitizeUniqueIds = (
     }
   }
 
-  if (changed && storageKey) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(result));
-    } catch (e) {
-      console.warn(`Persist sanitized ${storageKey} failed:`, e);
-    }
-  }
-
   return result;
 };
 
@@ -1185,12 +1177,6 @@ export const syncInvoiceForCompletedWo = (wo: any, currentInvoices: any[], today
       paymentDate: ''
     };
     effectiveInvoices.unshift(newInvoice);
-  }
-
-  try {
-    localStorage.setItem('coolpro_invoices', JSON.stringify(effectiveInvoices));
-  } catch (e) {
-    console.error('Save coolpro_invoices failed:', e);
   }
 
   return effectiveInvoices;
@@ -1262,14 +1248,6 @@ export const syncAllCompletedWoInvoices = (wos: any[], currentInvoices: any[], t
       }
     }
   });
-
-  if (changed) {
-    try {
-      localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
-    } catch (e) {
-      console.error('Save coolpro_invoices failed:', e);
-    }
-  }
 
   return { updatedInvoices, changed };
 };
@@ -2989,7 +2967,6 @@ function DiscountsView({ discounts = [], setDiscounts, showToast, formatIDR }: a
     });
     setDiscounts(updated);
     try {
-      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
     } catch (e) {
       console.warn(e);
     }
@@ -3054,7 +3031,6 @@ function DiscountsView({ discounts = [], setDiscounts, showToast, formatIDR }: a
 
     setDiscounts(updated);
     try {
-      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
     } catch (e) {
       console.warn(e);
     }
@@ -3066,7 +3042,6 @@ function DiscountsView({ discounts = [], setDiscounts, showToast, formatIDR }: a
     const updated = discounts.filter((d: any) => d.id !== discountToDelete.id);
     setDiscounts(updated);
     try {
-      localStorage.setItem('coolpro_discounts', JSON.stringify(updated));
     } catch (e) {
       console.warn(e);
     }
@@ -5556,7 +5531,6 @@ function WorkOrdersView({
       setUnits((prev: any[]) => {
         const updated = [...prev, newUnitObj];
         try {
-          localStorage.setItem('coolpro_units', JSON.stringify(updated));
         } catch (e) {}
         return updated;
       });
@@ -5675,7 +5649,6 @@ function WorkOrdersView({
       setUnits((prev: any[]) => {
         const updated = [...prev, pendingNewPurchasedUnitObj];
         try {
-          localStorage.setItem('coolpro_units', JSON.stringify(updated));
         } catch (e) {}
         return updated;
       });
@@ -5713,7 +5686,6 @@ function WorkOrdersView({
           };
         });
         try {
-          localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
         } catch (e) {}
         return updated;
       });
@@ -5760,7 +5732,6 @@ function WorkOrdersView({
       });
       setWorkOrders(updatedWos);
       try {
-        localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
       } catch (e) {}
 
       // If status is 'Selesai', automatically create or update the official invoice!
@@ -5812,7 +5783,6 @@ function WorkOrdersView({
       setWorkOrders(updatedWos);
       let firebaseSaveSucceeded = true;
       try {
-        localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
       } catch (e) {}
       try {
         await saveFirebaseCollection('coolpro_workorders', updatedWos);
@@ -5851,7 +5821,6 @@ function WorkOrdersView({
     const updatedWos = workOrders.map((w: any) => w.id === wo.id ? updatedWo : w);
     setWorkOrders(updatedWos);
     try {
-      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
     } catch (e) {}
 
     const updatedInvs = syncInvoiceForCompletedWo(updatedWo, invoices, currentToday);
@@ -5901,13 +5870,11 @@ function WorkOrdersView({
       const updatedInvs = invoices.map((inv: any) => inv.id === linkedInv.id ? { ...inv, paymentMethod: newMethod } : inv);
       setInvoices(updatedInvs);
       try {
-        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvs));
       } catch (e) {}
     }
     const updatedWos = workOrders.map((w: any) => w.id === woId ? { ...w, paymentMethod: newMethod } : w);
     setWorkOrders(updatedWos);
     try {
-      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
     } catch (e) {}
     if (activeWoForWa?.id === woId) {
       setActiveWoForWa({ ...activeWoForWa, paymentMethod: newMethod });
@@ -6017,7 +5984,6 @@ function WorkOrdersView({
           return invItem;
         });
         try {
-          localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
         } catch (e) {}
         return updated;
       });
@@ -9861,7 +9827,6 @@ function InventoryView({ inventory, setInventory, showToast, formatIDR }: any) {
       });
       setInventory(updated);
       try {
-        localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
       } catch (err) {}
       showToast(`Suku cadang "${payload.name}" berhasil diperbarui!`);
     } else {
@@ -9876,7 +9841,6 @@ function InventoryView({ inventory, setInventory, showToast, formatIDR }: any) {
       const updated = [newItem, ...inventory];
       setInventory(updated);
       try {
-        localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
       } catch (err) {}
       showToast(`Suku cadang baru "${payload.name}" berhasil ditambahkan ke inventaris!`);
     }
@@ -9892,7 +9856,6 @@ function InventoryView({ inventory, setInventory, showToast, formatIDR }: any) {
     const updated = inventory.filter((item: any) => item.id !== targetId);
     setInventory(updated);
     try {
-      localStorage.setItem('coolpro_inventory', JSON.stringify(updated));
     } catch (err) {}
 
     showToast(`Suku cadang "${targetName}" berhasil dihapus dari inventaris.`, 'info');
@@ -11007,7 +10970,6 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, wha
     const updated = invoices.map(inv => inv.id === invId ? { ...inv, status: newStatus } : inv);
     setInvoices(updated);
     try {
-      localStorage.setItem('coolpro_invoices', JSON.stringify(updated));
     } catch (e) {}
     if (activeInvoice?.id === invId) {
       setActiveInvoice({ ...activeInvoice, status: newStatus });
@@ -11019,7 +10981,6 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, wha
     const updated = invoices.map(inv => inv.id === invId ? { ...inv, paymentMethod: newMethod } : inv);
     setInvoices(updated);
     try {
-      localStorage.setItem('coolpro_invoices', JSON.stringify(updated));
     } catch (e) {}
     if (activeInvoice?.id === invId) {
       setActiveInvoice({ ...activeInvoice, paymentMethod: newMethod });
@@ -11705,7 +11666,6 @@ function SettingsView({
       const updatedSettings = { ...companySettings, ...updatedForm };
       setCompanySettings(updatedSettings);
       try {
-        localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
       } catch (err) {
         console.error(err);
       }
@@ -11720,7 +11680,6 @@ function SettingsView({
     const updatedSettings = { ...companySettings, ...updatedForm };
     setCompanySettings(updatedSettings);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
     } catch (err) {
       console.error(err);
     }
@@ -11835,7 +11794,6 @@ function SettingsView({
     };
     setCompanySettings(updatedSettings);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
     } catch (err) {
       console.error(err);
     }
@@ -11860,7 +11818,6 @@ function SettingsView({
     };
     setCompanySettings(updatedSettings);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
     } catch (err) {
       console.error(err);
     }
@@ -11880,7 +11837,6 @@ function SettingsView({
     };
     setCompanySettings(updatedSettings);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updatedSettings));
     } catch (err) {
       console.error(err);
     }
@@ -11917,7 +11873,6 @@ function SettingsView({
     };
     setCompanySettings(updated);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
     } catch (err) {
       console.error(err);
     }
@@ -11939,7 +11894,6 @@ function SettingsView({
     };
     setCompanySettings(updated);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
     } catch (err) {
       console.error(err);
     }
@@ -11958,7 +11912,6 @@ function SettingsView({
     };
     setCompanySettings(updated);
     try {
-      localStorage.setItem('coolpro_settings', JSON.stringify(updated));
     } catch (err) {
       console.error(err);
     }
@@ -13161,7 +13114,6 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
     });
     setWorkOrders(updatedWos);
     try {
-      localStorage.setItem('coolpro_workorders', JSON.stringify(updatedWos));
     } catch (err) {}
 
     // Synchronize or create official invoice immediately!
@@ -13170,7 +13122,6 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
       setInvoices(effectiveInvs);
     }
     try {
-      localStorage.setItem('coolpro_invoices', JSON.stringify(effectiveInvs));
     } catch (err) {}
 
     // Synchronize and finalize unit status in customer's unit database
@@ -13192,7 +13143,6 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
           return u;
         });
         try {
-          localStorage.setItem('coolpro_units', JSON.stringify(updatedUnits));
         } catch (err) {}
         return updatedUnits;
       });
@@ -14742,7 +14692,7 @@ const findUserByLoginIdentifier = (identifier: string, techniciansList: any[]) =
 
 function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, showToast, todayStr, systemDateInfo, companySettings, onInstall, canInstall }: any) {
   const invitedPhone = new URLSearchParams(window.location.search).get('invite') || '';
-  const savedTechPhone = localStorage.getItem('coolpro_last_tech_phone') || '';
+  const savedTechPhone = sessionStorage.getItem('coolpro_last_tech_phone') || '';
   const savedTech = savedTechPhone ? technicians.find((tech: any) => normalizePhone(tech.phone || '') === normalizePhone(savedTechPhone)) : null;
   const savedTechRole = savedTech ? getNormalizedRoleFromUser(savedTech).role : '';
   const hasPersonalTech = Boolean(savedTech?.isActivated && (savedTechRole === 'Teknisi' || savedTechRole === 'Helper'));
@@ -15180,144 +15130,17 @@ export default function App() {
   const [selectedHelperMobile, setSelectedHelperMobile] = useState(initialAuth?.helperId || 'HELP-01');
   const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
 
-  const [lastSavedTime, setLastSavedTime] = useState<string>(() => {
-    return localStorage.getItem('coolpro_last_saved') || 'Tersimpan Otomatis';
-  });
-
-  const [serviceTypes, setServiceTypes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_servicetypes');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'SRV', 2, 'coolpro_servicetypes');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_SERVICE_TYPES;
-  });
-
-  const [technicians, setTechnicians] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_technicians');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'TECH', 2, 'coolpro_technicians');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_TECHNICIANS;
-  });
-
-  const [customers, setCustomers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_customers');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'CUST', 3, 'coolpro_customers');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_CUSTOMERS;
-  });
-
-  const [units, setUnits] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_units');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'UNIT', 3, 'coolpro_units');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_UNITS;
-  });
-
-  const [inventory, setInventory] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_inventory');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'PART', 3, 'coolpro_inventory');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_INVENTORY;
-  });
-
-  const [workOrders, setWorkOrders] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_workorders');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'WO', 3, 'coolpro_workorders');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_WORK_ORDERS;
-  });
-
-  const [invoices, setInvoices] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_invoices');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'INV', 3, 'coolpro_invoices');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_INVOICES;
-  });
-
-  const [whatsappTemplates, setWhatsappTemplates] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_whatsapp_templates');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'TMP', 2, 'coolpro_whatsapp_templates');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_WHATSAPP_TEMPLATES;
-  });
-
-  const [companySettings, setCompanySettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_settings');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!parsed.bankAccounts || !Array.isArray(parsed.bankAccounts) || parsed.bankAccounts.length === 0) {
-          parsed.bankAccounts = INITIAL_COMPANY_SETTINGS.bankAccounts;
-        } else {
-          parsed.bankAccounts = sanitizeUniqueIds(parsed.bankAccounts, 'BANK', 2);
-        }
-        return parsed;
-      }
-    } catch {
-      // fallback
-    }
-    return INITIAL_COMPANY_SETTINGS;
-  });
-
-  const [discounts, setDiscounts] = useState(() => {
-    try {
-      const saved = localStorage.getItem('coolpro_discounts');
-      if (saved !== null) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return sanitizeUniqueIds(parsed, 'DISC', 3, 'coolpro_discounts');
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_DISCOUNTS;
-  });
+  const [lastSavedTime, setLastSavedTime] = useState('Tersimpan Otomatis');
+  const [serviceTypes, setServiceTypes] = useState<any[]>(INITIAL_SERVICE_TYPES);
+  const [technicians, setTechnicians] = useState<any[]>(INITIAL_TECHNICIANS);
+  const [customers, setCustomers] = useState<any[]>(INITIAL_CUSTOMERS);
+  const [units, setUnits] = useState<any[]>(INITIAL_UNITS);
+  const [inventory, setInventory] = useState<any[]>(INITIAL_INVENTORY);
+  const [workOrders, setWorkOrders] = useState<any[]>(INITIAL_WORK_ORDERS);
+  const [invoices, setInvoices] = useState<any[]>(INITIAL_INVOICES);
+  const [whatsappTemplates, setWhatsappTemplates] = useState<any[]>(INITIAL_WHATSAPP_TEMPLATES);
+  const [companySettings, setCompanySettings] = useState<any>(INITIAL_COMPANY_SETTINGS);
+  const [discounts, setDiscounts] = useState<any[]>(INITIAL_DISCOUNTS);
 
   // Calendar date tracker: only triggers a root update if the date rolls over at midnight
   // (Seconds tick locally inside <LiveClockTime /> so the entire app never re-renders every second!)
@@ -15337,7 +15160,7 @@ export default function App() {
   );
   const todayStr = systemDateInfo.dateStr;
 
-  // Keep latest slices in a ref for zero-overhead unload flush & saveAllToStorage
+  // Keep latest slices available to explicit save/backup actions.
   const latestDataRef = useRef<any>({});
   latestDataRef.current = {
     serviceTypes,
@@ -15352,84 +15175,76 @@ export default function App() {
     discounts
   };
 
-  // Central persistence function to save all state to localStorage (used on manual save, export, refresh, and tab close)
-  const saveAllToStorage = useCallback((customPayload?: any) => {
+  const [isFirestoreReady, setIsFirestoreReady] = useState(false);
+  const lastSyncedDataRef = useRef<Record<string, string>>({});
+
+  const saveAllToStorage = useCallback(async (customPayload?: any) => {
+    if (!isFirestoreReady) return false;
     try {
       const latest = latestDataRef.current;
-      const srv = customPayload?.serviceTypes ?? latest.serviceTypes;
-      const tch = customPayload?.technicians ?? latest.technicians;
-      const cst = customPayload?.customers ?? latest.customers;
-      const unt = customPayload?.units ?? latest.units;
-      const inv = customPayload?.inventory ?? latest.inventory;
-      const wos = customPayload?.workOrders ?? latest.workOrders;
-      const ivs = customPayload?.invoices ?? latest.invoices;
-      const tpl = customPayload?.whatsappTemplates ?? latest.whatsappTemplates;
-      const set = customPayload?.companySettings ?? latest.companySettings;
-      const dsc = customPayload?.discounts ?? latest.discounts;
-
-      localStorage.setItem('coolpro_servicetypes', JSON.stringify(srv));
-      localStorage.setItem('coolpro_technicians', JSON.stringify(tch));
-      localStorage.setItem('coolpro_customers', JSON.stringify(cst));
-      localStorage.setItem('coolpro_units', JSON.stringify(unt));
-      localStorage.setItem('coolpro_inventory', JSON.stringify(inv));
-      localStorage.setItem('coolpro_workorders', JSON.stringify(wos));
-      localStorage.setItem('coolpro_invoices', JSON.stringify(ivs));
-      localStorage.setItem('coolpro_whatsapp_templates', JSON.stringify(tpl));
-      localStorage.setItem('coolpro_settings', JSON.stringify(set));
-      localStorage.setItem('coolpro_discounts', JSON.stringify(dsc));
-
+      const collections = {
+        coolpro_servicetypes: customPayload?.serviceTypes ?? latest.serviceTypes,
+        coolpro_technicians: customPayload?.technicians ?? latest.technicians,
+        coolpro_customers: customPayload?.customers ?? latest.customers,
+        coolpro_units: customPayload?.units ?? latest.units,
+        coolpro_inventory: customPayload?.inventory ?? latest.inventory,
+        coolpro_workorders: customPayload?.workOrders ?? latest.workOrders,
+        coolpro_invoices: customPayload?.invoices ?? latest.invoices,
+        coolpro_whatsapp_templates: customPayload?.whatsappTemplates ?? latest.whatsappTemplates,
+        coolpro_settings: customPayload?.companySettings ?? latest.companySettings,
+        coolpro_discounts: customPayload?.discounts ?? latest.discounts
+      };
+      await Promise.all(Object.entries(collections).map(([key, value]) => saveFirebaseCollection(key, value)));
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
       setLastSavedTime(timeLabel);
-      localStorage.setItem('coolpro_last_saved', timeLabel);
       return true;
     } catch (e) {
-      console.error('Save to localStorage failed:', e);
+      console.error('Save to Firestore failed:', e);
       return false;
     }
-  }, []);
+  }, [isFirestoreReady]);
 
   // Automatically generate & synchronize official invoices whenever Work Orders are completed or updated
   useEffect(() => {
     const { updatedInvoices, changed } = syncAllCompletedWoInvoices(workOrders, invoices, todayStr);
     if (changed) {
       setInvoices(updatedInvoices);
-      try {
-        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
-      } catch (e) {}
     }
   }, [workOrders, todayStr]);
 
-  // Targeted per-slice persistence: only serializes the single collection that changed (no extra root re-renders!)
-  const persistMountedRef = useRef(false);
-  const persistSlice = (key: string, value: any) => {
-    if (!persistMountedRef.current) return;
+  const persistSlice = async (key: string, value: any) => {
+    if (!isFirestoreReady) return;
+    const serialized = JSON.stringify(value);
+    if (lastSyncedDataRef.current[key] === serialized) return;
+    lastSyncedDataRef.current[key] = serialized;
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      await saveFirebaseCollection(key, value);
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
-      localStorage.setItem('coolpro_last_saved', timeLabel);
-    } catch (e) {
-      console.error(`Save ${key} to localStorage failed:`, e);
+      setLastSavedTime(timeLabel);
+    } catch (error) {
+      delete lastSyncedDataRef.current[key];
+      console.error(`Save ${key} to Firestore failed:`, error);
+      showToast(`Gagal menyimpan ${key.replace('coolpro_', '')} ke Firebase. Periksa koneksi lalu coba lagi.`, 'error');
     }
   };
 
-  useEffect(() => { persistSlice('coolpro_servicetypes', serviceTypes); }, [serviceTypes]);
-  useEffect(() => { persistSlice('coolpro_technicians', technicians); }, [technicians]);
-  useEffect(() => { persistSlice('coolpro_customers', customers); }, [customers]);
-  useEffect(() => { persistSlice('coolpro_units', units); }, [units]);
-  useEffect(() => { persistSlice('coolpro_inventory', inventory); }, [inventory]);
-  useEffect(() => { persistSlice('coolpro_workorders', workOrders); }, [workOrders]);
-  useEffect(() => { persistSlice('coolpro_invoices', invoices); }, [invoices]);
-  useEffect(() => { persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates]);
-  useEffect(() => { persistSlice('coolpro_settings', companySettings); }, [companySettings]);
-  useEffect(() => { persistSlice('coolpro_discounts', discounts); }, [discounts]);
-  useEffect(() => { persistMountedRef.current = true; }, []);
+  useEffect(() => { void persistSlice('coolpro_servicetypes', serviceTypes); }, [serviceTypes, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_technicians', technicians); }, [technicians, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_customers', customers); }, [customers, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_units', units); }, [units, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_inventory', inventory); }, [inventory, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_workorders', workOrders); }, [workOrders, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_invoices', invoices); }, [invoices, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_settings', companySettings); }, [companySettings, isFirestoreReady]);
+  useEffect(() => { void persistSlice('coolpro_discounts', discounts); }, [discounts, isFirestoreReady]);
 
-  // Synchronous flush before tab close / refresh (attached once, always reads latest ref)
+  // Best-effort Firestore flush when the browser page is closed or refreshed.
   useEffect(() => {
     const handleBeforeUnload = () => {
-      saveAllToStorage();
+      void saveAllToStorage();
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', handleBeforeUnload);
@@ -15446,6 +15261,63 @@ export default function App() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   }, []);
+
+  const receivedCollectionsRef = useRef(new Set<string>());
+  useEffect(() => subscribeFirebaseCollections((key, value) => {
+    receivedCollectionsRef.current.add(key);
+    if (value !== null) {
+      lastSyncedDataRef.current[key] = JSON.stringify(value);
+      switch (key) {
+        case 'coolpro_servicetypes':
+          if (Array.isArray(value)) setServiceTypes(sanitizeUniqueIds(value, 'SRV', 2));
+          break;
+        case 'coolpro_technicians':
+          if (Array.isArray(value)) setTechnicians(sanitizeUniqueIds(value, 'TECH', 2));
+          break;
+        case 'coolpro_customers':
+          if (Array.isArray(value)) setCustomers(sanitizeUniqueIds(value, 'CUST', 3));
+          break;
+        case 'coolpro_units':
+          if (Array.isArray(value)) setUnits(sanitizeUniqueIds(value, 'UNIT', 3));
+          break;
+        case 'coolpro_inventory':
+          if (Array.isArray(value)) setInventory(sanitizeUniqueIds(value, 'PART', 3));
+          break;
+        case 'coolpro_workorders':
+          if (Array.isArray(value)) setWorkOrders(sanitizeUniqueIds(value, 'WO', 3));
+          break;
+        case 'coolpro_invoices':
+          if (Array.isArray(value)) setInvoices(sanitizeUniqueIds(value, 'INV', 3));
+          break;
+        case 'coolpro_whatsapp_templates':
+          if (Array.isArray(value)) setWhatsappTemplates(sanitizeUniqueIds(value, 'TMP', 2));
+          break;
+        case 'coolpro_settings':
+          if (value && typeof value === 'object') {
+            const settings = value as any;
+            if (!Array.isArray(settings.bankAccounts) || settings.bankAccounts.length === 0) {
+              settings.bankAccounts = INITIAL_COMPANY_SETTINGS.bankAccounts;
+            } else {
+              settings.bankAccounts = sanitizeUniqueIds(settings.bankAccounts, 'BANK', 2);
+            }
+            setCompanySettings(settings);
+          }
+          break;
+        case 'coolpro_discounts':
+          if (Array.isArray(value)) setDiscounts(sanitizeUniqueIds(value, 'DISC', 3));
+          break;
+      }
+    } else {
+      delete lastSyncedDataRef.current[key];
+    }
+
+    if (FIRESTORE_COLLECTION_KEYS.every(collectionKey => receivedCollectionsRef.current.has(collectionKey))) {
+      setIsFirestoreReady(true);
+    }
+  }, (error) => {
+    console.error('Firestore subscription failed:', error);
+    showToast('Gagal menerima pembaruan dari Firebase. Periksa koneksi.', 'error');
+  }), [showToast]);
 
   const handlePerformLogin = (user: any, remember = true) => {
     const normalized = getNormalizedRoleFromUser(user);
@@ -15468,7 +15340,7 @@ export default function App() {
     const activatedTech = { ...technician, pin, isActivated: true };
     setTechnicians((current: any[]) => current.map(tech => tech.id === technician.id ? activatedTech : tech));
     try {
-      localStorage.setItem('coolpro_last_tech_phone', technician.phone);
+      sessionStorage.setItem('coolpro_last_tech_phone', technician.phone);
     } catch (e) {
       console.warn(e);
     }
@@ -15495,18 +15367,22 @@ export default function App() {
     showToast('Anda berhasil keluar dari sesi sistem.');
   };
 
-  const handleForceSaveDatabase = () => {
-    const ok = saveAllToStorage();
+  const handleForceSaveDatabase = async () => {
+    const ok = await saveAllToStorage();
     if (ok) {
-      showToast('Semua data berhasil disimpan permanen! Data tidak akan hilang saat browser ditutup.');
+      showToast('Semua data berhasil disimpan ke Firebase Firestore.');
     } else {
-      showToast('Gagal menyimpan data ke browser!', 'error');
+      showToast('Gagal menyimpan data ke Firebase Firestore.', 'error');
     }
   };
 
-  const handleExportDatabase = () => {
+  const handleExportDatabase = async () => {
     try {
-      saveAllToStorage();
+      const saved = await saveAllToStorage();
+      if (!saved) {
+        showToast('Gagal menyimpan data ke Firebase sebelum membuat backup.', 'error');
+        return;
+      }
       const backupData = {
         appName: 'Coolpro AC Jakarta',
         exportedAt: new Date().toISOString(),
@@ -15591,13 +15467,11 @@ export default function App() {
             payload.companySettings.bankAccounts = sanitizeUniqueIds(payload.companySettings.bankAccounts, 'BANK', 2);
           }
           setCompanySettings(payload.companySettings);
-          localStorage.setItem('coolpro_settings', JSON.stringify(payload.companySettings));
         }
 
         const now = new Date();
         const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
         setLastSavedTime(timeLabel);
-        localStorage.setItem('coolpro_last_saved', timeLabel);
         showToast('Data database berhasil dipulihkan secara penuh!');
       } catch (err) {
         console.error(err);
@@ -15613,83 +15487,35 @@ export default function App() {
     setIsRefreshing(true);
 
     try {
-      const remoteCollections = await getFirebaseCollections([
-        'coolpro_workorders',
-        'coolpro_invoices',
-        'coolpro_technicians'
-      ]);
+      const remoteCollections = await getFirebaseCollections([...FIRESTORE_COLLECTION_KEYS]);
+      const currentWos = Array.isArray(remoteCollections.coolpro_workorders)
+        ? sanitizeUniqueIds(remoteCollections.coolpro_workorders, 'WO', 3)
+        : workOrders;
+      const currentInvs = Array.isArray(remoteCollections.coolpro_invoices)
+        ? sanitizeUniqueIds(remoteCollections.coolpro_invoices, 'INV', 3)
+        : invoices;
 
-      if (Array.isArray(remoteCollections.coolpro_workorders)) {
-        setWorkOrders(sanitizeUniqueIds(remoteCollections.coolpro_workorders, 'WO', 3, 'coolpro_workorders'));
-      }
-      if (Array.isArray(remoteCollections.coolpro_invoices)) {
-        setInvoices(sanitizeUniqueIds(remoteCollections.coolpro_invoices, 'INV', 3, 'coolpro_invoices'));
-      }
-      if (Array.isArray(remoteCollections.coolpro_technicians)) {
-        setTechnicians(sanitizeUniqueIds(remoteCollections.coolpro_technicians, 'TECH', 2, 'coolpro_technicians'));
-      }
+      if (Array.isArray(remoteCollections.coolpro_servicetypes)) setServiceTypes(sanitizeUniqueIds(remoteCollections.coolpro_servicetypes, 'SRV', 2));
+      if (Array.isArray(remoteCollections.coolpro_technicians)) setTechnicians(sanitizeUniqueIds(remoteCollections.coolpro_technicians, 'TECH', 2));
+      if (Array.isArray(remoteCollections.coolpro_customers)) setCustomers(sanitizeUniqueIds(remoteCollections.coolpro_customers, 'CUST', 3));
+      if (Array.isArray(remoteCollections.coolpro_units)) setUnits(sanitizeUniqueIds(remoteCollections.coolpro_units, 'UNIT', 3));
+      if (Array.isArray(remoteCollections.coolpro_inventory)) setInventory(sanitizeUniqueIds(remoteCollections.coolpro_inventory, 'PART', 3));
+      if (Array.isArray(remoteCollections.coolpro_whatsapp_templates)) setWhatsappTemplates(sanitizeUniqueIds(remoteCollections.coolpro_whatsapp_templates, 'TMP', 2));
+      if (Array.isArray(remoteCollections.coolpro_discounts)) setDiscounts(sanitizeUniqueIds(remoteCollections.coolpro_discounts, 'DISC', 3));
+      if (remoteCollections.coolpro_settings && typeof remoteCollections.coolpro_settings === 'object') setCompanySettings(remoteCollections.coolpro_settings);
+      if (Array.isArray(remoteCollections.coolpro_workorders)) setWorkOrders(currentWos);
 
-      // 1. Ambil data terbaru dari localStorage agar sinkron antar tab / aksi latar belakang
-      let currentWos = workOrders;
-      const savedWos = localStorage.getItem('coolpro_workorders');
-      if (savedWos) {
-        try {
-          const parsed = JSON.parse(savedWos);
-          if (Array.isArray(parsed)) {
-            currentWos = sanitizeUniqueIds(parsed, 'WO', 3, 'coolpro_workorders');
-            setWorkOrders(currentWos);
-          }
-        } catch (e) {}
-      }
+      FIRESTORE_COLLECTION_KEYS.forEach(key => {
+        const value = remoteCollections[key];
+        if (value !== null && value !== undefined) lastSyncedDataRef.current[key] = JSON.stringify(value);
+      });
 
-      let currentInvs = invoices;
-      const savedInvs = localStorage.getItem('coolpro_invoices');
-      if (savedInvs) {
-        try {
-          const parsed = JSON.parse(savedInvs);
-          if (Array.isArray(parsed)) {
-            currentInvs = sanitizeUniqueIds(parsed, 'INV', 3, 'coolpro_invoices');
-          }
-        } catch (e) {}
-      }
-
-      // Sinkronkan juga tabel pelanggan, unit, inventaris, layanan, diskon dari storage
-      const savedCust = localStorage.getItem('coolpro_customers');
-      if (savedCust) { try { const p = JSON.parse(savedCust); if (Array.isArray(p)) setCustomers(sanitizeUniqueIds(p, 'CUST', 3, 'coolpro_customers')); } catch (e) {} }
-      const savedUnits = localStorage.getItem('coolpro_units');
-      if (savedUnits) { try { const p = JSON.parse(savedUnits); if (Array.isArray(p)) setUnits(sanitizeUniqueIds(p, 'UNIT', 3, 'coolpro_units')); } catch (e) {} }
-      const savedInv = localStorage.getItem('coolpro_inventory');
-      if (savedInv) { try { const p = JSON.parse(savedInv); if (Array.isArray(p)) setInventory(sanitizeUniqueIds(p, 'PART', 3, 'coolpro_inventory')); } catch (e) {} }
-      const savedSrv = localStorage.getItem('coolpro_servicetypes');
-      if (savedSrv) { try { const p = JSON.parse(savedSrv); if (Array.isArray(p)) setServiceTypes(sanitizeUniqueIds(p, 'SRV', 2, 'coolpro_servicetypes')); } catch (e) {} }
-      const savedDisc = localStorage.getItem('coolpro_discounts');
-      if (savedDisc) { try { const p = JSON.parse(savedDisc); if (Array.isArray(p)) setDiscounts(sanitizeUniqueIds(p, 'DISC', 3, 'coolpro_discounts')); } catch (e) {} }
-      const savedSettings = localStorage.getItem('coolpro_settings');
-      if (savedSettings) {
-        try {
-          const p = JSON.parse(savedSettings);
-          if (p && typeof p === 'object') {
-            if (Array.isArray(p.bankAccounts)) {
-              p.bankAccounts = sanitizeUniqueIds(p.bankAccounts, 'BANK', 2);
-            }
-            setCompanySettings(p);
-          }
-        } catch (e) {}
-      }
-
-      // 2. Jalankan sinkronisasi menyeluruh: buat invoice untuk semua WO Selesai yang belum punya invoice,
-      //    serta perbarui rincian harga, suku cadang & multi-diskon pada invoice
       const { updatedInvoices } = syncAllCompletedWoInvoices(currentWos, currentInvs, todayStr);
       setInvoices(updatedInvoices);
-      try {
-        localStorage.setItem('coolpro_invoices', JSON.stringify(updatedInvoices));
-      } catch (e) {}
 
-      // 3. Perbarui catatan waktu penyimpanan
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
       setLastSavedTime(timeLabel);
-      localStorage.setItem('coolpro_last_saved', timeLabel);
 
       const completedCount = currentWos.filter((w: any) => w.status === 'Selesai').length;
       showToast(`Data sistem & invoice berhasil diperbarui! ${updatedInvoices.length} Invoice aktif & ${completedCount} WO selesai tersinkron.`);
@@ -15716,20 +15542,9 @@ export default function App() {
     setDiscounts(INITIAL_DISCOUNTS);
 
     try {
-      localStorage.setItem('coolpro_servicetypes', JSON.stringify(INITIAL_SERVICE_TYPES));
-      localStorage.setItem('coolpro_technicians', JSON.stringify(INITIAL_TECHNICIANS));
-      localStorage.setItem('coolpro_customers', JSON.stringify(INITIAL_CUSTOMERS));
-      localStorage.setItem('coolpro_units', JSON.stringify(INITIAL_UNITS));
-      localStorage.setItem('coolpro_inventory', JSON.stringify(INITIAL_INVENTORY));
-      localStorage.setItem('coolpro_workorders', JSON.stringify(INITIAL_WORK_ORDERS));
-      localStorage.setItem('coolpro_invoices', JSON.stringify(INITIAL_INVOICES));
-      localStorage.setItem('coolpro_whatsapp_templates', JSON.stringify(INITIAL_WHATSAPP_TEMPLATES));
-      localStorage.setItem('coolpro_settings', JSON.stringify(INITIAL_COMPANY_SETTINGS));
-      localStorage.setItem('coolpro_discounts', JSON.stringify(INITIAL_DISCOUNTS));
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
       setLastSavedTime(timeLabel);
-      localStorage.setItem('coolpro_last_saved', timeLabel);
     } catch (err) {
       console.error(err);
     }
@@ -15743,10 +15558,6 @@ export default function App() {
     setInvoices([]);
 
     try {
-      localStorage.setItem('coolpro_customers', JSON.stringify([]));
-      localStorage.setItem('coolpro_units', JSON.stringify([]));
-      localStorage.setItem('coolpro_workorders', JSON.stringify([]));
-      localStorage.setItem('coolpro_invoices', JSON.stringify([]));
     } catch (err) {
       console.error(err);
     }
@@ -15758,8 +15569,6 @@ export default function App() {
     setInvoices([]);
 
     try {
-      localStorage.setItem('coolpro_workorders', JSON.stringify([]));
-      localStorage.setItem('coolpro_invoices', JSON.stringify([]));
     } catch (err) {
       console.error(err);
     }
