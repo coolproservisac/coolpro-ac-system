@@ -6,9 +6,15 @@
   "display": "standalone",
   "icons": [
     {
-      "src": "/coolpro-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/coolpro-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/coolpro-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     }
   ],
