@@ -49,6 +49,17 @@ export type InternalMessage = {
   readBy: string[];
 };
 
+export type TechnicianLocation = {
+  technicianId: string;
+  name: string;
+  roleType: string;
+  lat: number;
+  lng: number;
+  accuracy: number;
+  updatedAt: string;
+  isSharing: boolean;
+};
+
 const parseCollectionValue = (value: unknown) =>
   typeof value === "string" ? JSON.parse(value) : value;
 
@@ -121,6 +132,22 @@ export async function markInternalMessageRead(messageId: string, userId: string)
   await updateDoc(doc(db, INTERNAL_MESSAGES_COLLECTION, messageId), {
     readBy: arrayUnion(userId)
   });
+}
+
+export function subscribeTechnicianLocations(
+  listener: (locations: TechnicianLocation[]) => void,
+  onError: CollectionErrorListener
+): () => void {
+  return onSnapshot(collection(db, "technician_locations"), (snapshot) => {
+    listener(snapshot.docs.map((locationDoc) => ({
+      ...locationDoc.data(),
+      technicianId: locationDoc.id
+    })) as TechnicianLocation[]);
+  }, onError);
+}
+
+export async function saveTechnicianLocation(location: TechnicianLocation): Promise<void> {
+  await setDoc(doc(db, "technician_locations", location.technicianId), location);
 }
 
 export function startFirebaseSync() {

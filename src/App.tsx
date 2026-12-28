@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import jsPDF from 'jspdf';
 import { toPng } from 'html-to-image';
-import { FIRESTORE_COLLECTION_KEYS, getFirebaseCollections, markInternalMessageRead, saveFirebaseCollection, sendInternalMessage, subscribeFirebaseCollections, subscribeInternalMessages, type InternalMessage } from './firebaseSync';
+import { FIRESTORE_COLLECTION_KEYS, getFirebaseCollections, markInternalMessageRead, saveFirebaseCollection, saveTechnicianLocation, sendInternalMessage, subscribeFirebaseCollections, subscribeInternalMessages, subscribeTechnicianLocations, type InternalMessage, type TechnicianLocation } from './firebaseSync';
 import {
   LayoutDashboard, Users, Wrench, Calendar, FileText, Package, 
   DollarSign, BarChart3, Settings, Phone, MapPin, Search, 
@@ -1298,7 +1300,142 @@ export const syncAllCompletedWoInvoices = (wos: any[], currentInvoices: any[], t
 // ==========================================
 // 1. DASHBOARD VIEW
 // ==========================================
-function DashboardView({ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }: any) {
+const parseMapCoordinates = (mapLink?: string) => {
+  if (!mapLink) return null;
+  let source = String(mapLink);
+  try {
+    source = decodeURIComponent(source);
+  } catch {
+    source = String(mapLink);
+  }
+  const queryMatch = source.match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i);
+  const atMatch = source.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  const placeMatch = source.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  const rawMatch = source.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  const match = queryMatch || atMatch || placeMatch || rawMatch;
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+};
+
+function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, currentUser, role, className = '' }: any) {
+  const mapElementRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const isFieldUser = role === 'Teknisi' || role === 'Helper';
+  const visibleWorkOrders = (workOrders || []).filter((wo: any) =>
+    wo.scheduleDate === todayStr && (!isFieldUser || String(wo.technicianId) === String(currentUser?.id))
+  );
+  const activeLocations = (locations || []).filter((location: TechnicianLocation) =>
+    location.isSharing && Number.isFinite(Number(location.lat)) && Number.isFinite(Number(location.lng))
+  );
+
+  useEffect(() => {
+    if (!mapElementRef.current || mapRef.current) return;
+    const map = L.map(mapElementRef.current, { scrollWheelZoom: true }).setView([-6.2, 106.8167], 11);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+    mapRef.current = map;
+    markerLayerRef.current = L.layerGroup().addTo(map);
+    const invalidate = () => map.invalidateSize();
+    const timer = window.setTimeout(invalidate, 100);
+    const observer = new ResizeObserver(invalidate);
+    observer.observe(mapElementRef.current);
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      map.remove();
+      mapRef.current = null;
+      markerLayerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = markerLayerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    const bounds: L.LatLngExpression[] = [];
+
+    activeLocations.forEach((location: TechnicianLocation) => {
+      const position: L.LatLngExpression = [Number(location.lat), Number(location.lng)];
+      const marker = L.circleMarker(position, {
+        radius: 9,
+        color: '#0e7490',
+        weight: 3,
+        fillColor: '#22d3ee',
+        fillOpacity: 0.9
+      }).addTo(layer);
+      const popup = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = location.name;
+      const roleLine = document.createElement('div');
+      roleLine.textContent = location.roleType || 'Teknisi';
+      const timeLine = document.createElement('div');
+      timeLine.textContent = `Update ${new Date(location.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`;
+      popup.append(heading, roleLine, timeLine);
+      marker.bindPopup(popup);
+      bounds.push(position);
+    });
+
+    visibleWorkOrders.forEach((wo: any) => {
+      const customer = (customers || []).find((item: any) => item.id === wo.customerId);
+      const coordinates = parseMapCoordinates(customer?.mapLink);
+      if (!coordinates) return;
+      const position: L.LatLngExpression = [coordinates.lat, coordinates.lng];
+      const marker = L.circleMarker(position, {
+        radius: 9,
+        color: '#c2410c',
+        weight: 3,
+        fillColor: '#fb923c',
+        fillOpacity: 0.95
+      }).addTo(layer);
+      const popup = document.createElement('div');
+      const heading = document.createElement('strong');
+      heading.textContent = customer?.name || wo.customerName || 'Customer';
+      const schedule = document.createElement('div');
+      schedule.textContent = `Jadwal ${wo.startTime || '--:--'} · ${wo.status || 'Terjadwal'}`;
+      const navigation = document.createElement('a');
+      navigation.href = `https://www.google.com/maps?q=${coordinates.lat},${coordinates.lng}`;
+      navigation.target = '_blank';
+      navigation.rel = 'noopener noreferrer';
+      navigation.textContent = 'Navigasi Google Maps';
+      navigation.style.display = 'inline-block';
+      navigation.style.marginTop = '6px';
+      navigation.style.color = '#0369a1';
+      popup.append(heading, schedule, navigation);
+      marker.bindPopup(popup);
+      bounds.push(position);
+    });
+
+    if (bounds.length) map.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 14 });
+    else map.setView([-6.2, 106.8167], 11);
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 100);
+    return () => window.clearTimeout(resizeTimer);
+  }, [activeLocations, visibleWorkOrders, customers]);
+
+  return (
+    <section className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
+      <div className="flex flex-col gap-1 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div><h3 className="font-bold text-slate-900">Peta Lokasi Tim &amp; Kunjungan Hari Ini</h3><p className="text-[11px] text-slate-500">Lokasi teknisi yang aktif berbagi dan titik customer dari jadwal hari ini.</p></div>
+        <div className="flex gap-3 text-[10px] font-semibold text-slate-600"><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-cyan-500"/>Tim ({activeLocations.length})</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-orange-500"/>Kunjungan ({visibleWorkOrders.filter((wo: any) => parseMapCoordinates(customers?.find((item: any) => item.id === wo.customerId)?.mapLink)).length})</span></div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px]">
+        <div ref={mapElementRef} className="h-[400px] w-full bg-slate-100"/>
+        <aside className="max-h-[400px] overflow-y-auto border-t border-slate-100 p-3 md:border-l md:border-t-0">
+          <h4 className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Teknisi GPS Aktif</h4>
+          {activeLocations.length ? activeLocations.map((location: TechnicianLocation) => <div key={location.technicianId} className="border-b border-slate-100 py-2 last:border-0"><p className="text-xs font-bold text-slate-800">{location.name}</p><p className="text-[10px] text-slate-500">{location.roleType} · {new Date(location.updatedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })} WIB</p></div>) : <p className="text-xs text-slate-400">Belum ada teknisi yang membagikan lokasi.</p>}
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function DashboardView({ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo, technicianLocations, currentUser, role }: any) {
   const currentToday = todayStr || '2026-10-25';
   const todayJobs = workOrders.filter((w: any) => w.scheduleDate === currentToday);
   const pendingJobs = workOrders.filter((w: any) => ['Permintaan baru', 'Menunggu penjadwalan', 'Terjadwal', 'Menunggu Persetujuan Pelanggan'].includes(w.status));
@@ -1433,6 +1570,7 @@ function DashboardView({ workOrders, customers, units, technicians, invoices, se
           </div>
         </div>
       </div>
+      <LiveTeamMap {...{ locations: technicianLocations, workOrders, customers, technicians, todayStr, currentUser, role }} />
     </div>
   );
 }
@@ -13366,7 +13504,7 @@ function SettingsView({
 // ==========================================
 // 16. TECH MOBILE VIEW (Strict 4-Step Workflow for Washing Specialists)
 // ==========================================
-function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices, saveWorkOrdersToCloud }: any) {
+function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices, saveWorkOrdersToCloud, isCloudLoaded, locationSharingEnabled, isUpdatingLocation, onLocationSharingChange, onManualLocationUpdate }: any) {
 
   const userRole = getNormalizedRoleFromUser(currentUser).role;
   const isFieldUser = userRole === 'Teknisi' || userRole === 'Helper';
@@ -13806,6 +13944,21 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   </select>
 )}
         </div>
+
+        {isFieldUser && <section className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-800/80 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${locationSharingEnabled ? 'animate-pulse bg-emerald-400' : 'bg-slate-500'}`}/><p className="text-xs font-black text-white">{locationSharingEnabled ? 'GPS Aktif' : 'GPS Nonaktif'}</p></div>
+            <p className="mt-1 text-[10px] text-slate-400">Lokasi diperbarui setiap 10 menit saat berbagi aktif.</p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" disabled={!isCloudLoaded || isUpdatingLocation} onClick={() => onLocationSharingChange(!locationSharingEnabled)} className={`rounded-lg px-3 py-2 text-[11px] font-bold disabled:opacity-50 ${locationSharingEnabled ? 'bg-rose-600 text-white hover:bg-rose-500' : 'bg-emerald-600 text-white hover:bg-emerald-500'}`}>
+              {locationSharingEnabled ? 'Matikan Berbagi GPS' : 'Bagikan Lokasi GPS'}
+            </button>
+            <button type="button" disabled={!isCloudLoaded || isUpdatingLocation} onClick={onManualLocationUpdate} className="rounded-lg border border-cyan-400/50 bg-cyan-950 px-3 py-2 text-[11px] font-bold text-cyan-200 hover:bg-cyan-900 disabled:opacity-50">
+              {isUpdatingLocation ? 'Memperbarui...' : 'Update Lokasi Sekarang'}
+            </button>
+          </div>
+        </section>}
 
         {/* MODE TABS (Hari Ini / Grid Perminggu / Riwayat Minggu Ini) */}
         <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/70 rounded-xl border border-slate-800 text-xs">
@@ -16571,7 +16724,11 @@ export default function App() {
   const cloudError = Object.values(cloudErrors)[0] ?? null;
   const lastSyncedDataRef = useRef<Record<string, string>>({});
   const [internalMessages, setInternalMessages] = useState<InternalMessage[]>([]);
+  const [technicianLocations, setTechnicianLocations] = useState<TechnicianLocation[]>([]);
   const [selectedChatRoomId, setSelectedChatRoomId] = useState<string | null>(null);
+  const [locationSharingEnabled, setLocationSharingEnabled] = useState(false);
+  const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
+  const lastLocationUpdateRef = useRef(0);
   const currentChatUserId = String(currentUser?.id || currentUser?.username || '');
   const isFieldMobileUser = role === 'Teknisi' || role === 'Helper';
   const fieldDashboardTab = role === 'Helper' ? 'helper_mobile' : 'tech_mobile';
@@ -16597,6 +16754,7 @@ export default function App() {
         setSelectedChatRoomId(null);
         setActiveTab(fieldDashboardTab);
       }
+      if (activeTab === 'tech_maps') setActiveTab(fieldDashboardTab);
       window.history.pushState({ coolproTechNav: 'dashboard' }, '');
     };
     window.addEventListener('popstate', handleFieldNavigationBack);
@@ -16607,6 +16765,10 @@ export default function App() {
     if (activeTab !== 'internal_chat') window.history.pushState({ coolproTechNav: 'chat-list' }, '');
     setSelectedChatRoomId(null);
     setActiveTab('internal_chat');
+  };
+  const openFieldMaps = () => {
+    if (activeTab !== 'tech_maps') window.history.pushState({ coolproTechNav: 'maps' }, '');
+    setActiveTab('tech_maps');
   };
   const returnToFieldDashboard = () => {
     setSelectedChatRoomId(null);
@@ -16627,6 +16789,7 @@ export default function App() {
   useEffect(() => {
     if (!isCloudLoaded || !currentUser) {
       setInternalMessages([]);
+      setTechnicianLocations([]);
       return;
     }
     return subscribeInternalMessages((messages) => {
@@ -16642,6 +16805,25 @@ export default function App() {
       setCloudErrors(current => ({ ...current, internal_messages: error.message }));
     });
   }, [isCloudLoaded, currentUser?.id, currentUser?.username]);
+
+  useEffect(() => {
+    if (!isCloudLoaded) {
+      setTechnicianLocations([]);
+      return;
+    }
+    return subscribeTechnicianLocations((locations) => {
+      setTechnicianLocations(locations);
+      setCloudErrors(current => {
+        if (!current.technician_locations) return current;
+        const next = { ...current };
+        delete next.technician_locations;
+        return next;
+      });
+    }, (error) => {
+      console.error('Gagal menerima lokasi teknisi dari Firebase:', error);
+      setCloudErrors(current => ({ ...current, technician_locations: error.message }));
+    });
+  }, [isCloudLoaded]);
 
   const saveAllToStorage = useCallback(async (customPayload?: any) => {
     if (!isCloudLoaded) return false;
@@ -16757,6 +16939,100 @@ export default function App() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   }, []);
+
+  const updateCurrentGpsLocation = useCallback(async (isSharing = locationSharingEnabled, notify = false) => {
+    if (!isCloudLoaded) {
+      if (notify) showToast('Data cloud belum selesai dimuat. Lokasi belum dikirim.', 'error');
+      return false;
+    }
+    const technician = technicians.find((item: any) => String(item.id) === String(currentUser?.id));
+    if (!technician || !navigator.geolocation) {
+      if (notify) showToast(!technician ? 'Akun aktif tidak ditemukan pada Master Teknisi.' : 'Perangkat ini tidak mendukung GPS.', 'error');
+      return false;
+    }
+    setIsUpdatingLocation(true);
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 20000,
+          maximumAge: 0
+        });
+      });
+      const location: TechnicianLocation = {
+        technicianId: String(technician.id),
+        name: technician.name || currentUser?.name || 'Teknisi',
+        roleType: technician.roleType || getNormalizedRoleFromUser(currentUser).role,
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        updatedAt: new Date().toISOString(),
+        isSharing
+      };
+      await saveTechnicianLocation(location);
+      lastLocationUpdateRef.current = Date.now();
+      if (notify) showToast('Lokasi GPS berhasil diperbarui dan disinkronkan.');
+      return true;
+    } catch (error) {
+      console.error('Gagal memperbarui lokasi GPS teknisi:', error);
+      const isGeolocationError = typeof error === 'object' && error !== null && 'code' in error;
+      const message = isGeolocationError
+        ? error.code === 1 ? 'Izin lokasi ditolak. Aktifkan akses GPS pada browser/perangkat.' : 'GPS tidak dapat menentukan lokasi saat ini.'
+        : error instanceof Error ? error.message : String(error);
+      if (notify) showToast(`Lokasi GPS gagal diperbarui: ${message}`, 'error');
+      return false;
+    } finally {
+      setIsUpdatingLocation(false);
+    }
+  }, [isCloudLoaded, locationSharingEnabled, technicians, currentUser, showToast]);
+
+  const handleLocationSharingChange = async (enabled: boolean) => {
+    if (!isCloudLoaded) {
+      showToast('Data cloud belum selesai dimuat.', 'error');
+      return;
+    }
+    if (enabled) {
+      setLocationSharingEnabled(true);
+      return;
+    }
+    setLocationSharingEnabled(false);
+    const existing = technicianLocations.find(location => String(location.technicianId) === String(currentUser?.id));
+    if (!existing) return;
+    try {
+      await saveTechnicianLocation({ ...existing, isSharing: false });
+      showToast('Berbagi lokasi GPS dinonaktifkan.');
+    } catch (error) {
+      console.error('Gagal menonaktifkan berbagi lokasi GPS:', error);
+      setLocationSharingEnabled(true);
+      showToast('Status berbagi lokasi gagal diperbarui ke Firebase.', 'error');
+    }
+  };
+
+  const handleManualLocationUpdate = async () => {
+    if (!locationSharingEnabled) setLocationSharingEnabled(true);
+    await updateCurrentGpsLocation(true, true);
+  };
+
+  useEffect(() => {
+    if (!isFieldMobileUser || !locationSharingEnabled || !isCloudLoaded) return;
+    const intervalMs = 10 * 60 * 1000;
+    if (Date.now() - lastLocationUpdateRef.current >= intervalMs) {
+      void updateCurrentGpsLocation(true);
+    }
+    const timer = window.setInterval(() => {
+      void updateCurrentGpsLocation(true);
+    }, intervalMs);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastLocationUpdateRef.current >= intervalMs) {
+        void updateCurrentGpsLocation(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isFieldMobileUser, locationSharingEnabled, isCloudLoaded, updateCurrentGpsLocation]);
 
   useEffect(() => {
     let active = true;
@@ -17583,7 +17859,7 @@ export default function App() {
         )}
 
         <main className={`flex-1 p-4 lg:p-8 overflow-y-auto bg-slate-50 ${isFieldMobileUser ? 'pb-24 lg:pb-8' : ''}`}>
-          {activeTab === 'dashboard' && <DashboardView {...{ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }} />}
+          {activeTab === 'dashboard' && <DashboardView {...{ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo, technicianLocations, currentUser, role }} />}
           {activeTab === 'internal_chat' && <InternalChatView
             {...{
               currentUser,
@@ -17638,18 +17914,22 @@ export default function App() {
               lastSavedTime={lastSavedTime}
             />
           )}
-          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices, saveWorkOrdersToCloud }} />}
+          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices, saveWorkOrdersToCloud, isCloudLoaded, locationSharingEnabled, isUpdatingLocation, onLocationSharingChange: handleLocationSharingChange, onManualLocationUpdate: handleManualLocationUpdate }} />}
           {activeTab === 'helper_mobile' && <HelperMobileView {...{ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
+          {activeTab === 'tech_maps' && <LiveTeamMap {...{ locations: technicianLocations, workOrders, customers, technicians, todayStr, currentUser, role }} className="min-h-[400px]" />}
         </main>
       </div>
       {isFieldMobileUser && (
-        <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden" aria-label="Navigasi Teknisi">
+        <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-3 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden" aria-label="Navigasi Teknisi">
           <button type="button" onClick={returnToFieldDashboard} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab !== 'internal_chat' ? 'text-cyan-800' : 'text-slate-500'}`}>
             <LayoutDashboard className="h-5 w-5"/><span>Dashboard</span>
           </button>
           <button type="button" onClick={openFieldChat} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab === 'internal_chat' ? 'text-cyan-800' : 'text-slate-500'}`}>
             <MessageSquare className="h-5 w-5"/><span>Chat Internal</span>
             {internalUnreadCount > 0 && <span className="absolute left-1/2 top-1 ml-2 min-w-5 rounded-full bg-rose-600 px-1.5 py-0.5 text-center text-[10px] font-black text-white">{internalUnreadCount}</span>}
+          </button>
+          <button type="button" onClick={openFieldMaps} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab === 'tech_maps' ? 'text-cyan-800' : 'text-slate-500'}`}>
+            <MapPin className="h-5 w-5"/><span>Maps</span>
           </button>
         </nav>
       )}
