@@ -768,7 +768,7 @@ const getSystemDateTime = (companySettings?: any, tickDate?: Date) => {
 };
 
 const formatWhatsAppNumber = (phone: any) => {
-  let clean = (phone || '').replace(/\D/g, '');
+  let clean = String(phone ?? '').replace(/\D/g, '');
   if (clean.startsWith('0')) {
     clean = '62' + clean.slice(1);
   }
@@ -11252,50 +11252,44 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
     let temporaryHost: HTMLDivElement | null = null;
     let temporaryRoot: ReturnType<typeof createRoot> | null = null;
-    let targetEl: HTMLElement | null;
-    if (forWhatsApp) {
-      const invoiceWo = workOrders.find((wo: any) => wo.id === inv.woId);
-      const invoiceCustomer = customers.find((customer: any) => customer.id === inv.customerId);
-      const invoiceUnit = units.find((unit: any) => unit.id === invoiceWo?.unitId) || units.find((unit: any) => unit.customerId === inv.customerId);
-      temporaryHost = document.createElement('div');
-      temporaryHost.style.position = 'fixed';
-      temporaryHost.style.left = '-10000px';
-      temporaryHost.style.top = '0';
-      temporaryHost.style.width = '210mm';
-      temporaryHost.style.backgroundColor = '#ffffff';
-      document.body.appendChild(temporaryHost);
-      temporaryRoot = createRoot(temporaryHost);
-      flushSync(() => temporaryRoot!.render(
-        <InvoiceDocumentA5Landscape
-          invoice={inv}
-          customer={invoiceCustomer}
-          workOrder={invoiceWo}
-          unit={invoiceUnit}
-          companySettings={companySettings}
-          formatIDR={formatIDR}
-          units={units}
-          customers={customers}
-          workOrders={workOrders}
-          technicians={technicians}
-        />
-      ));
-      targetEl = temporaryHost.querySelector('.invoice-a5-landscape-sheet');
-    } else {
-      // Prioritaskan modal jika terbuka, lalu sheet tab preview di layar, atau selector class
-      targetEl = (showDetailModal && modalInvoiceRef.current)
-        ? modalInvoiceRef.current
-        : (invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`) || document.querySelector('.invoice-a5-landscape-sheet')) as HTMLElement | null;
-    }
-
-    if (!targetEl) {
-      showToast('Gagal memuat visual dokumen Invoice untuk konversi PDF.', 'error');
-      setIsDownloadingInvPdf(false);
-      temporaryRoot?.unmount();
-      temporaryHost?.remove();
-      return false;
-    }
-
     try {
+      let targetEl: HTMLElement | null;
+      if (forWhatsApp) {
+        const invoiceWo = workOrders.find((wo: any) => wo.id === inv.woId);
+        const invoiceCustomer = customers.find((customer: any) => customer.id === inv.customerId);
+        const invoiceUnit = units.find((unit: any) => unit.id === invoiceWo?.unitId) || units.find((unit: any) => unit.customerId === inv.customerId);
+        temporaryHost = document.createElement('div');
+        temporaryHost.style.position = 'fixed';
+        temporaryHost.style.left = '-10000px';
+        temporaryHost.style.top = '0';
+        temporaryHost.style.width = '210mm';
+        temporaryHost.style.backgroundColor = '#ffffff';
+        document.body.appendChild(temporaryHost);
+        temporaryRoot = createRoot(temporaryHost);
+        flushSync(() => temporaryRoot!.render(
+          <InvoiceDocumentA5Landscape
+            invoice={inv}
+            customer={invoiceCustomer}
+            workOrder={invoiceWo}
+            unit={invoiceUnit}
+            companySettings={companySettings}
+            formatIDR={formatIDR}
+            units={units}
+            customers={customers}
+            workOrders={workOrders}
+            technicians={technicians}
+          />
+        ));
+        targetEl = temporaryHost.querySelector('.invoice-a5-landscape-sheet');
+      } else {
+        // Prioritaskan modal jika terbuka, lalu sheet tab preview di layar, atau selector class
+        targetEl = (showDetailModal && modalInvoiceRef.current)
+          ? modalInvoiceRef.current
+          : (invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`) || document.querySelector('.invoice-a5-landscape-sheet')) as HTMLElement | null;
+      }
+
+      if (!targetEl) throw new Error('Visual dokumen Invoice tidak ditemukan');
+
       // Jeda sejenak untuk rendering fonts & image
       await new Promise(r => setTimeout(r, 160));
 
@@ -11396,7 +11390,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
         }).join('; ')
       : (wo?.jobTypes ? wo.jobTypes.join(', ') : (wo?.jobType || 'Servis AC'));
 
-    const rawMsg = tmp.content
+    const rawMsg = String(tmp.content ?? '')
       .replace(/\[NAMA_PELANGGAN\]/g, cust?.name || '')
       .replace(/\[JENIS_JASA\]/g, jasaStr)
       .replace(/\[MEREK_UNIT\]/g, merekStr)
@@ -11432,20 +11426,44 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
   const sendInvoiceWa = async () => {
     const targetInv = liveActiveInvoice;
-    if (!targetInv) return;
+    if (!targetInv) {
+      showToast('Pilih invoice terlebih dahulu.', 'error');
+      return;
+    }
     const cust = customers.find((c: any) => c.id === targetInv.customerId);
     const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
-    if (!cust || !tmp) return;
+    if (!cust || !tmp) {
+      showToast('Data pelanggan atau template WhatsApp tidak ditemukan.', 'error');
+      return;
+    }
 
     const message = buildInvoiceWaMessage(targetInv, tmp);
     const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone);
+    if (!phoneNum) {
+      showToast('Nomor WhatsApp pelanggan belum tersedia atau tidak valid.', 'error');
+      return;
+    }
     const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+    const whatsappTab = window.open('about:blank', '_blank');
+    if (!whatsappTab) {
+      const link = document.createElement('a');
+      link.href = waUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
 
     if (autoDownloadInvoiceBeforeWa) {
-      const whatsappTab = window.open('about:blank', '_blank');
-      const pdfDownloaded = await handleDownloadInvoicePdf(targetInv, true);
-      if (whatsappTab) whatsappTab.location.href = waUrl;
-      else window.open(waUrl, '_blank');
+      let pdfDownloaded = false;
+      try {
+        pdfDownloaded = await handleDownloadInvoicePdf(targetInv, true);
+      } catch (error) {
+        console.error('Gagal menyiapkan PDF invoice untuk WhatsApp:', error);
+        showToast('PDF Invoice gagal diunduh. WhatsApp tetap dibuka.', 'error');
+      }
+      if (whatsappTab && !whatsappTab.closed) whatsappTab.location.href = waUrl;
       setShowWaModal(false);
       showToast(pdfDownloaded
         ? 'PDF Invoice diunduh. Silakan lampirkan (drag & drop) file PDF ke chat WhatsApp pelanggan.'
@@ -11453,7 +11471,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
       return;
     }
 
-    window.open(waUrl, '_blank');
+    if (whatsappTab && !whatsappTab.closed) whatsappTab.location.href = waUrl;
     setShowWaModal(false);
     showToast('Admin membuka WhatsApp untuk mengirim invoice fisik ke pelanggan...');
   };
