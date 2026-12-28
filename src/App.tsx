@@ -11001,6 +11001,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => findDefaultInvoiceTemplateId());
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [isDownloadingInvPdf, setIsDownloadingInvPdf] = useState(false);
+  const [autoDownloadInvoiceBeforeWa, setAutoDownloadInvoiceBeforeWa] = useState(true);
 
   const invoiceSheetRef = useRef<HTMLDivElement>(null);
   const modalInvoiceRef = useRef<HTMLDivElement>(null);
@@ -11008,6 +11009,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
   const openInvoiceWaModal = (inv: any) => {
     setActiveInvoice(inv);
     setSelectedTemplateId(findDefaultInvoiceTemplateId());
+    setAutoDownloadInvoiceBeforeWa(true);
     setShowWaModal(true);
   };
 
@@ -11070,25 +11072,59 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
   };
 
   // Fungsi Download PDF format A5 Landscape
-  const handleDownloadInvoicePdf = async (invToDownload?: any) => {
+  const handleDownloadInvoicePdf = async (invToDownload?: any, forWhatsApp = false): Promise<boolean> => {
     const inv = invToDownload || activeInvoice;
     if (!inv) {
       showToast('Pilih invoice terlebih dahulu!', 'error');
-      return;
+      return false;
     }
 
     setIsDownloadingInvPdf(true);
     showToast(`Sedang membuat file PDF Invoice Fisik A5 Landscape (${inv.id})...`);
 
-    // Prioritaskan modal jika terbuka, lalu sheet tab preview di layar, atau selector class
-    const targetEl = (showDetailModal && modalInvoiceRef.current)
-      ? modalInvoiceRef.current
-      : (invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`) || document.querySelector('.invoice-a5-landscape-sheet'));
+    let temporaryHost: HTMLDivElement | null = null;
+    let temporaryRoot: ReturnType<typeof createRoot> | null = null;
+    let targetEl: HTMLElement | null;
+    if (forWhatsApp) {
+      const invoiceWo = workOrders.find((wo: any) => wo.id === inv.woId);
+      const invoiceCustomer = customers.find((customer: any) => customer.id === inv.customerId);
+      const invoiceUnit = units.find((unit: any) => unit.id === invoiceWo?.unitId) || units.find((unit: any) => unit.customerId === inv.customerId);
+      temporaryHost = document.createElement('div');
+      temporaryHost.style.position = 'fixed';
+      temporaryHost.style.left = '-10000px';
+      temporaryHost.style.top = '0';
+      temporaryHost.style.width = '210mm';
+      temporaryHost.style.backgroundColor = '#ffffff';
+      document.body.appendChild(temporaryHost);
+      temporaryRoot = createRoot(temporaryHost);
+      flushSync(() => temporaryRoot!.render(
+        <InvoiceDocumentA5Landscape
+          invoice={inv}
+          customer={invoiceCustomer}
+          workOrder={invoiceWo}
+          unit={invoiceUnit}
+          companySettings={companySettings}
+          formatIDR={formatIDR}
+          units={units}
+          customers={customers}
+          workOrders={workOrders}
+          technicians={technicians}
+        />
+      ));
+      targetEl = temporaryHost.querySelector('.invoice-a5-landscape-sheet');
+    } else {
+      // Prioritaskan modal jika terbuka, lalu sheet tab preview di layar, atau selector class
+      targetEl = (showDetailModal && modalInvoiceRef.current)
+        ? modalInvoiceRef.current
+        : (invoiceSheetRef.current || document.getElementById(`invoice-a5-sheet-${inv.id}`) || document.querySelector('.invoice-a5-landscape-sheet')) as HTMLElement | null;
+    }
 
     if (!targetEl) {
       showToast('Gagal memuat visual dokumen Invoice untuk konversi PDF.', 'error');
       setIsDownloadingInvPdf(false);
-      return;
+      temporaryRoot?.unmount();
+      temporaryHost?.remove();
+      return false;
     }
 
     try {
@@ -11126,15 +11162,25 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
       const cust = customers.find(c => c.id === inv.customerId);
       const safeCustName = (cust?.name || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
-      const filename = `Invoice-A5-${inv.id}-${safeCustName}.pdf`;
+      const filename = forWhatsApp
+        ? `Invoice-${inv.id || inv.woId}-${safeCustName}.pdf`
+        : `Invoice-A5-${inv.id}-${safeCustName}.pdf`;
       pdf.save(filename);
 
       showToast(`Invoice Fisik A5 Landscape berhasil disimpan: ${filename}`);
+      return true;
     } catch (err) {
       console.error('Error saat membuat PDF Invoice:', err);
-      showToast('Gagal render otomatis, membuka dialog cetak/simpan PDF...', 'error');
-      handlePrintInvoice();
+      if (forWhatsApp) {
+        showToast('PDF Invoice gagal diunduh otomatis. WhatsApp tetap dibuka.', 'error');
+      } else {
+        showToast('Gagal render otomatis, membuka dialog cetak/simpan PDF...', 'error');
+        handlePrintInvoice();
+      }
+      return false;
     } finally {
+      temporaryRoot?.unmount();
+      temporaryHost?.remove();
       setIsDownloadingInvPdf(false);
     }
   };
@@ -11200,7 +11246,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
     return applyPaymentTemplateVars(rawMsg, inv.paymentMethod, companySettings, { ensurePaymentInfo: true });
   };
 
-  const sendInvoiceWa = () => {
+  const sendInvoiceWa = async () => {
     const targetInv = liveActiveInvoice;
     if (!targetInv) return;
     const cust = customers.find((c: any) => c.id === targetInv.customerId);
@@ -11210,6 +11256,19 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
     const message = buildInvoiceWaMessage(targetInv, tmp);
     const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone);
     const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+
+    if (autoDownloadInvoiceBeforeWa) {
+      const whatsappTab = window.open('about:blank', '_blank');
+      const pdfDownloaded = await handleDownloadInvoicePdf(targetInv, true);
+      if (whatsappTab) whatsappTab.location.href = waUrl;
+      else window.open(waUrl, '_blank');
+      setShowWaModal(false);
+      showToast(pdfDownloaded
+        ? 'PDF Invoice diunduh. Silakan lampirkan (drag & drop) file PDF ke chat WhatsApp pelanggan.'
+        : 'WhatsApp dibuka, tetapi PDF Invoice gagal diunduh otomatis. Silakan coba tombol download PDF.', pdfDownloaded ? 'info' : 'error');
+      return;
+    }
+
     window.open(waUrl, '_blank');
     setShowWaModal(false);
     showToast('Admin membuka WhatsApp untuk mengirim invoice fisik ke pelanggan...');
@@ -11705,9 +11764,13 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
                 </div>
               </div>
             </div>
+            <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+              <input type="checkbox" checked={autoDownloadInvoiceBeforeWa} onChange={event => setAutoDownloadInvoiceBeforeWa(event.target.checked)} className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500" />
+              <span>Otomatis download PDF Invoice A5 sebelum buka WhatsApp</span>
+            </label>
             <div className="pt-2 flex justify-end space-x-2">
               <button type="button" onClick={() => setShowWaModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
-              <button type="button" onClick={sendInvoiceWa} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5">
+              <button type="button" onClick={sendInvoiceWa} disabled={isDownloadingInvPdf} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md flex items-center space-x-1.5 disabled:cursor-wait disabled:opacity-70">
                 <Send className="w-4 h-4" />
                 <span>Buka WhatsApp Sekarang</span>
               </button>
