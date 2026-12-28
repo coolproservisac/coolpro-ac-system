@@ -15749,6 +15749,77 @@ const getServiceCommission = (wo: any, serviceTypes: any[]) => getWoServiceEntri
 const getWorkOrderDate = (wo: any) => wo.scheduleDate || wo.orderDate || '';
 const getInvoiceForWo = (wo: any, invoices: any[]) => invoices.find((invoice: any) => invoice.woId === wo.id);
 const getPaidIncomeDate = (invoice: any) => invoice?.paymentDate || invoice?.date || '';
+const escapeCsvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+const exportFinanceCsv = (filename: string, sections: { title: string; rows: unknown[][] }[]) => {
+  const contents = sections.flatMap(section => [[section.title], ...section.rows, ['']])
+    .map(row => row.map(escapeCsvCell).join(',')).join('\r\n');
+  const blob = new Blob([`\uFEFF${contents}`], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+const exportFinancePdf = (filename: string, title: string, subtitle: string, sections: { title: string; headers: string[]; rows: unknown[][] }[]) => {
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 14;
+  let y = margin;
+  const addPageIfNeeded = (height: number) => {
+    if (y + height > pageHeight - margin) {
+      pdf.addPage();
+      y = margin;
+    }
+  };
+  pdf.setFillColor(8, 47, 73);
+  pdf.rect(0, 0, pageWidth, 27, 'F');
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(15);
+  pdf.text('COOLPRO AC JAKARTA', margin, 11);
+  pdf.setFontSize(12);
+  pdf.text(title, margin, 19);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(9);
+  pdf.text(subtitle, pageWidth - margin, 19, { align: 'right' });
+  y = 35;
+  sections.forEach(section => {
+    addPageIfNeeded(18);
+    pdf.setTextColor(8, 47, 73);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(11);
+    pdf.text(section.title, margin, y);
+    y += 6;
+    const columnCount = Math.max(section.headers.length, 1);
+    const colWidth = (pageWidth - margin * 2) / columnCount;
+    const drawRow = (values: unknown[], header = false) => {
+      const cellLines = section.headers.map((_, index) =>
+        pdf.splitTextToSize(String(values[index] ?? ''), colWidth - 3) as string[]
+      );
+      const rowHeight = Math.max(7, ...cellLines.map(lines => lines.length * 4 + 2));
+      addPageIfNeeded(rowHeight + 1);
+      if (header) {
+        pdf.setFillColor(224, 242, 254);
+        pdf.rect(margin, y - 4, pageWidth - margin * 2, rowHeight, 'F');
+      }
+      pdf.setTextColor(header ? 8 : 51, header ? 47 : 65, header ? 73 : 85);
+      pdf.setFont('helvetica', header ? 'bold' : 'normal');
+      pdf.setFontSize(8);
+      cellLines.forEach((lines, index) => pdf.text(lines, margin + index * colWidth + 1.5, y));
+      y += rowHeight;
+      pdf.setDrawColor(226, 232, 240);
+      pdf.line(margin, y - 1, pageWidth - margin, y - 1);
+    };
+    drawRow(section.headers, true);
+    section.rows.forEach(row => drawRow(row));
+    y += 7;
+  });
+  pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
+};
 
 function FinanceReportView({ workOrders, invoices, expenses, technicians, serviceTypes, formatIDR, todayStr }: any) {
   const [period, setPeriod] = useState('Bulan ini');
@@ -15793,12 +15864,42 @@ function FinanceReportView({ workOrders, invoices, expenses, technicians, servic
     ['Pengeluaran', expenseTotal, 'Semua kategori pengeluaran'],
     ['Unit dikerjakan', filteredOrders.reduce((sum: number, wo: any) => sum + Math.max(Array.isArray(wo.units) ? wo.units.length : 1, 1), 0), 'Dari WO selesai']
   ];
+  const selectedTechnician = technicians.find((tech: any) => tech.id === techFilter);
+  const reportFilename = `laporan-keuangan-${range[0]}-${range[1]}`;
+  const reportSummaryRows = [
+    ['Periode', period],
+    ['Tanggal', `${range[0]} s/d ${range[1]}`],
+    ['Filter teknisi', selectedTechnician ? selectedTechnician.name : 'Semua karyawan'],
+    ...cards.map(([label, amount]) => [label, amount])
+  ];
+  const serviceExportRows = serviceRows.map(item => [item.name, item.count, Math.round(item.total)]);
+  const expenseExportRows = currentExpenses.map((expense: any) => [
+    expense.date, expense.description, expense.category, expense.paymentMethod, expense.recordedBy,
+    expense.technicianId ? technicians.find((tech: any) => tech.id === expense.technicianId)?.name || 'Tidak ditemukan' : 'Umum',
+    Number(expense.amount) || 0
+  ]);
+  const reportExportSections = [
+    { title: 'Ringkasan Keuangan', rows: [['Metrik', 'Nilai'], ...reportSummaryRows] },
+    { title: 'Jasa Terlaris', rows: [['Nama Jasa', 'Jumlah', 'Total Nominal (Rp)'], ...serviceExportRows] },
+    { title: 'Rincian Pengeluaran', rows: [['Tanggal', 'Keterangan', 'Jenis', 'Dibayar Pakai', 'Dicatat Oleh', 'Terkait Teknisi/Karyawan', 'Nominal (Rp)'], ...expenseExportRows] }
+  ];
+  const reportPdfSections = [
+    { title: 'Ringkasan Keuangan', headers: ['Metrik', 'Nilai'], rows: reportSummaryRows.map(([label, value]) => [label, typeof value === 'number' && label !== 'Unit dikerjakan' ? formatIDR(value) : String(value)]) },
+    { title: 'Jasa Terlaris', headers: ['Nama Jasa', 'Jumlah', 'Total Nominal'], rows: serviceRows.map(item => [item.name, item.count, formatIDR(item.total)]) },
+    { title: 'Rincian Pengeluaran', headers: ['Tanggal', 'Keterangan', 'Jenis', 'Dibayar', 'Dicatat Oleh', 'Terkait', 'Nominal'], rows: currentExpenses.map((expense: any) => [
+      expense.date, expense.description, expense.category, expense.paymentMethod, expense.recordedBy,
+      expense.technicianId ? technicians.find((tech: any) => tech.id === expense.technicianId)?.name || 'Tidak ditemukan' : 'Umum',
+      formatIDR(expense.amount)
+    ]) }
+  ];
   return <div className="space-y-6">
     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div><h2 className="text-xl font-bold text-slate-900">Laporan Keuangan</h2><p className="text-xs text-slate-500">Ringkasan pendapatan, laba, pengeluaran, dan jasa terlaris.</p></div>
       <div className="flex flex-wrap gap-2">
         <select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(value => <option key={value}>{value}</option>)}</select>
         <select value={techFilter} onChange={event => setTechFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"><option value="all">Semua karyawan</option>{technicians.map((tech: any) => <option key={tech.id} value={tech.id}>Teknisi: {tech.name}</option>)}</select>
+        <button type="button" onClick={() => exportFinancePdf(`${reportFilename}.pdf`, 'Laporan Keuangan', `${period} · ${range[0]} s/d ${range[1]} · ${selectedTechnician?.name || 'Semua karyawan'}`, reportPdfSections)} className="rounded-xl border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-50">Export PDF</button>
+        <button type="button" onClick={() => exportFinanceCsv(`${reportFilename}.csv`, reportExportSections)} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Export Excel</button>
       </div>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">{cards.map(([label, amount, hint]: any) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-xl font-black text-slate-900">{label === 'Unit dikerjakan' ? amount : formatIDR(amount)}</p><p className="mt-1 text-[10px] text-slate-400">{hint}</p></div>)}</div>
@@ -15841,8 +15942,18 @@ function ExpensesView({ expenses, setExpenses, technicians, currentUser, showToa
     const person = technicians.find((tech: any) => tech.id === personId);
     return person ? `${person.name} — ${person.roleType || person.specialty || 'Karyawan'}` : 'Umum';
   };
+  const expenseExportRows = filtered.map((item: any) => [
+    item.date, item.description, item.category, item.paymentMethod, item.recordedBy,
+    getPersonLabel(item.technicianId), Number(item.amount) || 0
+  ]);
+  const exportFilteredExpensesExcel = () => exportFinanceCsv(`pengeluaran-${todayStr}`, [
+    { title: `Pengeluaran · Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, rows: [['Tanggal', 'Keterangan', 'Jenis', 'Dibayar Pakai', 'Dicatat Oleh', 'Terkait Teknisi/Karyawan', 'Nominal (Rp)'], ...expenseExportRows] }
+  ]);
+  const exportFilteredExpensesPdf = () => exportFinancePdf(`pengeluaran-${todayStr}.pdf`, 'Pengeluaran', `Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, [
+    { title: 'Rincian Pengeluaran', headers: ['Tanggal', 'Keterangan', 'Jenis', 'Dibayar', 'Dicatat Oleh', 'Terkait', 'Nominal'], rows: filtered.map((item: any) => [item.date, item.description, item.category, item.paymentMethod, item.recordedBy, getPersonLabel(item.technicianId), formatIDR(item.amount)]) }
+  ]);
   return <div className="space-y-6">
-    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Pengeluaran</h2><p className="text-xs text-slate-500">Catat transaksi kas keluar. Pinjaman karyawan tidak dihitung sebagai biaya laba.</p></div><button type="button" disabled={!isCloudLoaded} onClick={openNew} className="rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Plus className="mr-1 inline h-4 w-4"/>Tambah Pengeluaran</button></div>
+    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Pengeluaran</h2><p className="text-xs text-slate-500">Catat transaksi kas keluar. Pinjaman karyawan tidak dihitung sebagai biaya laba.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={exportFilteredExpensesPdf} className="rounded-xl border border-cyan-700 px-3 py-2.5 text-xs font-bold text-cyan-800 hover:bg-cyan-50">Export PDF</button><button type="button" onClick={exportFilteredExpensesExcel} className="rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">Export Excel</button><button type="button" disabled={!isCloudLoaded} onClick={openNew} className="rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Plus className="mr-1 inline h-4 w-4"/>Tambah Pengeluaran</button></div></div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
       <div className="rounded-2xl bg-slate-900 p-4 text-white"><p className="text-xs text-slate-300">Semua Pengeluaran</p><p className="mt-2 text-lg font-black">{formatIDR(expenses.reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0))}</p></div>
       {totals.map(([category, amount]: any) => <div key={category} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{labels[category]}</p><p className="mt-2 text-lg font-black text-slate-900">{formatIDR(amount)}</p><p className="mt-1 text-[10px] text-slate-400">{category === 'Pinjaman karyawan' ? 'Bukan biaya laba' : category === 'Beli part & freon' ? 'Modal part servis' : 'Mengurangi laba bersih'}</p></div>)}
@@ -15935,6 +16046,46 @@ function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceT
     const commissionJobs = jobs.map((wo: any) => ({ ...wo, commissionAmount: getServiceCommission(wo, serviceTypes) }));
     return { tech, jobs: commissionJobs, fee: jobs.reduce((sum: number, wo: any) => sum + Number(wo.serviceFee || 0), 0), total: commissionJobs.reduce((sum: number, wo: any) => sum + wo.commissionAmount, 0), paid: commissionJobs.filter((wo: any) => wo.commissionPaid).reduce((sum: number, wo: any) => sum + wo.commissionAmount, 0) };
   });
+  const commissionExportRows = rows.map((row: any) => [
+    row.tech.name, 'Per Jasa', row.jobs.length, Math.round(row.fee), Math.round(row.total), Math.round(row.paid), Math.round(row.total - row.paid)
+  ]);
+  const commissionHeaders = ['Teknisi', 'Aturan', 'Servis', 'Ongkos Jasa (Rp)', 'Komisi (Rp)', 'Dibayar (Rp)', 'Belum Dibayar (Rp)'];
+  const commissionPeriodLabel = `${period} · ${range[0]} s/d ${range[1]}`;
+  const helperWageExportRows = dailyWageRecords.map((record: any) => [
+    record.date,
+    technicians.find((person: any) => person.id === record.helperId)?.name || 'Helper tidak ditemukan',
+    technicians.find((person: any) => person.id === record.helperId)?.roleType || 'Helper',
+    Number(record.amount) || 0
+  ]);
+  const weeklySummaryExportRows = [
+    ['Teknisi', threez?.name || 'Threez'],
+    ['Periode', `${weekStart} s/d ${weekEnd}`],
+    ['Total Pendapatan Lunas', Math.round(threezIncome)],
+    ['Gaji Helper Harian', Math.round(helperSalary)],
+    ['Belanja Alat (otomatis)', Math.round(autoTools)],
+    ['Belanja Alat (manual)', Number(currentShare.toolExpensesManual || 0)],
+    ['Total Belanja Alat', Math.round(toolsTotal)],
+    ['Kasbon (otomatis)', Math.round(autoLoan)],
+    ['Kasbon (manual)', Number(currentShare.loanManual || 0)],
+    ['Total Kasbon', Math.round(loansTotal)],
+    ['Nilai Bersih', Math.round(netShare)],
+    ['Bagian Threez (50%)', Math.round(netShare / 2)],
+    ['Bagian Pemilik (50%)', Math.round(netShare / 2)],
+    ['Status Pembayaran', currentShare.paid ? 'Lunas' : 'Belum Lunas']
+  ];
+  const weeklyPdfSummaryRows = weeklySummaryExportRows.map(([label, value]) => [
+    label,
+    typeof value === 'number' ? formatIDR(value) : String(value)
+  ]);
+  const weeklyHelperRowsForPdf = helperWageExportRows.map(([date, name, role, amount]) => [date, name, role, formatIDR(Number(amount))]);
+  const weeklyExportSections = [
+    { title: `Slip Bagi Hasil Threez · ${weekStart} s/d ${weekEnd}`, rows: [['Rincian', 'Nilai (Rp)'], ...weeklySummaryExportRows] },
+    { title: 'Rincian Gaji Helper Harian', rows: [['Tanggal', 'Nama Helper', 'Role', 'Gaji (Rp)'], ...helperWageExportRows] }
+  ];
+  const weeklyPdfSections = [
+    { title: 'Ringkasan Bagi Hasil Mingguan', headers: ['Rincian', 'Nilai'], rows: weeklyPdfSummaryRows },
+    { title: 'Rincian Gaji Helper Harian', headers: ['Tanggal', 'Nama Helper', 'Role', 'Gaji'], rows: weeklyHelperRowsForPdf }
+  ];
   const payCommission = (row: any) => {
     if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
     const unpaid = row.jobs.filter((wo: any) => !wo.commissionPaid);
@@ -15950,10 +16101,10 @@ function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceT
     <div><h2 className="text-xl font-bold text-slate-900">Komisi Teknisi</h2><p className="text-xs text-slate-500">Rekap skema komisi per jasa dan bagi hasil mingguan.</p></div>
     <div className="flex flex-wrap gap-2 border-b border-slate-200"><button onClick={() => setTab('per_service')} className={`px-4 py-2 text-xs font-bold ${tab === 'per_service' ? 'border-b-2 border-cyan-600 text-cyan-700' : 'text-slate-500'}`}>Skema Per Jasa (Teknisi Umum)</button><button onClick={() => setTab('weekly_profit_share')} className={`px-4 py-2 text-xs font-bold ${tab === 'weekly_profit_share' ? 'border-b-2 border-cyan-600 text-cyan-700' : 'text-slate-500'}`}>Bagi Hasil Mingguan 50:50 (Threez)</button></div>
     {tab === 'per_service' ? <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(item => <option key={item}>{item}</option>)}</select><button onClick={() => setActiveTab('services')} className="rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800">Atur komisi</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(item => <option key={item}>{item}</option>)}</select><button onClick={() => setActiveTab('services')} className="rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800">Atur komisi</button></div><div className="flex gap-2"><button type="button" onClick={() => exportFinancePdf(`komisi-per-jasa-${range[0]}-${range[1]}.pdf`, 'Komisi Teknisi · Per Jasa', commissionPeriodLabel, [{ title: 'Rekap Komisi Teknisi', headers: commissionHeaders, rows: commissionExportRows.map((row: any[]) => row.map((value, index) => index >= 3 ? formatIDR(Number(value)) : value)) }])} className="rounded-xl border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-800">Export PDF</button><button type="button" onClick={() => exportFinanceCsv(`komisi-per-jasa-${range[0]}-${range[1]}.csv`, [{ title: `Komisi Teknisi · ${commissionPeriodLabel}`, rows: [commissionHeaders, ...commissionExportRows] }])} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Export Excel</button></div></div>
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white"><table className="w-full min-w-[1000px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Teknisi', 'Aturan', 'Servis', 'Ongkos jasa', 'Komisi', 'Dibayar', 'Belum dibayar', 'Aksi'].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row: any) => <React.Fragment key={row.tech.id}><tr><td className="px-4 py-3 font-bold">{row.tech.name}</td><td className="px-4 py-3">Per Jasa</td><td className="px-4 py-3">{row.jobs.length}</td><td className="px-4 py-3">{formatIDR(row.fee)}</td><td className="px-4 py-3 font-bold">{formatIDR(row.total)}</td><td className="px-4 py-3 text-emerald-700">{formatIDR(row.paid)}</td><td className="px-4 py-3 text-amber-700">{formatIDR(row.total - row.paid)}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setExpandedTech(expandedTech === row.tech.id ? '' : row.tech.id)} className="rounded-lg bg-slate-100 px-2 py-1.5 font-bold">Rincian</button><button disabled={!isCloudLoaded || row.total <= row.paid} onClick={() => payCommission(row)} className="rounded-lg bg-cyan-600 px-2 py-1.5 font-bold text-white disabled:opacity-40">Bayar Komisi</button></div></td></tr>{expandedTech === row.tech.id && <tr><td colSpan={8} className="bg-slate-50 px-4 py-3"><div className="space-y-2">{row.jobs.map((wo: any) => <div key={wo.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white p-3"><span>{wo.id} · {getWorkOrderDate(wo)} · {getWoServiceEntries(wo).map((entry: any) => entry.name).join(', ')}</span><span>{formatIDR(wo.commissionAmount)} · {wo.commissionPaid ? 'Dibayar' : 'Belum dibayar'}</span></div>)}</div></td></tr>}</React.Fragment>)}</tbody></table></div>
     </div> : <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-slate-900">Minggu {weekStart} s/d {weekEnd} · {threez?.name || 'Threez'}</h3><p className="text-xs text-slate-500">Senin sampai Minggu, hanya invoice Lunas dan WO selesai.</p></div><div className="flex gap-2"><button onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Sebelumnya</button><button onClick={() => setWeekOffset(0)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Minggu Ini</button><button onClick={() => setWeekOffset(value => value + 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Berikutnya</button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-slate-900">Minggu {weekStart} s/d {weekEnd} · {threez?.name || 'Threez'}</h3><p className="text-xs text-slate-500">Senin sampai Minggu, hanya invoice Lunas dan WO selesai.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Sebelumnya</button><button onClick={() => setWeekOffset(0)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Minggu Ini</button><button onClick={() => setWeekOffset(value => value + 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Berikutnya</button><button type="button" onClick={() => exportFinancePdf(`bagi-hasil-threez-${weekStart}.pdf`, 'Slip Bagi Hasil Mingguan', `Senin ${weekStart} s/d Minggu ${weekEnd} · ${threez?.name || 'Threez'}`, weeklyPdfSections)} className="rounded-lg border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-800">Export PDF</button><button type="button" onClick={() => exportFinanceCsv(`bagi-hasil-threez-${weekStart}.csv`, weeklyExportSections)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Export Excel</button></div></div>
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
         <div><h4 className="font-bold text-slate-900">Rekap Harian Gaji Helper Threez</h4><p className="text-[11px] text-slate-500">Helper dibaca dari WO Threez pada hari terkait. Jika tidak ada helper tercatat, pilih helper secara manual.</p></div>
         <div className="space-y-3">{daysInWeek.map(dayRow => <div key={dayRow.date} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
