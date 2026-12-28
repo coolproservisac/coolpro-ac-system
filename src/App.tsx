@@ -584,6 +584,12 @@ const INITIAL_INVOICES = [
   }
 ];
 
+const PAID_INVOICE_WA_TEMPLATE = {
+  id: 'TMP-INVOICE-PAID',
+  title: 'Konfirmasi Lunas & Pembayaran Diterima',
+  content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], terima kasih telah menggunakan layanan Coolpro AC Jakarta.\nPembayaran untuk Invoice resmi ([NOMOR_INVOICE]) telah kami terima dan dinyatakan *LUNAS*.\n- Layanan/Jasa: [JENIS_JASA]\n- Tanggal Servis: [TANGGAL_SERVIS]\n- Total Tagihan: Rp [TOTAL_BIAYA]\n- Status: Lunas ([METODE_BAYAR])\nTerima kasih atas kepercayaannya. Jika ada kendala atau butuh bantuan seputar AC, silakan hubungi kami kembali via chat WhatsApp ini.'
+};
+
 const INITIAL_WHATSAPP_TEMPLATES = [
   {
     id: 'TMP-01',
@@ -609,7 +615,8 @@ const INITIAL_WHATSAPP_TEMPLATES = [
     id: 'TMP-05',
     title: 'Permintaan Penilaian & Kepuasan Pelanggan',
     content: 'Halo Bapak/Ibu [NAMA_PELANGGAN], terima kasih telah menggunakan layanan Coolpro AC Jakarta ([JENIS_JASA]). Mohon kesediaannya untuk memberikan penilaian kepuasan (1-5 Bintang) dan ulasan atas kinerja teknisi kami [NAMA_TEKNISI]. Kepuasan Anda adalah prioritas kami!'
-  }
+  },
+  PAID_INVOICE_WA_TEMPLATE
 ];
 
 const COOLPRO_PRESET_LOGO = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="36" fill="%230f172a"/><circle cx="100" cy="100" r="76" fill="%2306b6d4" fill-opacity="0.15" stroke="%2306b6d4" stroke-width="4"/><path d="M100 45 L100 155 M45 100 L155 100 M62 62 L138 138 M62 138 L138 62" stroke="%2338bdf8" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="100" r="22" fill="%2306b6d4"/><path d="M92 92 L108 108 M108 92 L92 108" stroke="%230f172a" stroke-width="4" stroke-linecap="round"/><text x="100" y="186" font-family="system-ui,sans-serif" font-weight="900" font-size="16" fill="%2338bdf8" text-anchor="middle" letter-spacing="2">COOLPRO</text></svg>';
@@ -10990,11 +10997,17 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
     () => (activeInvoice ? (invoices.find((i: any) => i.id === activeInvoice.id) || activeInvoice) : null),
     [invoices, activeInvoice]
   );
+  const invoiceWaTemplates = useMemo(() => {
+    const hasPaidTemplate = whatsappTemplates.some((template: any) =>
+      template.id === PAID_INVOICE_WA_TEMPLATE.id || template.title === PAID_INVOICE_WA_TEMPLATE.title
+    );
+    return hasPaidTemplate ? whatsappTemplates : [...whatsappTemplates, PAID_INVOICE_WA_TEMPLATE];
+  }, [whatsappTemplates]);
   const findDefaultInvoiceTemplateId = () => {
-    const found = whatsappTemplates.find((t: any) => t.id === 'TMP-04')
-      || whatsappTemplates.find((t: any) => String(t.title || '').toLowerCase().includes('invoice'))
-      || whatsappTemplates[3]
-      || whatsappTemplates[0];
+    const found = invoiceWaTemplates.find((t: any) => t.id === 'TMP-04')
+      || invoiceWaTemplates.find((t: any) => String(t.title || '').toLowerCase().includes('invoice'))
+      || invoiceWaTemplates[3]
+      || invoiceWaTemplates[0];
     return found?.id || '';
   };
 
@@ -11008,7 +11021,10 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
   const openInvoiceWaModal = (inv: any) => {
     setActiveInvoice(inv);
-    setSelectedTemplateId(findDefaultInvoiceTemplateId());
+    const paidTemplate = invoiceWaTemplates.find((template: any) =>
+      template.id === PAID_INVOICE_WA_TEMPLATE.id || template.title === PAID_INVOICE_WA_TEMPLATE.title
+    );
+    setSelectedTemplateId(inv.status === 'Lunas' && paidTemplate ? paidTemplate.id : findDefaultInvoiceTemplateId());
     setAutoDownloadInvoiceBeforeWa(true);
     setShowWaModal(true);
   };
@@ -11234,16 +11250,32 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
       .replace(/\[MEREK_UNIT\]/g, merekStr)
       .replace(/\[LOKASI_UNIT\]/g, hasMultiUnits ? `${wo.units.length} Lokasi Unit Pelanggan` : (unit?.location || ''))
       .replace(/\[TANGGAL\]/g, inv.date || '')
+      .replace(/\[TANGGAL_SERVIS\]/g, wo?.scheduleDate || inv.date || '')
       .replace(/\[JAM_MULAI\]/g, wo?.startTime || '')
       .replace(/\[ALAMAT_PELANGGAN\]/g, cust?.address || '')
-      .replace(/\[TOTAL_BIAYA\]/g, formatIDR(inv.total || 0))
-      .replace(/\[BIAYA_JASA\]/g, formatIDR(inv.subtotal || 0))
-      .replace(/\[BIAYA_SPAREPART\]/g, formatIDR(inv.partsFee || 0))
       .replace(/\[NAMA_SPAREPART\]/g, wo?.partsUsed?.map((p: any) => `${p.name} (x${p.qty})`).join(', ') || 'Suku cadang & material servis')
       .replace(/\[NOMOR_INVOICE\]/g, inv.id || '')
-      .replace(/\[STATUS_INVOICE\]/g, inv.status || '');
+      .replace(/\[STATUS_INVOICE\]/g, inv.status || '')
+      .replace(/\[METODE_BAYAR\]/g, inv.paymentMethod || '');
 
-    return applyPaymentTemplateVars(rawMsg, inv.paymentMethod, companySettings, { ensurePaymentInfo: true });
+    const replaceInvoiceAmount = (message: string, token: string, amount: number) => {
+      const formatted = formatIDR(amount || 0).replace(/^Rp\s*/i, 'Rp ');
+      const amountOnly = formatted.replace(/^Rp\s*/i, '');
+      return message
+        .replace(new RegExp(`Rp\\s*\\[${token}\\]`, 'g'), formatted)
+        .replace(new RegExp(`\\[${token}\\]`, 'g'), formatted.includes('Rp ') ? formatted : `Rp ${amountOnly}`);
+    };
+    const messageWithAmounts = replaceInvoiceAmount(
+      replaceInvoiceAmount(
+        replaceInvoiceAmount(rawMsg, 'TOTAL_BIAYA', inv.total || 0),
+        'BIAYA_JASA',
+        inv.subtotal || 0
+      ),
+      'BIAYA_SPAREPART',
+      inv.partsFee || 0
+    );
+
+    return applyPaymentTemplateVars(messageWithAmounts, inv.paymentMethod, companySettings, { ensurePaymentInfo: true });
   };
 
   const sendInvoiceWa = async () => {
@@ -11749,15 +11781,21 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
               </div>
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Pilih Template Pesan Invoice</label>
-                <select value={selectedTemplateId} onChange={e => setSelectedTemplateId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
-                  {whatsappTemplates.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+                <select value={selectedTemplateId} onChange={e => {
+                  setSelectedTemplateId(e.target.value);
+                  const selectedTemplate = invoiceWaTemplates.find((template: any) => template.id === e.target.value);
+                  if (selectedTemplate?.id === PAID_INVOICE_WA_TEMPLATE.id || selectedTemplate?.title === PAID_INVOICE_WA_TEMPLATE.title) {
+                    setAutoDownloadInvoiceBeforeWa(true);
+                  }
+                }} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                  {invoiceWaTemplates.map((t: any) => <option key={t.id} value={t.id}>{t.title}</option>)}
                 </select>
               </div>
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Preview Isi Pesan WhatsApp:</label>
                 <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto">
                   {(() => {
-                    const tmp = whatsappTemplates.find(t => t.id === selectedTemplateId);
+                    const tmp = invoiceWaTemplates.find((t: any) => t.id === selectedTemplateId);
                     if (!tmp) return '';
                     return buildInvoiceWaMessage(liveActiveInvoice, tmp);
                   })()}
