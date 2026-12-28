@@ -21,6 +21,7 @@ const collectionErrorListeners = new Set<CollectionErrorListener>();
 const latestCollections = new Map<string, unknown | null>();
 const pendingWrites = new Map<string, Promise<void>>();
 let syncStarted = false;
+const MAX_FIRESTORE_DOCUMENT_BYTES = 900_000;
 
 const parseCollectionValue = (value: unknown) =>
   typeof value === "string" ? JSON.parse(value) : value;
@@ -47,9 +48,16 @@ export async function getFirebaseCollections(keys: string[]): Promise<Record<str
 }
 
 export async function saveFirebaseCollection(key: string, value: unknown): Promise<void> {
+  const serializedValue = JSON.stringify(value);
+  const payloadBytes = new TextEncoder().encode(serializedValue).length;
+  if (payloadBytes > MAX_FIRESTORE_DOCUMENT_BYTES) {
+    const sizeInMb = (payloadBytes / (1024 * 1024)).toFixed(2);
+    throw new Error(`Dokumen ${key} berukuran ${sizeInMb} MB dan melewati batas aman 0,86 MB. Kompres atau hapus foto Base64 sebelum menyimpan.`);
+  }
+
   const previousWrite = pendingWrites.get(key) ?? Promise.resolve();
   const currentWrite = previousWrite.catch(() => undefined).then(() => setDoc(doc(db, "coolpro_data", key), {
-      value: JSON.stringify(value),
+      value: serializedValue,
       updatedAt: new Date().toISOString()
     }));
   pendingWrites.set(key, currentWrite);

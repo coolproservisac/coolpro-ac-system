@@ -61,7 +61,7 @@ const compressPhotoToDataUrl = async (file: File): Promise<string> => {
     URL.revokeObjectURL(objectUrl);
   }
 
-  const maxDataUrlLength = 300_000;
+  const maxDataUrlLength = 80_000;
   let outputWidth = Math.min(800, image.naturalWidth);
   while (outputWidth >= 160) {
     const scale = outputWidth / image.naturalWidth;
@@ -4636,7 +4636,8 @@ function WorkOrdersView({
   discounts = [],
   companySettings = {},
   handleRefreshData = null,
-  isRefreshing = false
+  isRefreshing = false,
+  saveWorkOrdersToCloud
 }: any) {
   const currentToday = todayStr || '2026-10-25';
   const [showModal, setShowModal] = useState(false);
@@ -5818,13 +5819,13 @@ function WorkOrdersView({
       const updatedWos = [newWo, ...workOrders];
       setWorkOrders(updatedWos);
       let firebaseSaveSucceeded = true;
+      let firebaseSaveError = '';
       try {
-      } catch (e) {}
-      try {
-        await saveFirebaseCollection('coolpro_workorders', updatedWos);
+        await saveWorkOrdersToCloud(updatedWos);
       } catch (error) {
         firebaseSaveSucceeded = false;
         console.error('Gagal menyimpan Work Order ke Firebase:', error);
+        firebaseSaveError = error instanceof Error ? error.message : String(error);
       }
 
       // If status is 'Selesai', automatically create official invoice!
@@ -5842,7 +5843,7 @@ function WorkOrdersView({
           : isBuyingNewUnit
             ? `Work Order berhasil dibuat! Unit AC baru otomatis ditambahkan ke daftar unit AC milik pelanggan.`
             : `Work Order berhasil dibuat! Multi-diskon tersimpan & data aman di sistem.`
-        : 'WO tersimpan di perangkat, tetapi gagal disimpan ke Firebase. Coba refresh dan periksa koneksi.',
+        : `WO tersimpan di perangkat, tetapi gagal disimpan ke Firebase: ${firebaseSaveError}`,
         firebaseSaveSucceeded ? 'success' : 'error'
       );
     }
@@ -12944,7 +12945,7 @@ function SettingsView({
 // ==========================================
 // 16. TECH MOBILE VIEW (Strict 4-Step Workflow for Washing Specialists)
 // ==========================================
-function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices }: any) {
+function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices, saveWorkOrdersToCloud }: any) {
 
   const userRole = getNormalizedRoleFromUser(currentUser).role;
   const isFieldUser = userRole === 'Teknisi' || userRole === 'Helper';
@@ -13221,14 +13222,15 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
     );
 
     try {
-      await saveFirebaseCollection('coolpro_workorders', updatedWos);
+      await saveWorkOrdersToCloud(updatedWos);
       setWorkOrders(updatedWos);
       setShowStartWorkPhotoModal(false);
       setActiveWoForStart(null);
       showToast(`Foto Before tersimpan. WO ${activeWoForStart.id} dimulai.`);
     } catch (error) {
       console.error('Gagal menyimpan foto Before ke Firebase:', error);
-      showToast('Foto Before gagal disimpan ke Firebase. Status pekerjaan belum berubah.', 'error');
+      const message = error instanceof Error ? error.message : String(error);
+      showToast(`Foto Before gagal disimpan: ${message}`, 'error');
     }
   };
 
@@ -15427,7 +15429,7 @@ export default function App() {
   const [selectedHelperMobile, setSelectedHelperMobile] = useState(initialAuth?.helperId || 'HELP-01');
   const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
 
-  const [lastSavedTime, setLastSavedTime] = useState('Tersimpan Otomatis');
+  const [lastSavedTime, setLastSavedTime] = useState('');
   const [serviceTypes, setServiceTypes] = useState<any[]>(INITIAL_SERVICE_TYPES);
   const [technicians, setTechnicians] = useState<any[]>(INITIAL_TECHNICIANS);
   const [customers, setCustomers] = useState<any[]>(INITIAL_CUSTOMERS);
@@ -15472,11 +15474,13 @@ export default function App() {
     discounts
   };
 
-  const [isFirestoreReady, setIsFirestoreReady] = useState(false);
+  const [isCloudLoaded, setIsCloudLoaded] = useState(false);
+  const [cloudErrors, setCloudErrors] = useState<Record<string, string>>({});
+  const cloudError = Object.values(cloudErrors)[0] ?? null;
   const lastSyncedDataRef = useRef<Record<string, string>>({});
 
   const saveAllToStorage = useCallback(async (customPayload?: any) => {
-    if (!isFirestoreReady) return false;
+    if (!isCloudLoaded) return false;
     try {
       const latest = latestDataRef.current;
       const collections = {
@@ -15495,12 +15499,14 @@ export default function App() {
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
       setLastSavedTime(timeLabel);
+      setCloudErrors({});
       return true;
     } catch (e) {
       console.error('Save to Firestore failed:', e);
+      setCloudErrors(current => ({ ...current, saveAll: e instanceof Error ? e.message : String(e) }));
       return false;
     }
-  }, [isFirestoreReady]);
+  }, [isCloudLoaded]);
 
   // Automatically generate & synchronize official invoices whenever Work Orders are completed or updated
   useEffect(() => {
@@ -15511,32 +15517,57 @@ export default function App() {
   }, [workOrders, todayStr]);
 
   const persistSlice = async (key: string, value: any) => {
-    if (!isFirestoreReady) return;
+    if (!isCloudLoaded) return;
     const serialized = JSON.stringify(value);
     if (lastSyncedDataRef.current[key] === serialized) return;
-    lastSyncedDataRef.current[key] = serialized;
     try {
       await saveFirebaseCollection(key, value);
+      lastSyncedDataRef.current[key] = serialized;
       const now = new Date();
       const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
       setLastSavedTime(timeLabel);
+      setCloudErrors(current => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
     } catch (error) {
       delete lastSyncedDataRef.current[key];
       console.error(`Save ${key} to Firestore failed:`, error);
-      showToast(`Gagal menyimpan ${key.replace('coolpro_', '')} ke Firebase. Periksa koneksi lalu coba lagi.`, 'error');
+      const message = error instanceof Error ? error.message : String(error);
+      setCloudErrors(current => ({ ...current, [key]: message }));
+      showToast(`Gagal menyimpan ${key.replace('coolpro_', '')}: ${message}`, 'error');
     }
   };
 
-  useEffect(() => { void persistSlice('coolpro_servicetypes', serviceTypes); }, [serviceTypes, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_technicians', technicians); }, [technicians, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_customers', customers); }, [customers, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_units', units); }, [units, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_inventory', inventory); }, [inventory, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_workorders', workOrders); }, [workOrders, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_invoices', invoices); }, [invoices, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_settings', companySettings); }, [companySettings, isFirestoreReady]);
-  useEffect(() => { void persistSlice('coolpro_discounts', discounts); }, [discounts, isFirestoreReady]);
+  const saveWorkOrdersToCloud = useCallback(async (updatedWos: any[]) => {
+    if (!isCloudLoaded) throw new Error('Data cloud belum selesai dimuat; Work Order belum disimpan.');
+    try {
+      await saveFirebaseCollection('coolpro_workorders', updatedWos);
+      lastSyncedDataRef.current.coolpro_workorders = JSON.stringify(updatedWos);
+      const now = new Date();
+      setLastSavedTime(`${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`);
+      setCloudErrors(current => {
+        const next = { ...current };
+        delete next.coolpro_workorders;
+        return next;
+      });
+    } catch (error) {
+      setCloudErrors(current => ({ ...current, coolpro_workorders: error instanceof Error ? error.message : String(error) }));
+      throw error;
+    }
+  }, [isCloudLoaded]);
+
+  useEffect(() => { void persistSlice('coolpro_servicetypes', serviceTypes); }, [serviceTypes, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_technicians', technicians); }, [technicians, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_customers', customers); }, [customers, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_units', units); }, [units, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_inventory', inventory); }, [inventory, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_workorders', workOrders); }, [workOrders, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_invoices', invoices); }, [invoices, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_settings', companySettings); }, [companySettings, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_discounts', discounts); }, [discounts, isCloudLoaded]);
 
   // Best-effort Firestore flush when the browser page is closed or refreshed.
   useEffect(() => {
@@ -15559,10 +15590,27 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const receivedCollectionsRef = useRef(new Set<string>());
-  useEffect(() => subscribeFirebaseCollections((key, value) => {
-    receivedCollectionsRef.current.add(key);
-    if (value !== null) {
+  useEffect(() => {
+    let active = true;
+    const sliceForKey: Record<string, string> = {
+      coolpro_servicetypes: 'serviceTypes',
+      coolpro_technicians: 'technicians',
+      coolpro_customers: 'customers',
+      coolpro_units: 'units',
+      coolpro_inventory: 'inventory',
+      coolpro_workorders: 'workOrders',
+      coolpro_invoices: 'invoices',
+      coolpro_whatsapp_templates: 'whatsappTemplates',
+      coolpro_settings: 'companySettings',
+      coolpro_discounts: 'discounts'
+    };
+    const applyCloudCollection = (key: string, value: unknown | null) => {
+      if (value === null) {
+        const slice = sliceForKey[key];
+        if (slice) lastSyncedDataRef.current[key] = JSON.stringify(latestDataRef.current[slice]);
+        return;
+      }
+
       lastSyncedDataRef.current[key] = JSON.stringify(value);
       switch (key) {
         case 'coolpro_servicetypes':
@@ -15592,29 +15640,44 @@ export default function App() {
         case 'coolpro_settings':
           if (value && typeof value === 'object') {
             const settings = value as any;
-            if (!Array.isArray(settings.bankAccounts) || settings.bankAccounts.length === 0) {
-              settings.bankAccounts = INITIAL_COMPANY_SETTINGS.bankAccounts;
-            } else {
-              settings.bankAccounts = sanitizeUniqueIds(settings.bankAccounts, 'BANK', 2);
-            }
-            setCompanySettings(settings);
+            setCompanySettings(Array.isArray(settings.bankAccounts) && settings.bankAccounts.length > 0
+              ? { ...settings, bankAccounts: sanitizeUniqueIds(settings.bankAccounts, 'BANK', 2) }
+              : settings);
           }
           break;
         case 'coolpro_discounts':
           if (Array.isArray(value)) setDiscounts(sanitizeUniqueIds(value, 'DISC', 3));
           break;
       }
-    } else {
-      delete lastSyncedDataRef.current[key];
-    }
+    };
 
-    if (FIRESTORE_COLLECTION_KEYS.every(collectionKey => receivedCollectionsRef.current.has(collectionKey))) {
-      setIsFirestoreReady(true);
-    }
-  }, (error) => {
-    console.error('Firestore subscription failed:', error);
-    showToast('Gagal menerima pembaruan dari Firebase. Periksa koneksi.', 'error');
-  }), [showToast]);
+    const unsubscribe = subscribeFirebaseCollections((key, value) => {
+      applyCloudCollection(key, value);
+    }, (error) => {
+      console.error('Firestore subscription failed:', error);
+      if (active) setCloudErrors(current => ({ ...current, connection: error.message }));
+    });
+
+    void getFirebaseCollections([...FIRESTORE_COLLECTION_KEYS]).then((collections) => {
+      if (!active) return;
+      FIRESTORE_COLLECTION_KEYS.forEach(key => applyCloudCollection(key, collections[key]));
+      setIsCloudLoaded(true);
+      setCloudErrors(current => {
+        const next = { ...current };
+        delete next.load;
+        return next;
+      });
+    }).catch((error) => {
+      if (!active) return;
+      console.error('Initial Firestore load failed:', error);
+      setCloudErrors(current => ({ ...current, load: error instanceof Error ? error.message : String(error) }));
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const handlePerformLogin = (user: any, remember = true) => {
     const normalized = getNormalizedRoleFromUser(user);
@@ -15766,9 +15829,7 @@ export default function App() {
           setCompanySettings(payload.companySettings);
         }
 
-        const now = new Date();
-        const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
-        setLastSavedTime(timeLabel);
+        setLastSavedTime('');
         showToast('Data database berhasil dipulihkan secara penuh!');
       } catch (err) {
         console.error(err);
@@ -15805,19 +15866,38 @@ export default function App() {
       FIRESTORE_COLLECTION_KEYS.forEach(key => {
         const value = remoteCollections[key];
         if (value !== null && value !== undefined) lastSyncedDataRef.current[key] = JSON.stringify(value);
+        else {
+          const sliceForKey: Record<string, string> = {
+            coolpro_servicetypes: 'serviceTypes',
+            coolpro_technicians: 'technicians',
+            coolpro_customers: 'customers',
+            coolpro_units: 'units',
+            coolpro_inventory: 'inventory',
+            coolpro_workorders: 'workOrders',
+            coolpro_invoices: 'invoices',
+            coolpro_whatsapp_templates: 'whatsappTemplates',
+            coolpro_settings: 'companySettings',
+            coolpro_discounts: 'discounts'
+          };
+          lastSyncedDataRef.current[key] = JSON.stringify(latestDataRef.current[sliceForKey[key]]);
+        }
       });
 
       const { updatedInvoices } = syncAllCompletedWoInvoices(currentWos, currentInvs, todayStr);
       setInvoices(updatedInvoices);
 
-      const now = new Date();
-      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')} WIB`;
-      setLastSavedTime(timeLabel);
+      setIsCloudLoaded(true);
+      setCloudErrors(current => {
+        const next = { ...current };
+        delete next.load;
+        return next;
+      });
 
       const completedCount = currentWos.filter((w: any) => w.status === 'Selesai').length;
       showToast(`Data sistem & invoice berhasil diperbarui! ${updatedInvoices.length} Invoice aktif & ${completedCount} WO selesai tersinkron.`);
     } catch (err) {
       console.error('Refresh failed:', err);
+      setCloudErrors(current => ({ ...current, load: err instanceof Error ? err.message : String(err) }));
       showToast('Gagal menarik data terbaru dari Firebase. Data lokal tidak diubah.', 'error');
     } finally {
       setTimeout(() => {
@@ -15839,9 +15919,7 @@ export default function App() {
     setDiscounts(INITIAL_DISCOUNTS);
 
     try {
-      const now = new Date();
-      const timeLabel = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
-      setLastSavedTime(timeLabel);
+      setLastSavedTime('');
     } catch (err) {
       console.error(err);
     }
@@ -15884,6 +15962,25 @@ export default function App() {
     }
     return null;
   };
+
+  if (!isCloudLoaded) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
+        <div className={`w-full max-w-xl rounded-2xl border p-6 ${cloudError ? 'border-rose-500/60 bg-rose-950/40' : 'border-slate-700 bg-slate-900'}`}>
+          <div className="flex items-start gap-3">
+            {cloudError ? <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" /> : <Database className="mt-0.5 h-5 w-5 shrink-0 text-cyan-400 animate-pulse" />}
+            <div className="min-w-0">
+              <h1 className={`font-bold ${cloudError ? 'text-rose-200' : 'text-white'}`}>{cloudError ? 'Gagal memuat data cloud' : 'Memuat data cloud...'}</h1>
+              <p className={`mt-2 break-words text-sm ${cloudError ? 'text-rose-200' : 'text-slate-400'}`}>
+                {cloudError || 'Data lokal belum diaktifkan agar tidak menimpa data Firestore sebelum pemuatan selesai.'}
+              </p>
+              {cloudError && <button type="button" onClick={handleRefreshData} disabled={isRefreshing} className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">{isRefreshing ? 'Mencoba...' : 'Coba lagi'}</button>}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return (
@@ -16079,11 +16176,11 @@ export default function App() {
           {/* Realtime Persistence Status Badge */}
           <div 
             onClick={() => { if (role === 'Manager') setActiveTab('settings'); }}
-            className={`hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border text-xs bg-slate-800/90 border-slate-700 text-emerald-400 font-semibold transition-all ${role === 'Manager' ? 'cursor-pointer hover:bg-slate-800 hover:border-emerald-500/40' : ''}`}
-            title="Seluruh data pelanggan, unit AC, WO, dan invoice otomatis tersimpan permanen di perangkat ini (tidak akan hilang saat browser ditutup)"
+            className={`flex max-w-[260px] items-center space-x-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${cloudError ? 'bg-rose-950/80 border-rose-500/60 text-rose-300' : lastSavedTime ? 'bg-slate-800/90 border-slate-700 text-emerald-400' : 'bg-slate-800/90 border-slate-700 text-cyan-300'} ${role === 'Manager' ? 'cursor-pointer hover:bg-slate-800' : ''}`}
+            title={cloudError || (lastSavedTime ? `Berhasil disimpan ke Firestore pada ${lastSavedTime}` : 'Data cloud berhasil dimuat')}
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="text-[11px] font-bold">Data Tersimpan Aman</span>
+            {cloudError ? <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" /> : <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${lastSavedTime ? 'text-emerald-400' : 'text-cyan-400'}`} />}
+            <span className="truncate text-[11px] font-bold">{cloudError ? `Gagal simpan: ${cloudError}` : lastSavedTime ? 'Data Tersimpan Aman' : 'Data Cloud Dimuat'}</span>
           </div>
 
           {/* Logged in User Profile & Role Info */}
@@ -16212,7 +16309,7 @@ export default function App() {
           {activeTab === 'whatsapp_templates' && <WhatsappTemplatesView {...{ whatsappTemplates, setWhatsappTemplates, showToast }} />}
           {activeTab === 'technicians' && <TechniciansView {...{ technicians, setTechnicians, workOrders, showToast }} />}
           {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, todayStr }} />}
-          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing }} />}
+          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud }} />}
           {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings }} />}
           {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }} />}
           {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
@@ -16242,7 +16339,7 @@ export default function App() {
               lastSavedTime={lastSavedTime}
             />
           )}
-          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices }} />}
+          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices, saveWorkOrdersToCloud }} />}
           {activeTab === 'helper_mobile' && <HelperMobileView {...{ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
         </main>
       </div>
