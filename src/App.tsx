@@ -4113,6 +4113,8 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
     roleType: 'Teknisi Spesialis Cuci',
     specialty: 'cuci',
     active: true,
+    pin: '',
+    isActivated: false,
     performanceNotes: ''
   });
 
@@ -4131,6 +4133,8 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       roleType: 'Teknisi Spesialis Cuci',
       specialty: 'cuci',
       active: true,
+      pin: '',
+      isActivated: false,
       performanceNotes: 'Karyawan / Teknisi baru'
     });
     setShowModal(true);
@@ -4146,6 +4150,8 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       roleType: tech.roleType || 'Teknisi Spesialis Cuci',
       specialty: tech.specialty || 'cuci',
       active: tech.active,
+      pin: tech.pin || '',
+      isActivated: Boolean(tech.isActivated),
       performanceNotes: tech.performanceNotes || ''
     });
     setShowModal(true);
@@ -4169,15 +4175,25 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       showToast('Semua kolom wajib diisi (Nama, Telp, Username, Password)!', 'error');
       return;
     }
+    if (form.pin && !/^\d{6}$/.test(form.pin)) {
+      showToast('PIN teknisi harus terdiri dari 6 angka.', 'error');
+      return;
+    }
+    if (form.isActivated && !/^\d{6}$/.test(form.pin)) {
+      showToast('Akun berstatus aktif harus memiliki PIN 6 digit.', 'error');
+      return;
+    }
+
+    const savedForm = { ...form, pin: form.pin || '', isActivated: Boolean(form.isActivated) };
 
     if (editItem) {
-      setTechnicians(technicians.map(t => t.id === editItem.id ? { ...t, ...form } : t));
+      setTechnicians(technicians.map(t => t.id === editItem.id ? { ...t, ...savedForm } : t));
       showToast('Data staf/teknisi berhasil diperbarui!');
     } else {
       const prefix = form.roleType.includes('Manager') ? 'MGR' : form.roleType.includes('Admin') ? 'STAFF' : form.roleType.includes('Helper') ? 'HELP' : form.roleType.includes('Repair') ? 'TECH-REP' : 'TECH';
       const newTech = {
         id: generateNextSequentialId(technicians, prefix, 2),
-        ...form,
+        ...savedForm,
         jobsCompleted: 0
       };
       setTechnicians([...technicians, newTech]);
@@ -4237,6 +4253,14 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
                   <Key className="w-3.5 h-3.5 text-slate-400"/>
                   <span>Password: <b>{tech.password || '••••••••'}</b></span>
                 </p>
+                <p className="text-slate-600 flex items-center space-x-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Status PIN: <b className={tech.isActivated || tech.pin ? 'text-emerald-700' : 'text-amber-700'}>{tech.isActivated || tech.pin ? 'Aktif' : 'Belum Aktif'}</b></span>
+                </p>
+                <p className="text-slate-600 flex items-center space-x-1">
+                  <Key className="w-3.5 h-3.5 text-slate-400" />
+                  <span>PIN: <b>{tech.pin || 'Belum dibuat'}</b></span>
+                </p>
               </div>
 
               <p className="text-xs text-slate-600">Telp/WA: <b>{tech.phone}</b></p>
@@ -4294,6 +4318,16 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
                   <label className="font-bold text-slate-700 block mb-1">Password Manual (Dapat Diubah) *</label>
                   <input type="text" required value={form.password} onChange={e => setForm({...form, password: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:border-cyan-500"/>
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1 text-xs font-bold text-slate-700">
+                  PIN Teknisi (6 digit)
+                  <input type="password" inputMode="numeric" maxLength={6} value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="Kosongkan jika belum dibuat" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono focus:outline-none focus:border-cyan-500" />
+                </label>
+                <label className="flex items-center gap-2 self-end rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold text-slate-700">
+                  <input type="checkbox" checked={form.isActivated} onChange={e => setForm({ ...form, isActivated: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                  Akun PIN aktif
+                </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -14995,17 +15029,22 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
   const savedTech = savedTechPhone ? technicians.find((tech: any) => normalizePhone(tech.phone || '') === normalizePhone(savedTechPhone)) : null;
   const savedTechRole = savedTech ? getNormalizedRoleFromUser(savedTech).role : '';
   const hasPersonalTech = Boolean(savedTech?.isActivated && (savedTechRole === 'Teknisi' || savedTechRole === 'Helper'));
-  const [activeLoginTab, setActiveLoginTab] = useState<'quick' | 'form' | 'activate'>(() => invitedPhone ? 'activate' : hasPersonalTech ? 'quick' : 'form');
+  const [activeLoginTab, setActiveLoginTab] = useState<'form' | 'technician'>(() => invitedPhone || hasPersonalTech ? 'technician' : 'form');
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
-  const [pinInput, setPinInput] = useState('');
-  const [activationPhone, setActivationPhone] = useState(invitedPhone);
+  const [techPhoneInput, setTechPhoneInput] = useState(invitedPhone || savedTechPhone);
+  const [matchedTechnician, setMatchedTechnician] = useState<any>(null);
+  const [techLookupComplete, setTechLookupComplete] = useState(false);
+  const [techMode, setTechMode] = useState<'login' | 'activate' | 'forgot'>('login');
+  const [techPinInput, setTechPinInput] = useState('');
   const [activationPin, setActivationPin] = useState('');
   const [activationPinConfirm, setActivationPinConfirm] = useState('');
+  const [resetPin, setResetPin] = useState('');
+  const [resetPinConfirm, setResetPinConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState('');
-  const [activationError, setActivationError] = useState('');
+  const [technicianError, setTechnicianError] = useState('');
 
   // Live detection of role while user types
   const detectedUser = usernameInput.trim() ? findUserByLoginIdentifier(usernameInput, technicians) : null;
@@ -15030,6 +15069,14 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
       return;
     }
 
+    const matchedRole = getNormalizedRoleFromUser(matched).role;
+    if (matchedRole === 'Teknisi' || matchedRole === 'Helper') {
+      setActiveLoginTab('technician');
+      handleTechPhoneChange(matched.phone || '');
+      setTechnicianError('Akun Teknisi/Helper harus login menggunakan nomor HP terdaftar dan PIN 6 digit.');
+      return;
+    }
+
     const isPwValid = matched.password === passwordInput || matched.pin === passwordInput;
 
     if (!isPwValid) {
@@ -15040,68 +15087,108 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
     onLogin(matched);
   };
 
-  const handleQuickSelect = (tech: any) => {
-    onLogin(tech);
+  const lookupTechnician = async (phone: string) => {
+    const normalizedInput = normalizePhone(phone);
+    if (normalizedInput.length < 8) {
+      setTechLookupComplete(false);
+      setMatchedTechnician(null);
+      setTechnicianError('Masukkan nomor HP yang valid untuk melanjutkan.');
+      return null;
+    }
+
+    try {
+      const collections = await getFirebaseCollections(['coolpro_technicians']);
+      if (!Array.isArray(collections.coolpro_technicians)) throw new Error('Data Master Teknisi tidak tersedia di Firestore.');
+      const latestTechnicians = collections.coolpro_technicians;
+      onTechniciansRefresh(latestTechnicians);
+      const matched = latestTechnicians.find((tech: any) => {
+        const roleFields = [tech.roleType, tech.role, tech.specialty].filter(Boolean).join(' ').toLowerCase();
+        return normalizePhone(tech.phone || '') === normalizedInput &&
+          !roleFields.includes('manager') && !roleFields.includes('admin');
+      });
+      setTechLookupComplete(true);
+      setMatchedTechnician(matched || null);
+      if (!matched) setTechnicianError('Nomor HP tidak terdaftar di sistem. Silakan hubungi Admin.');
+      else {
+        setTechnicianError('');
+        if (techMode !== 'forgot') setTechMode(matched.pin ? 'login' : 'activate');
+      }
+      return matched ? { technician: matched, technicians: latestTechnicians } : null;
+    } catch (error) {
+      console.error('Gagal memverifikasi nomor teknisi:', error);
+      setTechLookupComplete(false);
+      setMatchedTechnician(null);
+      setTechnicianError(error instanceof Error ? error.message : String(error));
+      return null;
+    }
   };
 
-  const handlePinLogin = (e: React.FormEvent) => {
+  const handleTechnicianLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!savedTech || !savedTech.isActivated) {
-      setLoginError('Perangkat ini belum terhubung dengan akun teknisi yang aktif.');
+    const result = await lookupTechnician(techPhoneInput);
+    if (!result) return;
+    const { technician } = result;
+    if (!technician.pin) {
+      setTechMode('activate');
+      setTechnicianError('Akun belum memiliki PIN. Buat PIN untuk mengaktifkan akun.');
       return;
     }
-    if (!/^\d{6}$/.test(pinInput) || savedTech.pin !== pinInput) {
-      setLoginError('PIN salah. Periksa kembali PIN 6 digit Anda.');
+    if (!/^\d{6}$/.test(techPinInput) || technician.pin !== techPinInput) {
+      setTechnicianError('PIN salah. Periksa kembali PIN 6 digit Anda.');
       return;
     }
-    onLogin(savedTech);
+    onLogin(technician);
   };
 
   const handleActivation = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActivationError('');
-    if (!/^\d{6}$/.test(activationPin)) {
-      setActivationError('PIN harus terdiri dari 6 angka.');
+    setTechnicianError('');
+    if (!/^\d{6}$/.test(activationPin) || activationPin !== activationPinConfirm) {
+      setTechnicianError(!/^\d{6}$/.test(activationPin) ? 'PIN harus terdiri dari 6 angka.' : 'Konfirmasi PIN tidak sama.');
       return;
     }
-    if (activationPin !== activationPinConfirm) {
-      setActivationError('Konfirmasi PIN tidak sama.');
+    const result = await lookupTechnician(techPhoneInput);
+    if (!result) return;
+    if (result.technician.pin) {
+      setTechMode('login');
+      setTechnicianError('Akun sudah memiliki PIN. Masukkan PIN untuk login atau pilih Lupa PIN.');
       return;
     }
-
-    let latestTechnicians: any[];
     try {
-      const collections = await getFirebaseCollections(['coolpro_technicians']);
-      if (!Array.isArray(collections.coolpro_technicians)) {
-        throw new Error('Data teknisi tidak tersedia di Firebase.');
-      }
-      latestTechnicians = collections.coolpro_technicians;
-      onTechniciansRefresh(latestTechnicians);
+      await onActivate(result.technician, activationPin, true, result.technicians);
     } catch (error) {
-      console.error('Gagal mengambil data teknisi untuk aktivasi:', error);
-      setActivationError('Data teknisi terbaru gagal dimuat dari Firebase. Periksa koneksi lalu coba lagi.');
-      return;
+      setTechnicianError(error instanceof Error ? error.message : String(error));
     }
-
-    const normalizedInputPhone = normalizePhone(activationPhone);
-    const matched = latestTechnicians.find((tech: any) => {
-      const normalizedTechPhone = normalizePhone(tech.phone || '');
-      const roleFields = [tech.roleType, tech.role, tech.specialty].filter(Boolean).join(' ').toLowerCase();
-      const isManagerOrAdmin = roleFields.includes('manager') || roleFields.includes('admin');
-      return normalizedInputPhone.length >= 8 &&
-        normalizedTechPhone.length >= 8 &&
-        normalizedTechPhone === normalizedInputPhone &&
-        !isManagerOrAdmin;
-    });
-    if (!matched) {
-      setActivationError('Nomor HP tidak ditemukan pada akun karyawan yang dapat diaktivasi.');
-      return;
-    }
-
-    onActivate(matched, activationPin);
   };
 
-  const appendPinDigit = (digit: string) => setPinInput(current => `${current}${digit}`.slice(0, 6));
+  const handleResetPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(resetPin) || resetPin !== resetPinConfirm) {
+      setTechnicianError(!/^\d{6}$/.test(resetPin) ? 'PIN baru harus terdiri dari 6 angka.' : 'Konfirmasi PIN tidak sama.');
+      return;
+    }
+    const result = await lookupTechnician(techPhoneInput);
+    if (!result) return;
+    try {
+      await onActivate(result.technician, resetPin, false, result.technicians);
+      setTechMode('login');
+      setTechPinInput('');
+      setResetPin('');
+      setResetPinConfirm('');
+      setTechnicianError('PIN berhasil diperbarui. Silakan login dengan PIN baru.');
+    } catch (error) {
+      setTechnicianError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const handleTechPhoneChange = (phone: string) => {
+    setTechPhoneInput(phone);
+    setMatchedTechnician(null);
+    setTechLookupComplete(false);
+    setTechMode('login');
+    setTechnicianError('');
+    setTechPinInput('');
+  };
 
   // Group quick accounts by role
   const managerAccount = technicians.find((t: any) => t.roleType?.includes('Manager') || t.specialty === 'manager') || technicians[0];
@@ -15211,71 +15298,62 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
             </button>
           )}
 
-          {activeLoginTab === 'quick' && savedTech && (
-            <form onSubmit={handlePinLogin} className="mx-auto max-w-sm space-y-4">
-              <div className="text-center">
-                <p className="text-xs font-bold uppercase text-cyan-300">Login Teknisi</p>
-                <h3 className="mt-1 text-2xl font-black text-white">Halo, {savedTech.name}</h3>
-                <p className="mt-1 text-xs text-slate-400">Masukkan PIN 6 digit pribadi Anda</p>
-              </div>
-              {loginError && <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-center text-xs text-rose-300">{loginError}</p>}
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={pinInput}
-                onChange={event => { setPinInput(event.target.value.replace(/\D/g, '').slice(0, 6)); setLoginError(''); }}
-                aria-label="PIN 6 digit"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-center font-mono text-2xl text-white focus:border-cyan-500 focus:outline-none"
-              />
-              <div className="mx-auto grid max-w-[240px] grid-cols-3 gap-2">
-                {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'].map(key => (
-                  <button key={key} type="button" onClick={() => key === 'clear' ? setPinInput('') : key === 'back' ? setPinInput(value => value.slice(0, -1)) : appendPinDigit(key)} className="h-11 rounded-lg border border-slate-700 bg-slate-800 font-bold text-white hover:bg-slate-700">
-                    {key === 'clear' ? 'C' : key === 'back' ? '⌫' : key}
-                  </button>
-                ))}
-              </div>
-              <button type="submit" className="w-full rounded-xl bg-cyan-500 py-3 text-sm font-black text-slate-950 hover:bg-cyan-400">Masuk dengan PIN</button>
-              <button type="button" onClick={() => { setActiveLoginTab('activate'); setActivationPhone(savedTech.phone || ''); }} className="block w-full text-center text-[11px] text-slate-400 underline hover:text-white">Aktivasi Teknisi (No HP &amp; PIN)</button>
-              <button type="button" onClick={() => { setActiveLoginTab('form'); setLoginError(''); }} className="block w-full text-center text-[11px] text-slate-400 underline hover:text-white">Ganti ke Login Manager / Username &amp; Password</button>
-            </form>
-          )}
+          <div className="flex justify-center gap-2">
+            <button type="button" onClick={() => setActiveLoginTab('technician')} className={`rounded-lg px-3 py-2 text-xs font-bold ${activeLoginTab === 'technician' ? 'bg-emerald-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
+              Login / Aktivasi Teknisi
+            </button>
+            <button type="button" onClick={() => { setActiveLoginTab('form'); setLoginError(''); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${activeLoginTab === 'form' ? 'bg-cyan-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
+              Login Manager / Username &amp; Password
+            </button>
+          </div>
 
-          {activeLoginTab !== 'quick' && (
-            <div className="flex justify-center gap-2">
-              <button type="button" onClick={() => { setActiveLoginTab('activate'); setActivationError(''); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${activeLoginTab === 'activate' ? 'bg-emerald-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
-                Aktivasi Teknisi (No HP &amp; PIN)
-              </button>
-              <button type="button" onClick={() => { setActiveLoginTab('form'); setLoginError(''); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${activeLoginTab === 'form' ? 'bg-cyan-500 text-slate-950' : 'border border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
-                Login Manager / Username &amp; Password
-              </button>
-            </div>
-          )}
-
-          {activeLoginTab === 'activate' && (
-            <form onSubmit={handleActivation} className="mx-auto max-w-md space-y-3">
+          {activeLoginTab === 'technician' && (
+            <div className="mx-auto max-w-md space-y-4">
               <div className="text-center">
-                <h3 className="text-lg font-black text-white">Aktivasi Akun Teknisi</h3>
-                <p className="text-xs text-slate-400">Verifikasi nomor HP terdaftar, lalu buat PIN pribadi.</p>
+                <h3 className="text-lg font-black text-white">{techMode === 'activate' ? 'Aktivasi Akun Teknisi' : techMode === 'forgot' ? 'Reset PIN Teknisi' : 'Login Teknisi'}</h3>
+                <p className="text-xs text-slate-400">Masukkan nomor HP yang terdaftar di Master Teknisi &amp; Karyawan.</p>
               </div>
-              {activationError && <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs text-rose-300">{activationError}</p>}
               <label className="block space-y-1 text-xs font-bold text-slate-300">
-                Nomor HP terdaftar
-                <input type="tel" inputMode="tel" value={activationPhone} onChange={event => setActivationPhone(event.target.value)} placeholder="08xxxxxxxxxx" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                Nomor HP
+                <input type="tel" inputMode="tel" value={techPhoneInput} onChange={event => handleTechPhoneChange(event.target.value)} placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
               </label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block space-y-1 text-xs font-bold text-slate-300">
-                  Buat PIN 6 digit
-                  <input type="password" inputMode="numeric" maxLength={6} value={activationPin} onChange={event => setActivationPin(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none" />
-                </label>
-                <label className="block space-y-1 text-xs font-bold text-slate-300">
-                  Konfirmasi PIN
-                  <input type="password" inputMode="numeric" maxLength={6} value={activationPinConfirm} onChange={event => setActivationPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none" />
-                </label>
-              </div>
-              <button type="submit" className="w-full rounded-xl bg-emerald-500 py-3 text-sm font-black text-slate-950 hover:bg-emerald-400">Verifikasi &amp; Aktivasi</button>
-            </form>
+              <button type="button" onClick={() => { setTechMode('login'); void lookupTechnician(techPhoneInput); }} className="w-full rounded-xl border border-slate-600 bg-slate-800 py-2.5 text-xs font-bold text-white hover:bg-slate-700">Periksa Nomor HP</button>
+              {technicianError && <p role="alert" className={`rounded-lg border p-2 text-xs ${techLookupComplete && !matchedTechnician ? 'border-rose-500/50 bg-rose-500/10 text-rose-300' : 'border-amber-500/40 bg-amber-500/10 text-amber-200'}`}>{technicianError}</p>}
+              {techLookupComplete && !matchedTechnician && (
+                <a href={`https://wa.me/6285111045960?text=${encodeURIComponent(`Halo Admin, nomor HP saya ${techPhoneInput} tidak terdaftar di sistem Coolpro AC. Mohon bantu periksa akun saya.`)}`} target="_blank" rel="noreferrer" className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-black text-white hover:bg-emerald-500">
+                  <MessageCircle className="h-4 w-4" /> Hubungi Admin via WA
+                </a>
+              )}
+              {matchedTechnician && techLookupComplete && techMode === 'login' && (
+                <form onSubmit={handleTechnicianLogin} className="space-y-3">
+                  <p className="text-center text-xs text-cyan-300">Halo, {matchedTechnician.name}. Masukkan PIN 6 digit.</p>
+                  <input type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={techPinInput} onChange={event => { setTechPinInput(event.target.value.replace(/\D/g, '').slice(0, 6)); setTechnicianError(''); }} aria-label="PIN 6 digit" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-center font-mono text-2xl text-white focus:border-cyan-500 focus:outline-none" />
+                  <button type="submit" className="w-full rounded-xl bg-cyan-500 py-3 text-sm font-black text-slate-950 hover:bg-cyan-400">Masuk dengan PIN</button>
+                  <button type="button" onClick={() => { setTechMode('forgot'); setTechPhoneInput(''); setMatchedTechnician(null); setTechLookupComplete(false); setTechnicianError(''); setResetPin(''); setResetPinConfirm(''); }} className="block w-full text-center text-xs font-bold text-slate-300 underline hover:text-white">Lupa PIN?</button>
+                </form>
+              )}
+              {matchedTechnician && techLookupComplete && techMode === 'activate' && (
+                <form onSubmit={handleActivation} className="space-y-3">
+                  <p className="text-center text-xs text-emerald-300">Akun {matchedTechnician.name} terdaftar dan belum memiliki PIN.</p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1 text-xs font-bold text-slate-300">Buat PIN 6 digit<input type="password" inputMode="numeric" maxLength={6} value={activationPin} onChange={event => setActivationPin(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none" /></label>
+                    <label className="block space-y-1 text-xs font-bold text-slate-300">Konfirmasi PIN<input type="password" inputMode="numeric" maxLength={6} value={activationPinConfirm} onChange={event => setActivationPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-emerald-500 focus:outline-none" /></label>
+                  </div>
+                  <button type="submit" className="w-full rounded-xl bg-emerald-500 py-3 text-sm font-black text-slate-950 hover:bg-emerald-400">Buat PIN &amp; Aktivasi</button>
+                </form>
+              )}
+              {matchedTechnician && techLookupComplete && techMode === 'forgot' && (
+                <form onSubmit={handleResetPin} className="space-y-3">
+                  <p className="text-center text-xs text-amber-200">Akun terdaftar: {matchedTechnician.name}. Buat PIN baru.</p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1 text-xs font-bold text-slate-300">PIN baru 6 digit<input type="password" inputMode="numeric" maxLength={6} value={resetPin} onChange={event => setResetPin(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-amber-500 focus:outline-none" /></label>
+                    <label className="block space-y-1 text-xs font-bold text-slate-300">Konfirmasi PIN<input type="password" inputMode="numeric" maxLength={6} value={resetPinConfirm} onChange={event => setResetPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono text-sm text-white focus:border-amber-500 focus:outline-none" /></label>
+                  </div>
+                  <button type="submit" className="w-full rounded-xl bg-amber-400 py-3 text-sm font-black text-slate-950 hover:bg-amber-300">Simpan PIN Baru</button>
+                  <button type="button" onClick={() => { setTechMode('login'); setTechnicianError(''); }} className="block w-full text-center text-xs text-slate-400 underline hover:text-white">Kembali ke Login Teknisi</button>
+                </form>
+              )}
+            </div>
           )}
 
           {/* TAB 2: MANUAL FORM LOGIN */}
@@ -15696,18 +15774,40 @@ export default function App() {
     showToast(`Login berhasil! Selamat datang, ${user.name} (${user.roleType || normalized.role}).`);
   };
 
-  const handleActivateTechnician = (technician: any, pin: string) => {
-    const activatedTech = { ...technician, pin, isActivated: true };
-    setTechnicians((current: any[]) => current.map(tech => tech.id === technician.id ? activatedTech : tech));
+  const handleActivateTechnician = async (technician: any, pin: string, loginAfterSave = true, cloudTechnicians?: any[]) => {
+    if (!isCloudLoaded) throw new Error('Data cloud belum selesai dimuat. Coba lagi setelah koneksi pulih.');
+    if (!/^\d{6}$/.test(pin)) throw new Error('PIN harus terdiri dari 6 angka.');
+    const source = Array.isArray(cloudTechnicians) ? cloudTechnicians : latestDataRef.current.technicians;
+    const updatedTechnicians = source.map((tech: any) => tech.id === technician.id ? { ...tech, pin, isActivated: true } : tech);
+    if (!updatedTechnicians.some((tech: any) => tech.id === technician.id)) throw new Error('Akun teknisi tidak lagi terdaftar di Firestore.');
+
     try {
-      sessionStorage.setItem('coolpro_last_tech_phone', technician.phone);
-    } catch (e) {
-      console.warn(e);
+      await saveFirebaseCollection('coolpro_technicians', updatedTechnicians);
+      const updatedTech = updatedTechnicians.find((tech: any) => tech.id === technician.id);
+      lastSyncedDataRef.current.coolpro_technicians = JSON.stringify(updatedTechnicians);
+      latestDataRef.current.technicians = updatedTechnicians;
+      setTechnicians(updatedTechnicians);
+      setLastSavedTime(`${new Date().toLocaleTimeString('id-ID', { hour12: false })} WIB`);
+      setCloudErrors(current => {
+        const next = { ...current };
+        delete next.coolpro_technicians;
+        return next;
+      });
+
+      if (!loginAfterSave) return;
+      try {
+        sessionStorage.setItem('coolpro_last_tech_phone', updatedTech.phone || '');
+      } catch (error) {
+        console.warn(error);
+      }
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.delete('invite');
+      window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+      handlePerformLogin(updatedTech);
+    } catch (error) {
+      setCloudErrors(current => ({ ...current, coolpro_technicians: error instanceof Error ? error.message : String(error) }));
+      throw error;
     }
-    const currentUrl = new URL(window.location.href);
-    currentUrl.searchParams.delete('invite');
-    window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
-    handlePerformLogin(activatedTech);
   };
 
   const handleInstallApp = async () => {
