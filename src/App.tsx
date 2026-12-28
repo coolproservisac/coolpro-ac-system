@@ -11170,6 +11170,10 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
   const invoiceSheetRef = useRef<HTMLDivElement>(null);
   const modalInvoiceRef = useRef<HTMLDivElement>(null);
+  const invoiceWaPreviewRef = useRef<HTMLDivElement>(null);
+
+  const getInvoiceWaTemplate = (templateId: string) =>
+    invoiceWaTemplates.find((template: any) => template.id === templateId) || PAID_INVOICE_WA_TEMPLATE;
 
   const openInvoiceWaModal = (inv: any) => {
     setActiveInvoice(inv);
@@ -11371,8 +11375,15 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 
   const buildInvoiceWaMessage = (inv: any, tmp: any) => {
     if (!inv || !tmp) return '';
-    const cust = customers.find((c: any) => c.id === inv.customerId);
     const wo = workOrders.find((w: any) => w.id === inv.woId);
+    const cust = customers.find((c: any) => c.id === inv.customerId)
+      || customers.find((c: any) => c.id === wo?.customerId)
+      || {
+        name: inv.customerName || wo?.customerName || '',
+        phone: inv.customerPhone || wo?.customerPhone || '',
+        whatsapp: inv.customerWhatsapp || inv.whatsapp || wo?.customerWhatsapp || wo?.whatsapp || '',
+        address: inv.customerAddress || wo?.customerAddress || wo?.address || ''
+      };
     const unit = units.find((u: any) => u.id === wo?.unitId) || units.find((u: any) => u.customerId === (cust?.id || inv.customerId));
 
     const hasMultiUnits = wo?.units && wo.units.length > 1;
@@ -11430,20 +11441,25 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
       showToast('Pilih invoice terlebih dahulu.', 'error');
       return;
     }
-    const cust = customers.find((c: any) => c.id === targetInv.customerId);
-    const tmp = whatsappTemplates.find((t: any) => t.id === selectedTemplateId);
-    if (!cust || !tmp) {
-      showToast('Data pelanggan atau template WhatsApp tidak ditemukan.', 'error');
-      return;
-    }
-
+    const invoiceWo = workOrders.find((wo: any) => wo.id === targetInv.woId);
+    const cust = customers.find((c: any) => c.id === targetInv.customerId)
+      || customers.find((c: any) => c.id === invoiceWo?.customerId)
+      || {
+        name: targetInv.customerName || invoiceWo?.customerName || '',
+        phone: targetInv.customerPhone || invoiceWo?.customerPhone || '',
+        whatsapp: targetInv.customerWhatsapp || targetInv.whatsapp || invoiceWo?.customerWhatsapp || invoiceWo?.whatsapp || '',
+        address: targetInv.customerAddress || invoiceWo?.customerAddress || invoiceWo?.address || ''
+      };
+    const tmp = getInvoiceWaTemplate(selectedTemplateId);
     const message = buildInvoiceWaMessage(targetInv, tmp);
-    const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone);
+    const previewMessage = invoiceWaPreviewRef.current?.textContent?.trim();
+    const finalMessage = previewMessage || message;
+    const phoneNum = formatWhatsAppNumber(cust.whatsapp || cust.phone || targetInv.customerWhatsapp || targetInv.customerPhone || invoiceWo?.customerWhatsapp || invoiceWo?.whatsapp || invoiceWo?.customerPhone);
     if (!phoneNum) {
       showToast('Nomor WhatsApp pelanggan belum tersedia atau tidak valid.', 'error');
       return;
     }
-    const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(message)}`;
+    const waUrl = `https://wa.me/${phoneNum}?text=${encodeURIComponent(finalMessage)}`;
     const whatsappTab = window.open('about:blank', '_blank');
     if (!whatsappTab) {
       const link = document.createElement('a');
@@ -11963,12 +11979,8 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
               </div>
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Preview Isi Pesan WhatsApp:</label>
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto">
-                  {(() => {
-                    const tmp = invoiceWaTemplates.find((t: any) => t.id === selectedTemplateId);
-                    if (!tmp) return '';
-                    return buildInvoiceWaMessage(liveActiveInvoice, tmp);
-                  })()}
+                <div ref={invoiceWaPreviewRef} className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto">
+                  {buildInvoiceWaMessage(liveActiveInvoice, getInvoiceWaTemplate(selectedTemplateId))}
                 </div>
               </div>
             </div>
