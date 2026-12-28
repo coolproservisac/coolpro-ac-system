@@ -16287,6 +16287,12 @@ function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceT
   </div>;
 }
 
+const isInternalChatRoomForUser = (roomId: string, userId: string) => {
+  if (roomId === 'GROUP_COOLPRO') return true;
+  if (!roomId.startsWith('DM_') || !userId) return false;
+  return roomId.startsWith(`DM_${userId}_`) || roomId.endsWith(`_${userId}`);
+};
+
 function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, showToast, selectedRoomId, setSelectedRoomId, onRoomOpened, onBackToRoomList, onBackToDashboard, isFieldUser }: any) {
   const [draft, setDraft] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -16308,7 +16314,10 @@ function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, s
     ? orderedMessages.filter((message: InternalMessage) => message.roomId === selectedRoomId)
     : [];
   const roomUnreadCount = (roomId: string) => messages.filter((message: InternalMessage) =>
-    message.roomId === roomId && message.senderId !== userId && !message.readBy?.includes(userId)
+    isInternalChatRoomForUser(message.roomId, userId)
+      && message.roomId === roomId
+      && String(message.senderId) !== userId
+      && !message.readBy?.includes(userId)
   ).length;
   const roomLastMessage = (roomId: string) => [...messages]
     .filter((message: InternalMessage) => message.roomId === roomId)
@@ -16322,9 +16331,11 @@ function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, s
     : selectedMember?.name || 'Chat Pribadi';
 
   useEffect(() => {
-    if (!selectedRoomId || !userId || !isCloudLoaded) return;
+    if (!selectedRoomId || !userId || !isCloudLoaded || !isInternalChatRoomForUser(selectedRoomId, userId)) return;
     const unreadMessages = activeMessages.filter((message: InternalMessage) =>
-      message.senderId !== userId && !message.readBy?.includes(userId)
+      isInternalChatRoomForUser(message.roomId, userId)
+        && String(message.senderId) !== userId
+        && !message.readBy?.includes(userId)
     );
     if (unreadMessages.length) {
       void Promise.all(unreadMessages.map((message: InternalMessage) => markInternalMessageRead(message.id, userId)))
@@ -16565,7 +16576,9 @@ export default function App() {
   const isFieldMobileUser = role === 'Teknisi' || role === 'Helper';
   const fieldDashboardTab = role === 'Helper' ? 'helper_mobile' : 'tech_mobile';
   const internalUnreadCount = internalMessages.filter(message =>
-    message.senderId !== currentChatUserId && !message.readBy?.includes(currentChatUserId)
+    isInternalChatRoomForUser(message.roomId, currentChatUserId)
+      && String(message.senderId) !== currentChatUserId
+      && !message.readBy?.includes(currentChatUserId)
   ).length;
 
   useEffect(() => {
