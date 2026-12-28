@@ -1320,6 +1320,29 @@ const parseMapCoordinates = (mapLink?: string) => {
   return { lat, lng };
 };
 
+const TECHNICIAN_MAP_COLORS = ['#0284c7', '#16a34a', '#9333ea', '#e11d48', '#0d9488', '#4f46e5', '#ca8a04', '#0891b2'];
+
+const getTechnicianMapColor = (technicianId: string) => {
+  const hash = Array.from(String(technicianId || '')).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 0);
+  return TECHNICIAN_MAP_COLORS[hash % TECHNICIAN_MAP_COLORS.length];
+};
+
+const getTechnicianInitials = (name: string) => {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'T';
+  return (words.length > 1
+    ? `${words[0][0]}${words[1][0]}`
+    : `${words[0][0]}${words[0][1] || ''}`).toUpperCase();
+};
+
+const escapeMapHtml = (value: string) => String(value).replace(/[&<>"']/g, character => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[character] || character));
+
 function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, currentUser, role, className = '' }: any) {
   const mapElementRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -1363,12 +1386,17 @@ function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, 
 
     activeLocations.forEach((location: TechnicianLocation) => {
       const position: L.LatLngExpression = [Number(location.lat), Number(location.lng)];
-      const marker = L.circleMarker(position, {
-        radius: 9,
-        color: '#0e7490',
-        weight: 3,
-        fillColor: '#22d3ee',
-        fillOpacity: 0.9
+      const color = getTechnicianMapColor(location.technicianId);
+      const initials = escapeMapHtml(getTechnicianInitials(location.name));
+      const label = escapeMapHtml(location.name);
+      const marker = L.marker(position, {
+        icon: L.divIcon({
+          className: 'coolpro-technician-map-icon',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-5px)"><span style="display:flex;width:38px;height:38px;align-items:center;justify-content:center;border:3px solid #fff;border-radius:9999px;background:${color};box-shadow:0 2px 8px rgba(15,23,42,.35);color:#fff;font:bold 12px/1 system-ui,sans-serif">${initials}</span><span style="margin-top:2px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;background:rgba(255,255,255,.94);padding:1px 4px;box-shadow:0 1px 4px rgba(15,23,42,.25);color:#0f172a;font:600 10px/14px system-ui,sans-serif">${label}</span></div>`,
+          iconSize: [92, 56],
+          iconAnchor: [46, 44],
+          popupAnchor: [0, -42]
+        })
       }).addTo(layer);
       const popup = document.createElement('div');
       const heading = document.createElement('strong');
@@ -1428,7 +1456,7 @@ function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, 
         <div ref={mapElementRef} className="h-[400px] w-full bg-slate-100"/>
         <aside className="max-h-[400px] overflow-y-auto border-t border-slate-100 p-3 md:border-l md:border-t-0">
           <h4 className="mb-2 text-[10px] font-black uppercase tracking-wide text-slate-500">Teknisi GPS Aktif</h4>
-          {activeLocations.length ? activeLocations.map((location: TechnicianLocation) => <div key={location.technicianId} className="border-b border-slate-100 py-2 last:border-0"><p className="text-xs font-bold text-slate-800">{location.name}</p><p className="text-[10px] text-slate-500">{location.roleType} · {new Date(location.updatedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })} WIB</p></div>) : <p className="text-xs text-slate-400">Belum ada teknisi yang membagikan lokasi.</p>}
+          {activeLocations.length ? activeLocations.map((location: TechnicianLocation) => <div key={location.technicianId} className="flex items-start gap-2 border-b border-slate-100 py-2 last:border-0"><span className="mt-0.5 h-3 w-3 shrink-0 rounded-full border border-white shadow-sm" style={{ backgroundColor: getTechnicianMapColor(location.technicianId) }} aria-label={`Warna peta ${location.name}`}/><div><p className="text-xs font-bold text-slate-800">{location.name}</p><p className="text-[10px] text-slate-500">{location.roleType} · {new Date(location.updatedAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })} WIB</p></div></div>) : <p className="text-xs text-slate-400">Belum ada teknisi yang membagikan lokasi.</p>}
         </aside>
       </div>
     </section>
