@@ -16287,8 +16287,7 @@ function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceT
   </div>;
 }
 
-function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, showToast }: any) {
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, showToast, selectedRoomId, setSelectedRoomId, onRoomOpened, onBackToRoomList, onBackToDashboard, isFieldUser }: any) {
   const [draft, setDraft] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
@@ -16389,7 +16388,10 @@ function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, s
     }
   };
 
-  const openRoom = (roomId: string) => setSelectedRoomId(roomId);
+  const openRoom = (roomId: string) => {
+    setSelectedRoomId(roomId);
+    onRoomOpened?.();
+  };
   const renderRoomButton = (roomId: string, title: string, subtitle: string, initials: string) => {
     const lastMessage = roomLastMessage(roomId);
     const unread = roomUnreadCount(roomId);
@@ -16407,7 +16409,10 @@ function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, s
   return (
     <section className="flex min-h-[min(720px,calc(100vh-180px))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <aside className={`w-full shrink-0 flex-col border-r border-slate-200 md:flex md:w-80 ${selectedRoomId ? 'hidden' : 'flex'}`}>
-        <div className="border-b border-slate-200 p-4"><h2 className="text-lg font-black text-slate-900">Chat Internal</h2><p className="text-[11px] text-slate-500">Percakapan tim Coolpro tersinkron langsung.</p></div>
+        <div className="border-b border-slate-200 p-4">
+          {isFieldUser && <button type="button" onClick={onBackToDashboard} className="mb-2 inline-flex items-center gap-1 text-xs font-bold text-cyan-800 hover:text-cyan-600"><ChevronLeft className="h-4 w-4"/>Dashboard</button>}
+          <h2 className="text-lg font-black text-slate-900">Chat Internal</h2><p className="text-[11px] text-slate-500">Percakapan tim Coolpro tersinkron langsung.</p>
+        </div>
         <div className="overflow-y-auto">
           {renderRoomButton(groupRoomId, 'Grup Tim Coolpro', 'Semua Admin & Teknisi', 'CP')}
           <p className="px-4 pb-2 pt-4 text-[10px] font-black uppercase tracking-wider text-slate-400">Chat Pribadi</p>
@@ -16423,7 +16428,7 @@ function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, s
       <div className={`min-w-0 flex-1 flex-col ${selectedRoomId ? 'flex' : 'hidden md:flex'}`}>
         {selectedRoomId ? <>
           <header className="flex items-center gap-3 border-b border-slate-200 px-3 py-3 sm:px-5">
-            <button type="button" onClick={() => setSelectedRoomId(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Kembali ke daftar chat"><ChevronLeft className="h-5 w-5"/></button>
+            <button type="button" onClick={onBackToRoomList} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Kembali ke daftar chat"><ChevronLeft className="h-5 w-5"/></button>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-100 text-xs font-black text-cyan-800">{selectedRoomId === groupRoomId ? 'CP' : selectedTitle.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()}</span>
             <div><h3 className="text-sm font-black text-slate-900">{selectedTitle}</h3><p className="text-[10px] text-slate-500">{selectedRoomId === groupRoomId ? 'Grup semua tim' : selectedMember?.roleType || selectedMember?.role || 'Chat pribadi'}</p></div>
           </header>
@@ -16555,10 +16560,56 @@ export default function App() {
   const cloudError = Object.values(cloudErrors)[0] ?? null;
   const lastSyncedDataRef = useRef<Record<string, string>>({});
   const [internalMessages, setInternalMessages] = useState<InternalMessage[]>([]);
+  const [selectedChatRoomId, setSelectedChatRoomId] = useState<string | null>(null);
   const currentChatUserId = String(currentUser?.id || currentUser?.username || '');
+  const isFieldMobileUser = role === 'Teknisi' || role === 'Helper';
+  const fieldDashboardTab = role === 'Helper' ? 'helper_mobile' : 'tech_mobile';
   const internalUnreadCount = internalMessages.filter(message =>
     message.senderId !== currentChatUserId && !message.readBy?.includes(currentChatUserId)
   ).length;
+
+  useEffect(() => {
+    if (!isFieldMobileUser) return;
+    window.history.pushState({ coolproTechNav: 'dashboard' }, '');
+  }, [isFieldMobileUser]);
+
+  useEffect(() => {
+    if (!isFieldMobileUser) return;
+    const handleFieldNavigationBack = () => {
+      if (activeTab === 'internal_chat' && selectedChatRoomId) {
+        setSelectedChatRoomId(null);
+        return;
+      }
+      if (activeTab === 'internal_chat') {
+        setSelectedChatRoomId(null);
+        setActiveTab(fieldDashboardTab);
+      }
+      window.history.pushState({ coolproTechNav: 'dashboard' }, '');
+    };
+    window.addEventListener('popstate', handleFieldNavigationBack);
+    return () => window.removeEventListener('popstate', handleFieldNavigationBack);
+  }, [isFieldMobileUser, activeTab, selectedChatRoomId, fieldDashboardTab]);
+
+  const openFieldChat = () => {
+    if (activeTab !== 'internal_chat') window.history.pushState({ coolproTechNav: 'chat-list' }, '');
+    setSelectedChatRoomId(null);
+    setActiveTab('internal_chat');
+  };
+  const returnToFieldDashboard = () => {
+    setSelectedChatRoomId(null);
+    setActiveTab(fieldDashboardTab);
+    window.history.replaceState({ coolproTechNav: 'dashboard' }, '');
+  };
+  const openFieldChatRoom = () => {
+    window.history.pushState({ coolproTechNav: 'chat-room' }, '');
+  };
+  const returnToFieldChatList = () => {
+    if (isFieldMobileUser) {
+      window.history.back();
+      return;
+    }
+    setSelectedChatRoomId(null);
+  };
 
   useEffect(() => {
     if (!isCloudLoaded || !currentUser) {
@@ -17374,7 +17425,7 @@ export default function App() {
             <span className="sm:hidden font-bold">Refresh</span>
           </button>
           {(role === 'Teknisi' || role === 'Helper') && (
-            <button type="button" onClick={() => setActiveTab('internal_chat')} className="relative flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-600">
+            <button type="button" onClick={openFieldChat} className="relative flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-600">
               <MessageCircle className="h-4 w-4"/><span>Chat</span>
               {internalUnreadCount > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1.5 py-0.5 text-center text-[10px] font-black text-white">{internalUnreadCount}</span>}
             </button>
@@ -17518,9 +17569,23 @@ export default function App() {
           </aside>
         )}
 
-        <main className="flex-1 p-4 lg:p-8 overflow-y-auto bg-slate-50">
+        <main className={`flex-1 p-4 lg:p-8 overflow-y-auto bg-slate-50 ${isFieldMobileUser ? 'pb-24 lg:pb-8' : ''}`}>
           {activeTab === 'dashboard' && <DashboardView {...{ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }} />}
-          {activeTab === 'internal_chat' && <InternalChatView {...{ currentUser, technicians, messages: internalMessages, isCloudLoaded, showToast }} />}
+          {activeTab === 'internal_chat' && <InternalChatView
+            {...{
+              currentUser,
+              technicians,
+              messages: internalMessages,
+              isCloudLoaded,
+              showToast,
+              selectedRoomId: selectedChatRoomId,
+              setSelectedRoomId: setSelectedChatRoomId,
+              onRoomOpened: isFieldMobileUser ? openFieldChatRoom : undefined,
+              onBackToRoomList: returnToFieldChatList,
+              onBackToDashboard: returnToFieldDashboard,
+              isFieldUser: isFieldMobileUser
+            }}
+          />}
           {activeTab === 'customers' && <CustomersView {...{ customers, units, setCustomers, setUnits, workOrders, showToast }} />}
           {activeTab === 'services' && <ServicesView {...{ serviceTypes, setServiceTypes, showToast, formatIDR }} />}
           {activeTab === 'reminders' && <RemindersView {...{ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }} />}
@@ -17564,6 +17629,17 @@ export default function App() {
           {activeTab === 'helper_mobile' && <HelperMobileView {...{ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
         </main>
       </div>
+      {isFieldMobileUser && (
+        <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden" aria-label="Navigasi Teknisi">
+          <button type="button" onClick={returnToFieldDashboard} className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab !== 'internal_chat' ? 'text-cyan-800' : 'text-slate-500'}`}>
+            <LayoutDashboard className="h-5 w-5"/><span>Dashboard</span>
+          </button>
+          <button type="button" onClick={openFieldChat} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold ${activeTab === 'internal_chat' ? 'text-cyan-800' : 'text-slate-500'}`}>
+            <MessageSquare className="h-5 w-5"/><span>Chat Internal</span>
+            {internalUnreadCount > 0 && <span className="absolute left-1/2 top-1 ml-2 min-w-5 rounded-full bg-rose-600 px-1.5 py-0.5 text-center text-[10px] font-black text-white">{internalUnreadCount}</span>}
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
