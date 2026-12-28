@@ -1435,6 +1435,17 @@ function DashboardView({ workOrders, customers, units, technicians, invoices, se
 // ==========================================
 // 2. CUSTOMERS VIEW (CRM Pelanggan & Database Unit AC with Edit & Delete)
 // ==========================================
+const JAKARTA_DISTRICTS: Record<string, string[]> = {
+  'Jakarta Selatan': ['Cilandak', 'Jagakarsa', 'Kebayoran Baru', 'Kebayoran Lama', 'Mampang Prapatan', 'Pancoran', 'Pasar Minggu', 'Pesanggrahan', 'Setiabudi', 'Tebet'],
+  'Jakarta Pusat': ['Cempaka Putih', 'Gambir', 'Johar Baru', 'Kemayoran', 'Menteng', 'Sawah Besar', 'Senen', 'Tanah Abang'],
+  'Jakarta Barat': ['Cengkareng', 'Grogol Petamburan', 'Kalideres', 'Kebon Jeruk', 'Kembangan', 'Palmerah', 'Taman Sari', 'Tambora'],
+  'Jakarta Timur': ['Cakung', 'Cipayung', 'Ciracas', 'Duren Sawit', 'Jatinegara', 'Kramat Jati', 'Makasar', 'Matraman', 'Pasar Rebo', 'Pulo Gadung'],
+  'Jakarta Utara': ['Cilincing', 'Kelapa Gading', 'Koja', 'Pademangan', 'Penjaringan', 'Tanjung Priok']
+};
+const JAKARTA_CITIES = Object.keys(JAKARTA_DISTRICTS);
+const AC_BRANDS = ['Daikin', 'Panasonic', 'Sharp', 'LG', 'Samsung', 'Gree', 'Aqua', 'Midea', 'TCL', 'Polytron', 'Changhong', 'Mitsubishi Electric', 'Toshiba', 'Hisense', 'Haier', 'Aux', 'Electrolux', 'Sanken', 'York', 'Fujitsu', 'Hitachi', 'Carrier', 'Flife', 'Bestlife', 'Reiwa', 'Akari', 'Uchida', 'Uchiyama'];
+const OTHER_AC_BRAND = '__other_ac_brand__';
+
 function CustomersView({ customers, units, setCustomers, setUnits, workOrders = [], showToast }: any) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCust, setSelectedCust] = useState<any>(null);
@@ -1448,6 +1459,10 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
   // Edit and Delete states for AC Unit
   const [editingUnit, setEditingUnit] = useState<any>(null);
   const [unitToDelete, setUnitToDelete] = useState<any>(null);
+  const [isAddingCustomBrand, setIsAddingCustomBrand] = useState(false);
+  const [newBrandInput, setNewBrandInput] = useState('');
+  const availableAcBrands = Array.from(new Map([...AC_BRANDS, ...units.map((unit: any) => unit.brand).filter(Boolean)]
+    .map(brand => [brand.toLowerCase(), brand])).values());
 
   // Form states
   const [formCust, setFormCust] = useState({
@@ -1479,7 +1494,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
     type: 'Split Wall',
     pk: '1 PK',
     serialNo: '',
-    location: 'Kamar Utama',
+    location: 'Rumah',
     installDate: '',
     warrantyStatus: 'Aktif',
     warrantyExpiry: '',
@@ -1494,7 +1509,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
     type: 'Split Wall',
     pk: '1 PK',
     serialNo: '',
-    location: 'Kamar Utama',
+    location: 'Rumah',
     installDate: '',
     warrantyStatus: 'Aktif',
     warrantyExpiry: '',
@@ -1626,17 +1641,24 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
     showToast(`Pelanggan "${targetName}" dan unit terkait berhasil dihapus.`, 'info');
   };
 
+  const handleOpenAddUnit = () => {
+    setIsAddingCustomBrand(false);
+    setNewBrandInput('');
+    setShowAddUnitModal(true);
+  };
+
   // --- AC UNIT ACTIONS ---
   const handleSaveUnit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCust || !formUnit.brand.trim()) {
+    const brandToSave = isAddingCustomBrand ? newBrandInput.trim() : formUnit.brand.trim();
+    if (!selectedCust || !brandToSave) {
       showToast('Pilih pelanggan dan tentukan merek AC!', 'error');
       return;
     }
     const newUnit = {
       id: generateNextSequentialId(units, 'UNIT', 3),
       customerId: selectedCust.id,
-      brand: formUnit.brand.trim(),
+      brand: brandToSave,
       model: formUnit.model.trim() || 'Standar',
       type: formUnit.type,
       pk: formUnit.pk,
@@ -1655,17 +1677,21 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
       type: 'Split Wall',
       pk: '1 PK',
       serialNo: '',
-      location: 'Kamar Utama',
+      location: 'Rumah',
       installDate: '',
       warrantyStatus: 'Aktif',
       warrantyExpiry: '',
       notes: ''
     });
+    setIsAddingCustomBrand(false);
+    setNewBrandInput('');
     showToast(`Unit AC ${newUnit.brand} (${newUnit.location}) berhasil didaftarkan!`);
   };
 
   const handleOpenEditUnit = (unit: any) => {
     setEditingUnit(unit);
+    setIsAddingCustomBrand(false);
+    setNewBrandInput('');
     setFormEditUnit({
       id: unit.id,
       customerId: unit.customerId,
@@ -1674,7 +1700,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
       type: unit.type || 'Split Wall',
       pk: unit.pk || '1 PK',
       serialNo: unit.serialNo || '',
-      location: unit.location || 'Kamar Utama',
+      location: unit.location || 'Rumah',
       installDate: unit.installDate || '',
       warrantyStatus: unit.warrantyStatus || 'Aktif',
       warrantyExpiry: unit.warrantyExpiry || '',
@@ -1684,7 +1710,8 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
 
   const handleSaveEditUnit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formEditUnit.brand.trim()) {
+    const brandToSave = isAddingCustomBrand ? newBrandInput.trim() : formEditUnit.brand.trim();
+    if (!brandToSave) {
       showToast('Merek AC wajib diisi!', 'error');
       return;
     }
@@ -1692,7 +1719,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
       if (u.id === formEditUnit.id) {
         return {
           ...u,
-          brand: formEditUnit.brand.trim(),
+          brand: brandToSave,
           model: formEditUnit.model.trim() || 'Standar',
           type: formEditUnit.type,
           pk: formEditUnit.pk,
@@ -1708,7 +1735,9 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
     });
     setUnits(updated);
     setEditingUnit(null);
-    showToast(`Spesifikasi Unit AC "${formEditUnit.brand} - ${formEditUnit.location}" berhasil diperbarui!`);
+    setIsAddingCustomBrand(false);
+    setNewBrandInput('');
+    showToast(`Spesifikasi Unit AC "${brandToSave} - ${formEditUnit.location}" berhasil diperbarui!`);
   };
 
   const handleConfirmDeleteUnit = () => {
@@ -1935,7 +1964,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
                   </div>
                   <button 
                     type="button"
-                    onClick={() => setShowAddUnitModal(true)} 
+                    onClick={handleOpenAddUnit}
                     className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all cursor-pointer self-start sm:self-auto"
                   >
                     <Plus className="w-4 h-4 text-cyan-400"/>
@@ -1951,7 +1980,7 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
                       </p>
                       <button 
                         type="button" 
-                        onClick={() => setShowAddUnitModal(true)} 
+                        onClick={handleOpenAddUnit}
                         className="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-bold inline-flex items-center space-x-1.5 shadow-sm cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -2132,23 +2161,16 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Kecamatan</label>
-                  <input 
-                    type="text" 
-                    placeholder="Kebayoran Baru"
-                    value={formCust.district} 
-                    onChange={e => setFormCust({...formCust, district: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formCust.district} onChange={e => setFormCust({ ...formCust, district: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="">Pilih kecamatan</option>
+                    {(JAKARTA_DISTRICTS[formCust.city] || []).map(district => <option key={district} value={district}>{district}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Kota / Wilayah</label>
-                  <input 
-                    type="text" 
-                    placeholder="Jakarta Selatan"
-                    value={formCust.city} 
-                    onChange={e => setFormCust({...formCust, city: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formCust.city} onChange={e => setFormCust({ ...formCust, city: e.target.value, district: '' })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    {JAKARTA_CITIES.map(city => <option key={city} value={city}>{city}</option>)}
+                  </select>
                 </div>
               </div>
               <div>
@@ -2259,21 +2281,18 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Kecamatan</label>
-                  <input 
-                    type="text" 
-                    value={formEditCust.district} 
-                    onChange={e => setFormEditCust({...formEditCust, district: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formEditCust.district} onChange={e => setFormEditCust({ ...formEditCust, district: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="">Pilih kecamatan</option>
+                    {(JAKARTA_DISTRICTS[formEditCust.city] || []).map(district => <option key={district} value={district}>{district}</option>)}
+                    {!((JAKARTA_DISTRICTS[formEditCust.city] || []).includes(formEditCust.district)) && formEditCust.district && <option value={formEditCust.district}>{formEditCust.district} (data lama)</option>}
+                  </select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Kota / Wilayah</label>
-                  <input 
-                    type="text" 
-                    value={formEditCust.city} 
-                    onChange={e => setFormEditCust({...formEditCust, city: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formEditCust.city} onChange={e => setFormEditCust({ ...formEditCust, city: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    {!JAKARTA_CITIES.includes(formEditCust.city) && formEditCust.city && <option value={formEditCust.city}>{formEditCust.city} (data lama)</option>}
+                    {JAKARTA_CITIES.map(city => <option key={city} value={city}>{city}</option>)}
+                  </select>
                 </div>
               </div>
               <div>
@@ -2420,14 +2439,17 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Merek AC *</label>
-                  <input 
-                    type="text" 
-                    required 
-                    placeholder="Daikin / Panasonic / Sharp / LG" 
-                    value={formUnit.brand} 
-                    onChange={e => setFormUnit({...formUnit, brand: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select required value={isAddingCustomBrand ? OTHER_AC_BRAND : formUnit.brand} onChange={e => {
+                    const isOther = e.target.value === OTHER_AC_BRAND;
+                    setIsAddingCustomBrand(isOther);
+                    setNewBrandInput('');
+                    setFormUnit({ ...formUnit, brand: isOther ? '' : e.target.value });
+                  }} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="">Pilih merek AC</option>
+                    {availableAcBrands.map(brand => <option key={brand} value={brand}>{brand}</option>)}
+                    <option value={OTHER_AC_BRAND}>+ Lainnya (Input Manual)</option>
+                  </select>
+                  {isAddingCustomBrand && <input type="text" required value={newBrandInput} onChange={e => setNewBrandInput(e.target.value)} placeholder="Ketik merek AC baru" className="mt-2 w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" />}
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Model / Tipe Produk</label>
@@ -2477,13 +2499,9 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Lokasi Pemasangan Unit</label>
-                  <input 
-                    type="text" 
-                    placeholder="Kamar Utama / Ruang Tamu / Lantai 2" 
-                    value={formUnit.location} 
-                    onChange={e => setFormUnit({...formUnit, location: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formUnit.location} onChange={e => setFormUnit({ ...formUnit, location: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    {['Rumah', 'Apartemen', 'Ruko'].map(location => <option key={location} value={location}>{location}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Nomor Seri (Serial No.)</label>
@@ -2577,13 +2595,18 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Merek AC *</label>
-                  <input 
-                    type="text" 
-                    required 
-                    value={formEditUnit.brand} 
-                    onChange={e => setFormEditUnit({...formEditUnit, brand: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select required value={isAddingCustomBrand ? OTHER_AC_BRAND : formEditUnit.brand} onChange={e => {
+                    const isOther = e.target.value === OTHER_AC_BRAND;
+                    setIsAddingCustomBrand(isOther);
+                    setNewBrandInput('');
+                    setFormEditUnit({ ...formEditUnit, brand: isOther ? '' : e.target.value });
+                  }} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="">Pilih merek AC</option>
+                    {availableAcBrands.map(brand => <option key={brand} value={brand}>{brand}</option>)}
+                    {!availableAcBrands.some(brand => brand === formEditUnit.brand) && formEditUnit.brand && <option value={formEditUnit.brand}>{formEditUnit.brand} (data lama)</option>}
+                    <option value={OTHER_AC_BRAND}>+ Lainnya (Input Manual)</option>
+                  </select>
+                  {isAddingCustomBrand && <input type="text" required value={newBrandInput} onChange={e => setNewBrandInput(e.target.value)} placeholder="Ketik merek AC baru" className="mt-2 w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500" />}
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Model / Tipe Produk</label>
@@ -2632,12 +2655,10 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Lokasi Pemasangan</label>
-                  <input 
-                    type="text" 
-                    value={formEditUnit.location} 
-                    onChange={e => setFormEditUnit({...formEditUnit, location: e.target.value})} 
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"
-                  />
+                  <select value={formEditUnit.location} onChange={e => setFormEditUnit({ ...formEditUnit, location: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    {['Rumah', 'Apartemen', 'Ruko'].map(location => <option key={location} value={location}>{location}</option>)}
+                    {!['Rumah', 'Apartemen', 'Ruko'].includes(formEditUnit.location) && <option value={formEditUnit.location}>{formEditUnit.location} (data lama)</option>}
+                  </select>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Nomor Seri (Serial No.)</label>
@@ -4367,61 +4388,120 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
 // ==========================================
 function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
   const currentToday = todayStr || '2026-10-25';
-  const [selectedDate, setSelectedDate] = useState(currentToday);
-  const dateJobs = workOrders.filter((w: any) => w.scheduleDate === selectedDate);
-
-  useEffect(() => {
-    if (todayStr) {
-      setSelectedDate(todayStr);
-    }
-  }, [todayStr]);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [selectedTechId, setSelectedTechId] = useState('all');
+  const baseDate = new Date(`${currentToday}T12:00:00`);
+  const dayOfWeek = baseDate.getDay();
+  const monday = new Date(baseDate);
+  monday.setDate(baseDate.getDate() + (dayOfWeek === 0 ? -6 : 1 - dayOfWeek) + weekOffset * 7);
+  const weekDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + index);
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { date, dateKey, name: date.toLocaleDateString('id-ID', { weekday: 'long' }) };
+  });
+  const weekDateKeys = new Set(weekDays.map(day => day.dateKey));
+  const eligibleTechnicians = technicians.filter((tech: any) => {
+    const role = `${tech.roleType || ''} ${tech.specialty || ''}`.toLowerCase();
+    return tech.active !== false && (role.includes('teknisi') || role.includes('helper') || role.includes('cuci') || role.includes('repair'));
+  });
+  const weekOrders = workOrders.filter((wo: any) => weekDateKeys.has(wo.scheduleDate));
+  const visibleOrders = selectedTechId === 'all'
+    ? weekOrders
+    : weekOrders.filter((wo: any) => wo.technicianId === selectedTechId || wo.helperId === selectedTechId);
+  const standardSlots = ['10:00', '13:00', '16:00'];
+  const extraSlots: string[] = Array.from(new Set<string>(weekOrders.map((wo: any) => wo.startTime || 'Tanpa jam')))
+    .filter((time: string) => !standardSlots.includes(time));
+  const slots: string[] = [...standardSlots, ...extraSlots].sort((a: string, b: string) => {
+    if (a === 'Tanpa jam') return 1;
+    if (b === 'Tanpa jam') return -1;
+    const toMinutes = (time: string) => {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+      return match ? Number(match[1]) * 60 + Number(match[2]) : Number.MAX_SAFE_INTEGER;
+    };
+    return toMinutes(a) - toMinutes(b);
+  });
+  const getStatusClass = (status: string) => status === 'Selesai'
+    ? 'bg-emerald-100 text-emerald-800'
+    : status === 'Sedang dikerjakan'
+      ? 'bg-cyan-100 text-cyan-800'
+      : status?.includes('Persetujuan')
+        ? 'bg-amber-100 text-amber-800'
+        : status === 'Terjadwal'
+          ? 'bg-blue-100 text-blue-800'
+          : 'bg-slate-100 text-slate-700';
+  const slotHasStarted = (wo: any, slot: string) => {
+    if (slot === 'Tanpa jam' || !wo.startTime) return slot === 'Tanpa jam';
+    const toMinutes = (time: string) => {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+      return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    };
+    const slotMinutes = toMinutes(slot);
+    const startMinutes = toMinutes(wo.startTime);
+    const endMinutes = wo.endTime ? toMinutes(wo.endTime) : null;
+    return slotMinutes !== null && startMinutes !== null && startMinutes <= slotMinutes && (endMinutes === null || endMinutes > slotMinutes);
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Jadwal Kunjungan Teknisi & Kalender</h2>
-          <p className="text-xs text-slate-500">Pantau jadwal harian dan cegah tumpang tindih penugasan.</p>
+          <p className="text-xs text-slate-500">Kalender mingguan Senin sampai Minggu, termasuk jam kerja tambahan.</p>
         </div>
-        <div>
-          <input 
-            type="date" 
-            value={selectedDate} 
-            onChange={e => setSelectedDate(e.target.value)}
-            className="bg-white border border-slate-200 px-3 py-2 rounded-xl text-xs font-bold shadow-sm focus:outline-none focus:border-cyan-500"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Minggu Sebelumnya</button>
+          <button type="button" onClick={() => setWeekOffset(0)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-800">Minggu Ini</button>
+          <button type="button" onClick={() => setWeekOffset(value => value + 1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Minggu Berikutnya</button>
+          <select value={selectedTechId} onChange={event => setSelectedTechId(event.target.value)} aria-label="Filter teknisi" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-cyan-500">
+            <option value="all">Semua Teknisi</option>
+            {eligibleTechnicians.map((tech: any) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
+          </select>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <h3 className="font-bold text-slate-900 text-base">Jadwal Tanggal: {selectedDate}</h3>
-        {dateJobs.length === 0 ? (
-          <p className="text-xs text-slate-500 py-8 text-center">Tidak ada jadwal kunjungan pada tanggal ini.</p>
-        ) : (
-          <div className="space-y-3">
-            {dateJobs.map(wo => {
-              const cust = customers.find(c => c.id === wo.customerId);
-              const tech = technicians.find(t => t.id === wo.technicianId);
-              const helper = technicians.find(t => t.id === wo.helperId);
-              const jobTypesStr = wo.jobTypes ? wo.jobTypes.join(', ') : (wo.jobType || '-');
-              return (
-                <div key={wo.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-cyan-700">{wo.id}</span>
-                    <h4 className="font-bold text-slate-900 text-sm mt-0.5">{jobTypesStr} — {cust?.name}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{cust?.address} ({wo.startTime} - {wo.endTime} WIB)</p>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full min-w-[1380px] border-collapse text-left text-xs">
+          <thead>
+            <tr className="bg-slate-900 text-white">
+              <th className="w-24 border-r border-slate-700 p-3">Jam</th>
+              {weekDays.map(day => <th key={day.dateKey} className={`min-w-[180px] border-r border-slate-700 p-3 ${day.dateKey === currentToday ? 'bg-cyan-800' : ''}`}>
+                <span className="block font-bold capitalize">{day.name}</span>
+                <span className="mt-0.5 block text-[10px] font-medium text-slate-300">{day.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              </th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {slots.map(slot => <tr key={slot}>
+              <th className="border-r border-slate-200 bg-slate-50 p-3 align-top font-mono font-black text-slate-700">{slot}</th>
+              {weekDays.map(day => {
+                const cellOrders = visibleOrders.filter((wo: any) => wo.scheduleDate === day.dateKey && (slot === 'Tanpa jam' ? !wo.startTime : wo.startTime === slot));
+                const busyTechIds = new Set(weekOrders.filter((wo: any) => wo.scheduleDate === day.dateKey && slotHasStarted(wo, slot)).flatMap((wo: any) => [wo.technicianId, wo.helperId]).filter(Boolean));
+                const available = eligibleTechnicians.filter((tech: any) => (selectedTechId === 'all' || tech.id === selectedTechId) && !busyTechIds.has(tech.id));
+                return <td key={day.dateKey} className="h-28 min-w-[180px] border-r border-slate-200 p-2 align-top">
+                  <div className="space-y-2">
+                    {cellOrders.map((wo: any) => {
+                      const customer = customers.find((item: any) => item.id === wo.customerId);
+                      const technician = technicians.find((item: any) => item.id === wo.technicianId);
+                      const helper = technicians.find((item: any) => item.id === wo.helperId);
+                      return <div key={wo.id} className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+                        <div className="flex items-start justify-between gap-1"><b className="font-mono text-cyan-800">{wo.id}</b><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
+                        <p className="mt-1 truncate font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
+                        <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
+                        <p className="truncate text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
+                      </div>;
+                    })}
+                    {available.length > 0 && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                      <p className="font-bold text-emerald-800">Tersedia</p>
+                      <p className="mt-0.5 text-[10px] leading-relaxed text-emerald-800">{available.map((tech: any) => tech.name).join(', ')}</p>
+                    </div>}
+                    {!cellOrders.length && !available.length && <span className="text-[10px] text-slate-400">Tidak ada teknisi tersedia</span>}
                   </div>
-                  <div className="flex items-center space-x-3">
-                    <span className="text-xs bg-slate-200 px-3 py-1 rounded-lg font-bold text-slate-700">
-                      Teknisi: {tech?.name || '-'}{helper ? ` | Helper: ${helper.name}` : ''}
-                    </span>
-                    <span className="text-xs bg-cyan-100 text-cyan-800 px-3 py-1 rounded-lg font-bold">{wo.status}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                </td>;
+              })}
+            </tr>)}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -4469,11 +4549,19 @@ const WorkOrdersTable = memo(function WorkOrdersTable({
 
             return (
               <tr key={wo.id} className={`hover:bg-slate-50 transition-colors ${hasUnreadRequest ? 'bg-rose-50/70' : ''}`}>
-                <td className="py-3 font-mono font-bold text-cyan-700">{wo.id}</td>
+                <td className="py-3 align-top font-mono font-bold text-cyan-700">
+                  <div>{wo.id}</div>
+                  {wo.scheduleDate && (
+                    <div className="mt-1 inline-flex items-center gap-1 rounded bg-cyan-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-600">
+                      <CalendarDays className="h-3 w-3 shrink-0 text-cyan-700" />
+                      <span>{new Date(`${wo.scheduleDate}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}{wo.startTime ? ` · ${wo.startTime}` : ''}</span>
+                    </div>
+                  )}
+                </td>
                 <td className="py-3 font-bold text-slate-900">
                   <div>{cust?.name || '-'}</div>
-                  <div className="text-[10px] text-slate-500 font-normal mt-0.5 flex flex-wrap items-center gap-1">
-                    <span>Teknisi: <b className="text-slate-700">{tech?.name || '-'}</b></span>
+                  <div className="mt-1 flex flex-wrap items-center gap-1 text-[12px] font-bold text-slate-800">
+                    <span>Teknisi: {tech?.name || '-'}</span>
                     {helper && (
                       <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold text-[9px] border border-amber-200">
                         Helper: {helper.name}
@@ -8037,6 +8125,7 @@ function ServiceHistoryView({
                           units={units}
                           customers={customers}
                           workOrders={workOrders}
+                          technicians={technicians}
                         />,
                         {
                           title: `Invoice-${selectedWo.id}`,
@@ -8586,6 +8675,7 @@ function ServiceHistoryView({
                 units={units}
                 customers={customers}
                 workOrders={workOrders}
+                technicians={technicians}
               />
             </div>
 
@@ -10437,7 +10527,8 @@ const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
   units?: any[];
   customers?: any[];
   workOrders?: any[];
-}>(({ invoice, customer, workOrder, unit, companySettings, formatIDR, isPdfCapturing, units, customers, workOrders }, ref) => {
+  technicians?: any[];
+}>(({ invoice, customer, workOrder, unit, companySettings, formatIDR, isPdfCapturing, units, customers, workOrders, technicians }, ref) => {
   if (!invoice) return null;
 
   const effectiveWo = workOrder || workOrders?.find((w: any) => w.id === invoice?.woId);
@@ -10446,6 +10537,8 @@ const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
     || (units?.find((u: any) => u.id === effectiveWo?.unitId))
     || (units?.find((u: any) => u.customerId === (effectiveCust?.id || invoice?.customerId || effectiveWo?.customerId)))
     || null;
+  const assignedTechnician = technicians?.find((tech: any) => tech.id === effectiveWo?.technicianId);
+  const assignedHelper = technicians?.find((tech: any) => tech.id === effectiveWo?.helperId);
 
   const jobTypesStr = effectiveWo?.jobTypes?.length 
     ? effectiveWo.jobTypes.join(', ') 
@@ -10668,6 +10761,10 @@ const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
               <div className="text-[8px] pt-0.5 font-bold text-emerald-700">
                 Garansi Servis: {(effectiveWo?.warrantyDays !== undefined && effectiveWo?.warrantyDays !== null && !Number.isNaN(Number(effectiveWo.warrantyDays))) ? Number(effectiveWo.warrantyDays) : 14} Hari Kerja
               </div>
+              <div className="grid grid-cols-2 gap-x-1 text-[7.5px] leading-tight text-slate-700">
+                <span className="truncate"><b>Teknisi:</b> {assignedTechnician?.name || '-'}</span>
+                <span className="truncate"><b>Helper:</b> {assignedHelper?.name || '-'}</span>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-5 gap-0.5 pt-0.5">
@@ -10679,6 +10776,10 @@ const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
               <span className="col-span-3 font-medium text-slate-900">: {effectiveUnit?.location || 'Ruangan Pelanggan'}</span>
               <span className="col-span-2 text-slate-500">Garansi Servis</span>
               <span className="col-span-3 font-bold text-emerald-700">: {(effectiveWo?.warrantyDays !== undefined && effectiveWo?.warrantyDays !== null && !Number.isNaN(Number(effectiveWo.warrantyDays))) ? Number(effectiveWo.warrantyDays) : 14} Hari Kerja</span>
+              <span className="col-span-2 text-slate-500">Teknisi</span>
+              <span className="col-span-3 truncate font-semibold text-slate-800">: {assignedTechnician?.name || '-'}</span>
+              <span className="col-span-2 text-slate-500">Helper</span>
+              <span className="col-span-3 truncate font-semibold text-slate-800">: {assignedHelper?.name || '-'}</span>
             </div>
           )}
         </div>
@@ -10881,7 +10982,7 @@ const InvoiceDocumentA5Landscape = React.forwardRef<HTMLDivElement, {
 // ==========================================
 // 13. INVOICES VIEW (With Admin Physical Invoice A5 Landscape, Print & PDF Download)
 // ==========================================
-function InvoicesView({ invoices, setInvoices, customers, workOrders, units, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData = null, isRefreshing = false }: any) {
+function InvoicesView({ invoices, setInvoices, customers, workOrders, units, technicians, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData = null, isRefreshing = false }: any) {
   const [viewTab, setViewTab] = useState<'list' | 'preview_a5'>('list');
   const [showWaModal, setShowWaModal] = useState(false);
   const [activeInvoice, setActiveInvoice] = useState(invoices[0] || null);
@@ -10962,6 +11063,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, wha
         units={units}
         customers={customers}
         workOrders={workOrders}
+        technicians={technicians}
       />,
       printOptions
     );
@@ -11400,6 +11502,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, wha
                 units={units}
                 customers={customers}
                 workOrders={workOrders}
+                technicians={technicians}
               />
             </div>
           </div>
@@ -11446,6 +11549,7 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, wha
                   units={units}
                   customers={customers}
                   workOrders={workOrders}
+                  technicians={technicians}
                 />
               </div>
             </div>
@@ -16415,7 +16519,7 @@ export default function App() {
           {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
           {activeTab === 'inventory' && <InventoryView {...{ inventory, setInventory, showToast, formatIDR }} />}
           {activeTab === 'discounts' && <DiscountsView {...{ discounts, setDiscounts, showToast, formatIDR }} />}
-          {activeTab === 'invoices' && <InvoicesView {...{ invoices, setInvoices, customers, workOrders, units, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData, isRefreshing }} />}
+          {activeTab === 'invoices' && <InvoicesView {...{ invoices, setInvoices, customers, workOrders, units, technicians, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData, isRefreshing }} />}
           {activeTab === 'reports' && <ReportsView {...{ workOrders, units, invoices, formatIDR }} />}
           {activeTab === 'settings' && (
             <SettingsView
