@@ -1343,7 +1343,7 @@ const escapeMapHtml = (value: string) => String(value).replace(/[&<>"']/g, chara
   "'": '&#39;'
 }[character] || character));
 
-function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, currentUser, role, className = '' }: any) {
+function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, currentUser, role, className = '', locationWarning = '' }: any) {
   const mapElementRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
@@ -1448,6 +1448,7 @@ function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, 
 
   return (
     <section className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
+      {isFieldUser && locationWarning && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">{locationWarning}</div>}
       <div className="flex flex-col gap-1 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h3 className="font-bold text-slate-900">Peta Lokasi Tim &amp; Kunjungan Hari Ini</h3><p className="text-[11px] text-slate-500">Lokasi teknisi yang aktif berbagi dan titik customer dari jadwal hari ini.</p></div>
         <div className="flex gap-3 text-[10px] font-semibold text-slate-600"><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-cyan-500"/>Tim ({activeLocations.length})</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full bg-orange-500"/>Kunjungan ({visibleWorkOrders.filter((wo: any) => parseMapCoordinates(customers?.find((item: any) => item.id === wo.customerId)?.mapLink)).length})</span></div>
@@ -13532,7 +13533,7 @@ function SettingsView({
 // ==========================================
 // 16. TECH MOBILE VIEW (Strict 4-Step Workflow for Washing Specialists)
 // ==========================================
-function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices, saveWorkOrdersToCloud, isCloudLoaded, locationSharingEnabled, isUpdatingLocation, onLocationSharingChange, onManualLocationUpdate }: any) {
+function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, todayStr, systemDateInfo, companySettings, invoices, setInvoices, saveWorkOrdersToCloud }: any) {
 
   const userRole = getNormalizedRoleFromUser(currentUser).role;
   const isFieldUser = userRole === 'Teknisi' || userRole === 'Helper';
@@ -13972,21 +13973,6 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   </select>
 )}
         </div>
-
-        {isFieldUser && <section className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-800/80 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${locationSharingEnabled ? 'animate-pulse bg-emerald-400' : 'bg-slate-500'}`}/><p className="text-xs font-black text-white">{locationSharingEnabled ? 'GPS Aktif' : 'GPS Nonaktif'}</p></div>
-            <p className="mt-1 text-[10px] text-slate-400">Lokasi diperbarui setiap 10 menit saat berbagi aktif.</p>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" disabled={!isCloudLoaded || isUpdatingLocation} onClick={() => onLocationSharingChange(!locationSharingEnabled)} className={`rounded-lg px-3 py-2 text-[11px] font-bold disabled:opacity-50 ${locationSharingEnabled ? 'bg-rose-600 text-white hover:bg-rose-500' : 'bg-emerald-600 text-white hover:bg-emerald-500'}`}>
-              {locationSharingEnabled ? 'Matikan Berbagi GPS' : 'Bagikan Lokasi GPS'}
-            </button>
-            <button type="button" disabled={!isCloudLoaded || isUpdatingLocation} onClick={onManualLocationUpdate} className="rounded-lg border border-cyan-400/50 bg-cyan-950 px-3 py-2 text-[11px] font-bold text-cyan-200 hover:bg-cyan-900 disabled:opacity-50">
-              {isUpdatingLocation ? 'Memperbarui...' : 'Update Lokasi Sekarang'}
-            </button>
-          </div>
-        </section>}
 
         {/* MODE TABS (Hari Ini / Grid Perminggu / Riwayat Minggu Ini) */}
         <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/70 rounded-xl border border-slate-800 text-xs">
@@ -16754,9 +16740,10 @@ export default function App() {
   const [internalMessages, setInternalMessages] = useState<InternalMessage[]>([]);
   const [technicianLocations, setTechnicianLocations] = useState<TechnicianLocation[]>([]);
   const [selectedChatRoomId, setSelectedChatRoomId] = useState<string | null>(null);
-  const [locationSharingEnabled, setLocationSharingEnabled] = useState(false);
-  const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
+  const [locationWarning, setLocationWarning] = useState('');
   const lastLocationUpdateRef = useRef(0);
+  const technicianLocationsRef = useRef<TechnicianLocation[]>([]);
+  technicianLocationsRef.current = technicianLocations;
   const currentChatUserId = String(currentUser?.id || currentUser?.username || '');
   const isFieldMobileUser = role === 'Teknisi' || role === 'Helper';
   const fieldDashboardTab = role === 'Helper' ? 'helper_mobile' : 'tech_mobile';
@@ -16968,17 +16955,17 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const updateCurrentGpsLocation = useCallback(async (isSharing = locationSharingEnabled, notify = false) => {
-    if (!isCloudLoaded) {
-      if (notify) showToast('Data cloud belum selesai dimuat. Lokasi belum dikirim.', 'error');
-      return false;
-    }
+  const updateCurrentGpsLocation = useCallback(async () => {
+    if (!isCloudLoaded || !isFieldMobileUser) return false;
     const technician = technicians.find((item: any) => String(item.id) === String(currentUser?.id));
-    if (!technician || !navigator.geolocation) {
-      if (notify) showToast(!technician ? 'Akun aktif tidak ditemukan pada Master Teknisi.' : 'Perangkat ini tidak mendukung GPS.', 'error');
+    if (!technician) {
+      setLocationWarning('Akun aktif tidak ditemukan di Master Teknisi. Lokasi GPS tidak dapat dibagikan.');
       return false;
     }
-    setIsUpdatingLocation(true);
+    if (!navigator.geolocation) {
+      setLocationWarning('GPS tidak tersedia pada perangkat ini. Mohon aktifkan layanan lokasi agar posisi tim dapat terpantau otomatis.');
+      return false;
+    }
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -16995,72 +16982,77 @@ export default function App() {
         lng: position.coords.longitude,
         accuracy: position.coords.accuracy,
         updatedAt: new Date().toISOString(),
-        isSharing
+        isSharing: true
       };
       await saveTechnicianLocation(location);
       lastLocationUpdateRef.current = Date.now();
-      if (notify) showToast('Lokasi GPS berhasil diperbarui dan disinkronkan.');
+      setLocationWarning('');
       return true;
     } catch (error) {
       console.error('Gagal memperbarui lokasi GPS teknisi:', error);
       const isGeolocationError = typeof error === 'object' && error !== null && 'code' in error;
-      const message = isGeolocationError
-        ? error.code === 1 ? 'Izin lokasi ditolak. Aktifkan akses GPS pada browser/perangkat.' : 'GPS tidak dapat menentukan lokasi saat ini.'
-        : error instanceof Error ? error.message : String(error);
-      if (notify) showToast(`Lokasi GPS gagal diperbarui: ${message}`, 'error');
+      const isPermissionDenied = isGeolocationError && error.code === 1;
+      setLocationWarning(isPermissionDenied
+        ? 'Izin lokasi belum aktif. Mohon izinkan akses lokasi (GPS) pada browser/HP Anda agar posisi tim dapat terpantau otomatis.'
+        : 'Lokasi GPS tidak tersedia saat ini. Periksa layanan lokasi dan izin browser/HP; sistem akan mencoba kembali otomatis.');
       return false;
-    } finally {
-      setIsUpdatingLocation(false);
     }
-  }, [isCloudLoaded, locationSharingEnabled, technicians, currentUser, showToast]);
-
-  const handleLocationSharingChange = async (enabled: boolean) => {
-    if (!isCloudLoaded) {
-      showToast('Data cloud belum selesai dimuat.', 'error');
-      return;
-    }
-    if (enabled) {
-      setLocationSharingEnabled(true);
-      return;
-    }
-    setLocationSharingEnabled(false);
-    const existing = technicianLocations.find(location => String(location.technicianId) === String(currentUser?.id));
-    if (!existing) return;
-    try {
-      await saveTechnicianLocation({ ...existing, isSharing: false });
-      showToast('Berbagi lokasi GPS dinonaktifkan.');
-    } catch (error) {
-      console.error('Gagal menonaktifkan berbagi lokasi GPS:', error);
-      setLocationSharingEnabled(true);
-      showToast('Status berbagi lokasi gagal diperbarui ke Firebase.', 'error');
-    }
-  };
-
-  const handleManualLocationUpdate = async () => {
-    if (!locationSharingEnabled) setLocationSharingEnabled(true);
-    await updateCurrentGpsLocation(true, true);
-  };
+  }, [isCloudLoaded, isFieldMobileUser, technicians, currentUser?.id, currentUser?.name]);
 
   useEffect(() => {
-    if (!isFieldMobileUser || !locationSharingEnabled || !isCloudLoaded) return;
-    const intervalMs = 10 * 60 * 1000;
-    if (Date.now() - lastLocationUpdateRef.current >= intervalMs) {
-      void updateCurrentGpsLocation(true);
+    if (!isFieldMobileUser || !isCloudLoaded || !currentUser?.id) {
+      setLocationWarning('');
+      return;
     }
+    lastLocationUpdateRef.current = 0;
+    void updateCurrentGpsLocation();
+    const intervalMs = 10 * 60 * 1000;
     const timer = window.setInterval(() => {
-      void updateCurrentGpsLocation(true);
+      void updateCurrentGpsLocation();
     }, intervalMs);
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastLocationUpdateRef.current >= intervalMs) {
-        void updateCurrentGpsLocation(true);
+        void updateCurrentGpsLocation();
       }
     };
+    let permissionStatus: PermissionStatus | null = null;
+    let effectDisposed = false;
+    const handlePermissionChange = () => {
+      if (permissionStatus?.state === 'granted') void updateCurrentGpsLocation();
+      else if (permissionStatus?.state === 'denied') {
+        setLocationWarning('Izin lokasi belum aktif. Mohon izinkan akses lokasi (GPS) pada browser/HP Anda agar posisi tim dapat terpantau otomatis.');
+      }
+    };
+    if (navigator.permissions?.query) {
+      void navigator.permissions.query({ name: 'geolocation' }).then(status => {
+        if (effectDisposed) return;
+        permissionStatus = status;
+        status.addEventListener('change', handlePermissionChange);
+        handlePermissionChange();
+      }).catch(error => {
+        console.warn('Status izin GPS tidak dapat dipantau:', error);
+      });
+    }
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      effectDisposed = true;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      permissionStatus?.removeEventListener('change', handlePermissionChange);
     };
-  }, [isFieldMobileUser, locationSharingEnabled, isCloudLoaded, updateCurrentGpsLocation]);
+  }, [isFieldMobileUser, isCloudLoaded, currentUser?.id, updateCurrentGpsLocation]);
+
+  useEffect(() => {
+    const activeTechnicianId = String(currentUser?.id || '');
+    return () => {
+      const lastLocation = technicianLocationsRef.current.find(location => String(location.technicianId) === activeTechnicianId);
+      if (isFieldMobileUser && lastLocation?.isSharing) {
+        void saveTechnicianLocation({ ...lastLocation, isSharing: false }).catch(error => {
+          console.error('Gagal menghentikan berbagi lokasi saat sesi berakhir:', error);
+        });
+      }
+    };
+  }, [isFieldMobileUser, currentUser?.id]);
 
   useEffect(() => {
     let active = true;
@@ -17942,9 +17934,9 @@ export default function App() {
               lastSavedTime={lastSavedTime}
             />
           )}
-          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices, saveWorkOrdersToCloud, isCloudLoaded, locationSharingEnabled, isUpdatingLocation, onLocationSharingChange: handleLocationSharingChange, onManualLocationUpdate: handleManualLocationUpdate }} />}
+          {activeTab === 'tech_mobile' && <TechMobileView {...{ currentUser, technicians, workOrders, setWorkOrders, inventory, customers, units, setUnits, serviceTypes, selectedTechMobile, setSelectedTechMobile, showToast, formatIDR, companySettings, todayStr, systemDateInfo, invoices, setInvoices, saveWorkOrdersToCloud }} />}
           {activeTab === 'helper_mobile' && <HelperMobileView {...{ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }} />}
-          {activeTab === 'tech_maps' && <LiveTeamMap {...{ locations: technicianLocations, workOrders, customers, technicians, todayStr, currentUser, role }} className="min-h-[400px]" />}
+          {activeTab === 'tech_maps' && <LiveTeamMap {...{ locations: technicianLocations, workOrders, customers, technicians, todayStr, currentUser, role, locationWarning }} className="min-h-[400px]" />}
         </main>
       </div>
       {isFieldMobileUser && (
