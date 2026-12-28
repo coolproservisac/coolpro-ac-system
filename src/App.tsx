@@ -4426,7 +4426,7 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
   const [showQuickChoice, setShowQuickChoice] = useState(false);
   const [quickCreateSlot, setQuickCreateSlot] = useState<any>(null);
   const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
-  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' });
+  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', whatsapp: '', address: '', district: '', city: 'Jakarta Selatan', mapLink: '', notes: '' });
   const [newCustomerUnits, setNewCustomerUnits] = useState<any[]>([{ brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: 'Ruang Tamu' }]);
   const [isSavingCustomer, setIsSavingCustomer] = useState(false);
   const openQuickCreate = (slot: any = null) => {
@@ -4454,12 +4454,12 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
       id: generateNextSequentialId(customers, 'CUST', 3),
       name: newCustomer.name.trim(),
       phone: newCustomer.phone.trim(),
-      whatsapp: newCustomer.phone.trim(),
+      whatsapp: newCustomer.whatsapp.trim() || newCustomer.phone.trim(),
       address: newCustomer.address.trim(),
-      district: '',
-      city: 'Jakarta Selatan',
-      mapLink: '',
-      notes: '',
+      district: newCustomer.district.trim(),
+      city: newCustomer.city,
+      mapLink: newCustomer.mapLink.trim(),
+      notes: newCustomer.notes.trim(),
       createdAt: currentToday
     };
     const usedUnits = [...units];
@@ -4486,7 +4486,7 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
       await onCreateCustomerAndWorkOrder(customer, addedUnits, quickCreateSlot || {});
       setQuickCreateSlot(null);
       setShowNewCustomerForm(false);
-      setNewCustomer({ name: '', phone: '', address: '' });
+      setNewCustomer({ name: '', phone: '', whatsapp: '', address: '', district: '', city: 'Jakarta Selatan', mapLink: '', notes: '' });
       setNewCustomerUnits([{ brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: 'Ruang Tamu' }]);
     } catch (error) {
       console.error('Gagal menyimpan customer/unit dari kalender:', error);
@@ -4621,11 +4621,21 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
       {showNewCustomerForm && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
         <form onSubmit={saveNewCustomerForWorkOrder} className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
           <div className="flex items-start justify-between"><div><h3 className="text-xl font-black text-slate-900">Tambah Pelanggan & Unit Baru</h3><p className="mt-1 text-xs text-slate-500">Setelah disimpan, form Buat WO akan terbuka otomatis.</p></div><button type="button" onClick={() => setShowNewCustomerForm(false)} className="text-slate-400 hover:text-slate-700"><XCircle/></button></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-bold text-slate-700">Nama Pelanggan *<input required value={newCustomer.name} onChange={event => setNewCustomer({ ...newCustomer, name: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
-            <label className="text-xs font-bold text-slate-700">No. WA/HP *<input required value={newCustomer.phone} onChange={event => setNewCustomer({ ...newCustomer, phone: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
-            <label className="text-xs font-bold text-slate-700 sm:col-span-2">Alamat *<textarea required rows={2} value={newCustomer.address} onChange={event => setNewCustomer({ ...newCustomer, address: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
-          </div>
+          <section className="space-y-3">
+            <h4 className="font-bold text-slate-900">Data Pelanggan Baru</h4>
+            <label className="block text-xs font-bold text-slate-700">Nama Lengkap Pelanggan *<input required placeholder="Contoh: Ibu Sandra Wijaya / PT Mitra Abadi" value={newCustomer.name} onChange={event => setNewCustomer({ ...newCustomer, name: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-bold text-slate-700">No. Telepon / HP *<input required placeholder="08123456789" value={newCustomer.phone} onChange={event => setNewCustomer({ ...newCustomer, phone: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+              <label className="text-xs font-bold text-slate-700">No. WhatsApp (opsional)<input placeholder="Otomatis sama dengan no HP jika dikosongkan" value={newCustomer.whatsapp} onChange={event => setNewCustomer({ ...newCustomer, whatsapp: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">Alamat Lengkap *<textarea required rows={2} placeholder="Jl. Thamrin No. 10, RT 02 / RW 05" value={newCustomer.address} onChange={event => setNewCustomer({ ...newCustomer, address: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-bold text-slate-700">Kecamatan<select value={newCustomer.district} onChange={event => setNewCustomer({ ...newCustomer, district: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"><option value="">Pilih kecamatan</option>{(JAKARTA_DISTRICTS[newCustomer.city] || []).map(district => <option key={district} value={district}>{district}</option>)}</select></label>
+              <label className="text-xs font-bold text-slate-700">Kota / Wilayah<select value={newCustomer.city} onChange={event => setNewCustomer({ ...newCustomer, city: event.target.value, district: '' })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5">{JAKARTA_CITIES.map(city => <option key={city} value={city}>{city}</option>)}</select></label>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">Link Shareloc Google Maps (URL)<input type="url" placeholder="https://maps.google.com/?q=..." value={newCustomer.mapLink} onChange={event => setNewCustomer({ ...newCustomer, mapLink: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            <label className="block text-xs font-bold text-slate-700">Catatan Khusus Pelanggan / Patokan Rumah<textarea rows={2} placeholder="Contoh: Rumah pagar hitam samping masjid, parkir di garasi dalam" value={newCustomer.notes} onChange={event => setNewCustomer({ ...newCustomer, notes: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+          </section>
           <section className="space-y-3">
             <div className="flex items-center justify-between"><h4 className="font-bold text-slate-900">Unit AC</h4><button type="button" onClick={() => setNewCustomerUnits([...newCustomerUnits, { brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: '' }])} className="rounded-lg bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800"><Plus className="mr-1 inline h-3.5 w-3.5"/>Tambah Unit</button></div>
             {newCustomerUnits.map((unit: any, index: number) => <div key={index} className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
@@ -17215,24 +17225,26 @@ export default function App() {
             <nav className="flex lg:flex-col space-x-2 lg:space-x-0 lg:space-y-1.5 w-full">
               {[
                 { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['Manager', 'Admin'] },
-                { id: 'customers', label: 'Pelanggan & Unit', icon: Users, roles: ['Manager', 'Admin'] },
-                { id: 'services', label: 'Master Jasa Layanan', icon: Briefcase, roles: ['Manager', 'Admin'] },
-                { id: 'reminders', label: 'Pengingat Cuci (3 Bln)', icon: Clock, roles: ['Manager', 'Admin'] },
-                { id: 'whatsapp_templates', label: 'Template WA & Penilaian', icon: MessageSquare, roles: ['Manager', 'Admin'] },
-                { id: 'technicians', label: 'Master Teknisi & Karyawan', icon: UserCheck, roles: ['Manager', 'Admin'] },
+                { id: 'operations_heading', label: 'OPERASIONAL', icon: Briefcase, roles: ['Manager', 'Admin'], section: true },
                 { id: 'schedule', label: 'Jadwal & Kalender', icon: Calendar, roles: ['Manager', 'Admin'] },
                 { id: 'workorders', label: 'Work Orders (WO)', icon: FileText, roles: ['Manager', 'Admin'] },
-                { id: 'history', label: 'Riwayat Servis & Rating', icon: CheckCircle2, roles: ['Manager', 'Admin'] },
                 { id: 'spk', label: 'Surat Perintah Kerja (SPK)', icon: FileText, roles: ['Manager', 'Admin'] },
+                { id: 'customers', label: 'Pelanggan & Unit', icon: Users, roles: ['Manager', 'Admin'] },
+                { id: 'history', label: 'Riwayat Servis & Rating', icon: CheckCircle2, roles: ['Manager', 'Admin'] },
+                { id: 'reminders', label: 'Pengingat Cuci (3 Bln)', icon: Clock, roles: ['Manager', 'Admin'] },
                 { id: 'warranty', label: 'Manajemen Garansi', icon: Shield, roles: ['Manager', 'Admin'] },
-                { id: 'inventory', label: 'Stok Suku Cadang', icon: Package, roles: ['Manager', 'Admin'] },
-                { id: 'discounts', label: 'Master Data Diskon', icon: Tag, roles: ['Manager', 'Admin'] },
-                { id: 'invoices', label: 'Invoice Fisik (A5) & Pembayaran', icon: DollarSign, roles: ['Manager', 'Admin'] },
-                { id: 'reports', label: 'Laporan & Analitik', icon: BarChart3, roles: ['Manager', 'Admin'] },
                 { id: 'finance_heading', label: 'KEUANGAN', icon: DollarSign, roles: ['Manager', 'Admin'], section: true },
+                { id: 'invoices', label: 'Invoice Fisik (A5) & Pembayaran', icon: DollarSign, roles: ['Manager', 'Admin'] },
                 { id: 'financial_report', label: 'Laporan Keuangan', icon: BarChart3, roles: ['Manager', 'Admin'], subMenu: true },
                 { id: 'expenses', label: 'Pengeluaran', icon: CreditCard, roles: ['Manager', 'Admin'], subMenu: true },
                 { id: 'commissions', label: 'Komisi Teknisi', icon: DollarSign, roles: ['Manager', 'Admin'], subMenu: true },
+                { id: 'reports', label: 'Laporan & Analitik', icon: BarChart3, roles: ['Manager', 'Admin'] },
+                { id: 'master_data_heading', label: 'MASTER DATA & SISTEM', icon: Settings, roles: ['Manager', 'Admin'], section: true },
+                { id: 'services', label: 'Master Jasa Layanan', icon: Briefcase, roles: ['Manager', 'Admin'] },
+                { id: 'technicians', label: 'Master Teknisi & Karyawan', icon: UserCheck, roles: ['Manager', 'Admin'] },
+                { id: 'inventory', label: 'Stok Suku Cadang', icon: Package, roles: ['Manager', 'Admin'] },
+                { id: 'discounts', label: 'Master Data Diskon', icon: Tag, roles: ['Manager', 'Admin'] },
+                { id: 'whatsapp_templates', label: 'Template WA & Penilaian', icon: MessageSquare, roles: ['Manager', 'Admin'] },
                 { id: 'settings', label: 'Pengaturan', icon: Settings, roles: ['Manager'] },
               ]
                 .filter(item => item.roles.includes(role))
