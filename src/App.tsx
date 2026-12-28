@@ -4322,7 +4322,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
                   PIN Teknisi (6 digit)
-                  <input type="password" inputMode="numeric" maxLength={6} value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="Kosongkan jika belum dibuat" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono focus:outline-none focus:border-cyan-500" />
+                  <input type="text" inputMode="numeric" maxLength={6} value={form.pin} onChange={e => setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="Kosongkan jika belum dibuat" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono focus:outline-none focus:border-cyan-500" />
                 </label>
                 <label className="flex items-center gap-2 self-end rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold text-slate-700">
                   <input type="checkbox" checked={form.isActivated} onChange={e => setForm({ ...form, isActivated: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
