@@ -11,7 +11,9 @@ export const FIRESTORE_COLLECTION_KEYS = [
   "coolpro_invoices",
   "coolpro_whatsapp_templates",
   "coolpro_settings",
-  "coolpro_discounts"
+  "coolpro_discounts",
+  "coolpro_expenses",
+  "coolpro_weekly_profit_shares"
 ] as const;
 
 type CollectionListener = (key: string, value: unknown | null) => void;

@@ -15,21 +15,21 @@ import {
 
 // --- INITIAL MOCK / SEED DATA ---
 const INITIAL_SERVICE_TYPES = [
-  { id: 'SRV-01', name: 'Cuci AC', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: 'Pencucian indoor & outdoor jet cleaner standar.' },
-  { id: 'SRV-02', name: 'Perawatan Berkala', category: 'Cuci', defaultFee: 200000, warrantyDays: 30, description: 'Maintenance 3-6 bulanan cek tekanan freon.' },
-  { id: 'SRV-03', name: 'Perbaikan / Repair (On-Site Check)', category: 'Repair', defaultFee: 250000, warrantyDays: 90, description: 'Pemeriksaan di lokasi, diagnosa kerusakan, dan estimasi biaya.' },
-  { id: 'SRV-04', name: 'Instalasi AC Baru', category: 'Instalasi', defaultFee: 350000, warrantyDays: 90, description: 'Pasang unit baru pipa & kabel standar.' },
-  { id: 'SRV-05', name: 'Bongkar Pasang', category: 'Instalasi', defaultFee: 450000, warrantyDays: 90, description: 'Pindah lokasi unit AC lama ke tempat baru.' }
+  { id: 'SRV-01', name: 'Cuci AC', category: 'Cuci', defaultFee: 150000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 30, description: 'Pencucian indoor & outdoor jet cleaner standar.' },
+  { id: 'SRV-02', name: 'Perawatan Berkala', category: 'Cuci', defaultFee: 200000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 30, description: 'Maintenance 3-6 bulanan cek tekanan freon.' },
+  { id: 'SRV-03', name: 'Perbaikan / Repair (On-Site Check)', category: 'Repair', defaultFee: 250000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 90, description: 'Pemeriksaan di lokasi, diagnosa kerusakan, dan estimasi biaya.' },
+  { id: 'SRV-04', name: 'Instalasi AC Baru', category: 'Instalasi', defaultFee: 350000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 90, description: 'Pasang unit baru pipa & kabel standar.' },
+  { id: 'SRV-05', name: 'Bongkar Pasang', category: 'Instalasi', defaultFee: 450000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 90, description: 'Pindah lokasi unit AC lama ke tempat baru.' }
 ];
 
 const INITIAL_TECHNICIANS = [
   { id: 'MGR-01', username: 'andiridwan', password: 'password123', name: 'Andi Ridwan', phone: '085111045960', roleType: 'Manager', specialty: 'manager', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'TECH-01', username: 'threez', password: 'password123', name: 'Threez', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'TECH-02', username: 'yeyen', password: 'password123', name: 'Yeyen', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'TECH-03', username: 'majid', password: 'password123', name: 'Majid', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'HELP-01', username: 'andricacing', password: 'password123', name: 'Andri Cacing', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'HELP-02', username: 'andri2', password: 'password123', name: 'Andri 2', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
-  { id: 'HELP-03', username: 'rehan', password: 'password123', name: 'Rehan', phone: '', roleType: 'Helper', specialty: 'helper', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-01', username: 'threez', password: 'password123', name: 'Threez', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', commissionScheme: 'weekly_profit_share', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-02', username: 'yeyen', password: 'password123', name: 'Yeyen', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', commissionScheme: 'per_service', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'TECH-03', username: 'majid', password: 'password123', name: 'Majid', phone: '', roleType: 'Teknisi Spesialis Cuci', specialty: 'cuci', commissionScheme: 'per_service', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-01', username: 'andricacing', password: 'password123', name: 'Andri Cacing', phone: '', roleType: 'Helper', specialty: 'helper', commissionScheme: 'per_service', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-02', username: 'andri2', password: 'password123', name: 'Andri 2', phone: '', roleType: 'Helper', specialty: 'helper', commissionScheme: 'per_service', active: true, jobsCompleted: 0, rating: 5.0 },
+  { id: 'HELP-03', username: 'rehan', password: 'password123', name: 'Rehan', phone: '', roleType: 'Helper', specialty: 'helper', commissionScheme: 'per_service', active: true, jobsCompleted: 0, rating: 5.0 },
 ];
 
 const normalizePhone = (phone: string) => {
@@ -2820,17 +2820,17 @@ function CustomersView({ customers, units, setCustomers, setUnits, workOrders = 
 function ServicesView({ serviceTypes, setServiceTypes, showToast, formatIDR }) {
   const [showModal, setShowModal] = useState(false);
   const [editItem, setEditItem] = useState(null);
-  const [form, setForm] = useState({ name: '', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: '' });
+  const [form, setForm] = useState({ name: '', category: 'Cuci', defaultFee: 150000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 30, description: '' });
 
   const handleOpenAdd = () => {
     setEditItem(null);
-    setForm({ name: '', category: 'Cuci', defaultFee: 150000, warrantyDays: 30, description: '' });
+    setForm({ name: '', category: 'Cuci', defaultFee: 150000, commissionType: 'fixed', commissionValue: 0, warrantyDays: 30, description: '' });
     setShowModal(true);
   };
 
   const handleOpenEdit = (srv) => {
     setEditItem(srv);
-    setForm({ name: srv.name, category: srv.category, defaultFee: srv.defaultFee, warrantyDays: srv.warrantyDays || 30, description: srv.description });
+    setForm({ name: srv.name, category: srv.category, defaultFee: srv.defaultFee, commissionType: srv.commissionType || 'fixed', commissionValue: Number(srv.commissionValue) || 0, warrantyDays: srv.warrantyDays || 30, description: srv.description });
     setShowModal(true);
   };
 
@@ -2841,13 +2841,14 @@ function ServicesView({ serviceTypes, setServiceTypes, showToast, formatIDR }) {
       return;
     }
     if (editItem) {
-      setServiceTypes(serviceTypes.map(s => s.id === editItem.id ? { ...s, ...form, defaultFee: Number(form.defaultFee), warrantyDays: Number(form.warrantyDays) } : s));
+      setServiceTypes(serviceTypes.map(s => s.id === editItem.id ? { ...s, ...form, defaultFee: Number(form.defaultFee), commissionValue: Number(form.commissionValue), warrantyDays: Number(form.warrantyDays) } : s));
       showToast('Layanan berhasil diperbarui!');
     } else {
       const newSrv = {
         id: generateNextSequentialId(serviceTypes, 'SRV', 2),
         ...form,
         defaultFee: Number(form.defaultFee),
+        commissionValue: Number(form.commissionValue),
         warrantyDays: Number(form.warrantyDays)
       };
       setServiceTypes([...serviceTypes, newSrv]);
@@ -2933,6 +2934,19 @@ function ServicesView({ serviceTypes, setServiceTypes, showToast, formatIDR }) {
                 <label className="font-bold text-slate-700 block mb-1">Durasi Garansi Manual (Hari) *</label>
                 <input type="number" required placeholder="Contoh: 30 atau 90 hari" value={form.warrantyDays} onChange={e => setForm({...form, warrantyDays: Number(e.target.value)})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
                 <p className="text-[10px] text-slate-400 mt-1">Masukkan jumlah hari masa garansi pengerjaan berlaku secara otomatis setelah servis selesai.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tipe Komisi</label>
+                  <select value={form.commissionType} onChange={e => setForm({...form, commissionType: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="fixed">Nominal Rp</option>
+                    <option value="percent">Persentase %</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nilai Komisi</label>
+                  <input type="number" min="0" step="any" value={form.commissionValue} onChange={e => setForm({...form, commissionValue: Number(e.target.value)})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                </div>
               </div>
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Deskripsi Layanan</label>
@@ -4141,6 +4155,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
     roleType: 'Teknisi Spesialis Cuci',
     specialty: 'cuci',
     active: true,
+    commissionScheme: 'per_service',
     pin: '',
     isActivated: false,
     performanceNotes: ''
@@ -4161,6 +4176,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       roleType: 'Teknisi Spesialis Cuci',
       specialty: 'cuci',
       active: true,
+      commissionScheme: 'per_service',
       pin: '',
       isActivated: false,
       performanceNotes: 'Karyawan / Teknisi baru'
@@ -4178,6 +4194,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       roleType: tech.roleType || 'Teknisi Spesialis Cuci',
       specialty: tech.specialty || 'cuci',
       active: tech.active,
+      commissionScheme: tech.commissionScheme || (tech.name?.trim().toLowerCase() === 'threez' ? 'weekly_profit_share' : 'per_service'),
       pin: tech.pin || '',
       isActivated: Boolean(tech.isActivated),
       performanceNotes: tech.performanceNotes || ''
@@ -4212,7 +4229,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
       return;
     }
 
-    const savedForm = { ...form, pin: form.pin || '', isActivated: Boolean(form.isActivated) };
+    const savedForm = { ...form, pin: form.pin || '', isActivated: Boolean(form.isActivated), commissionScheme: form.commissionScheme || 'per_service' };
 
     if (editItem) {
       setTechnicians(technicians.map(t => t.id === editItem.id ? { ...t, ...savedForm } : t));
@@ -4335,7 +4352,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Nama Lengkap *</label>
-                <input type="text" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
+                <input type="text" required value={form.name} onChange={e => setForm({...form, name: e.target.value, commissionScheme: e.target.value.trim().toLowerCase() === 'threez' ? 'weekly_profit_share' : form.commissionScheme})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"/>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -4378,6 +4395,15 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
                 <label className="font-bold text-slate-700 block mb-1">Catatan Performa / Keterangan</label>
                 <textarea rows={2} value={form.performanceNotes} onChange={e => setForm({...form, performanceNotes: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500"></textarea>
               </div>
+              {(form.roleType || '').includes('Teknisi') && (
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Skema Komisi</label>
+                  <select value={form.commissionScheme} onChange={e => setForm({...form, commissionScheme: e.target.value})} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium focus:outline-none focus:border-cyan-500">
+                    <option value="per_service">Per Jasa (umum)</option>
+                    <option value="weekly_profit_share">Bagi Hasil Mingguan (Threez)</option>
+                  </select>
+                </div>
+              )}
             </div>
             <div className="pt-2 flex justify-end space-x-2">
               <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 text-xs">Batal</button>
@@ -15673,6 +15699,231 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
   );
 }
 
+const FINANCIAL_EXPENSE_CATEGORIES = ['Beli part & freon', 'Komisi teknisi', 'Biaya operasional', 'Pinjaman karyawan'];
+const FINANCIAL_PERIODS = ['Hari ini', 'Kemarin', '7 hari', 'Bulan ini', 'Bulan lalu', 'Tahun ini'];
+const dateKeyFromDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const parseFinancialDate = (value: string) => {
+  const parsed = new Date(`${value || '2000-01-01'}T12:00:00`);
+  return Number.isNaN(parsed.getTime()) ? new Date(2000, 0, 1, 12) : parsed;
+};
+const getFinancialDateRange = (period: string, today: string) => {
+  const date = parseFinancialDate(today);
+  if (period === 'Hari ini') return [today, today];
+  if (period === 'Kemarin') {
+    date.setDate(date.getDate() - 1);
+    const key = dateKeyFromDate(date);
+    return [key, key];
+  }
+  if (period === '7 hari') {
+    const end = parseFinancialDate(today);
+    date.setDate(date.getDate() - 6);
+    return [dateKeyFromDate(date), dateKeyFromDate(end)];
+  }
+  if (period === 'Bulan ini') return [dateKeyFromDate(new Date(date.getFullYear(), date.getMonth(), 1, 12)), today];
+  if (period === 'Bulan lalu') return [
+    dateKeyFromDate(new Date(date.getFullYear(), date.getMonth() - 1, 1, 12)),
+    dateKeyFromDate(new Date(date.getFullYear(), date.getMonth(), 0, 12))
+  ];
+  return [`${date.getFullYear()}-01-01`, today];
+};
+const financeDateInRange = (date: string, range: string[]) => Boolean(date) && date >= range[0] && date <= range[1];
+const getWoServiceEntries = (wo: any) => {
+  const units = Array.isArray(wo.units) ? wo.units : [];
+  const entries = units.flatMap((unit: any) => {
+    const names = Array.isArray(unit.serviceNames) ? unit.serviceNames : [];
+    return names.map((name: string) => ({ name, fee: Number(unit.serviceFee) / Math.max(names.length, 1) || 0 }));
+  });
+  if (entries.length) {
+    const recordedFees = entries.reduce((sum: number, entry: any) => sum + entry.fee, 0);
+    return recordedFees > 0 ? entries : entries.map((entry: any) => ({ ...entry, fee: (Number(wo.serviceFee) || 0) / entries.length }));
+  }
+  const names = Array.isArray(wo.jobTypes) && wo.jobTypes.length ? wo.jobTypes : [wo.jobType || 'Servis'];
+  return names.map((name: string) => ({ name, fee: (Number(wo.serviceFee) || 0) / names.length }));
+};
+const getServiceCommission = (wo: any, serviceTypes: any[]) => getWoServiceEntries(wo).reduce((sum: number, entry: any) => {
+  const service = serviceTypes.find((item: any) => item.name === entry.name);
+  if (!service) return sum;
+  const value = Number(service.commissionValue) || 0;
+  return sum + (service.commissionType === 'percent' ? entry.fee * value / 100 : value);
+}, 0);
+const getWorkOrderDate = (wo: any) => wo.scheduleDate || wo.orderDate || '';
+const getInvoiceForWo = (wo: any, invoices: any[]) => invoices.find((invoice: any) => invoice.woId === wo.id);
+const getPaidIncomeDate = (invoice: any) => invoice?.paymentDate || invoice?.date || '';
+
+function FinanceReportView({ workOrders, invoices, expenses, technicians, serviceTypes, formatIDR, todayStr }: any) {
+  const [period, setPeriod] = useState('Bulan ini');
+  const [techFilter, setTechFilter] = useState('all');
+  const range = getFinancialDateRange(period, todayStr);
+  const inPeriodOrders = workOrders.filter((wo: any) => wo.status === 'Selesai' && financeDateInRange(getWorkOrderDate(wo), range));
+  const inPeriodInvoices = invoices.filter((invoice: any) => {
+    const wo = workOrders.find((item: any) => item.id === invoice.woId);
+    return wo?.status === 'Selesai' && financeDateInRange(getWorkOrderDate(wo), range);
+  });
+  const filteredOrders = techFilter === 'all' ? inPeriodOrders : inPeriodOrders.filter((wo: any) => wo.technicianId === techFilter || wo.helperId === techFilter);
+  const filteredWoIds = new Set(filteredOrders.map((wo: any) => wo.id));
+  const filteredPeriodInvoices = inPeriodInvoices.filter((invoice: any) => techFilter === 'all' || filteredWoIds.has(invoice.woId));
+  const paidInvoices = invoices.filter((invoice: any) => {
+    const wo = workOrders.find((item: any) => item.id === invoice.woId);
+    return wo?.status === 'Selesai' && invoice.status === 'Lunas' && financeDateInRange(getPaidIncomeDate(invoice), range) && (techFilter === 'all' || filteredWoIds.has(invoice.woId));
+  });
+  const unpaidInvoices = filteredPeriodInvoices.filter((invoice: any) => ['Belum Lunas', 'Pending'].includes(invoice.status));
+  const currentExpenses = expenses.filter((expense: any) => financeDateInRange(expense.date, range) && (techFilter === 'all' || !expense.technicianId || expense.technicianId === techFilter));
+  const income = paidInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.total) || 0), 0);
+  const expenseTotal = currentExpenses.reduce((sum: number, expense: any) => sum + (Number(expense.amount) || 0), 0);
+  const commissionExpenses = currentExpenses.filter((expense: any) => expense.category === 'Komisi teknisi').reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
+  const operatingExpenses = currentExpenses.filter((expense: any) => expense.category === 'Biaya operasional').reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
+  const omzet = filteredPeriodInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.total) || 0), 0);
+  const unpaidServiceCount = unpaidInvoices.reduce((sum: number, invoice: any) => {
+    const wo = workOrders.find((item: any) => item.id === invoice.woId);
+    return sum + (wo ? Math.max(Array.isArray(wo.units) ? wo.units.length : 0, getWoServiceEntries(wo).length) : 0);
+  }, 0);
+  const popularServices = new Map<string, { count: number; total: number }>();
+  filteredOrders.forEach((wo: any) => getWoServiceEntries(wo).forEach((entry: any) => {
+    const current = popularServices.get(entry.name) || { count: 0, total: 0 };
+    current.count += 1;
+    current.total += entry.fee;
+    popularServices.set(entry.name, current);
+  }));
+  const serviceRows = [...popularServices.entries()].map(([name, value]) => ({ name, ...value })).sort((a, b) => b.count - a.count);
+  const totalServiceCount = Math.max(1, serviceRows.reduce((sum, item) => sum + item.count, 0));
+  const cards = [
+    ['Uang masuk', income, 'Invoice berstatus Lunas'],
+    ['Laba bersih', income - commissionExpenses - operatingExpenses, 'Uang masuk - komisi - biaya operasional'],
+    ['Omzet', omzet, 'Invoice dari WO selesai'],
+    ['Belum dibayar', unpaidInvoices.reduce((sum: number, invoice: any) => sum + Number(invoice.total || 0), 0), `${unpaidServiceCount} servis`],
+    ['Pengeluaran', expenseTotal, 'Semua kategori pengeluaran'],
+    ['Unit dikerjakan', filteredOrders.reduce((sum: number, wo: any) => sum + Math.max(Array.isArray(wo.units) ? wo.units.length : 1, 1), 0), 'Dari WO selesai']
+  ];
+  return <div className="space-y-6">
+    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div><h2 className="text-xl font-bold text-slate-900">Laporan Keuangan</h2><p className="text-xs text-slate-500">Ringkasan pendapatan, laba, pengeluaran, dan jasa terlaris.</p></div>
+      <div className="flex flex-wrap gap-2">
+        <select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(value => <option key={value}>{value}</option>)}</select>
+        <select value={techFilter} onChange={event => setTechFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"><option value="all">Semua karyawan</option>{technicians.map((tech: any) => <option key={tech.id} value={tech.id}>Teknisi: {tech.name}</option>)}</select>
+      </div>
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">{cards.map(([label, amount, hint]: any) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold text-slate-500">{label}</p><p className="mt-2 text-xl font-black text-slate-900">{label === 'Unit dikerjakan' ? amount : formatIDR(amount)}</p><p className="mt-1 text-[10px] text-slate-400">{hint}</p></div>)}</div>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h3 className="font-bold text-slate-900">Jasa terlaris</h3>
+      {serviceRows.length ? <div className="mt-4 space-y-4">{serviceRows.map(item => <div key={item.name} className="space-y-1.5">
+        <div className="flex justify-between gap-3 text-xs"><span className="font-bold text-slate-800">{item.name}</span><span className="text-slate-500">{item.count} kali · {formatIDR(item.total)}</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-cyan-500" style={{ width: `${Math.round(item.count / totalServiceCount * 100)}%` }} /></div>
+      </div>)}</div> : <p className="mt-4 text-sm text-slate-400">Belum ada WO selesai pada periode ini.</p>}
+    </section>
+  </div>;
+}
+
+function ExpensesView({ expenses, setExpenses, technicians, currentUser, showToast, formatIDR, todayStr, isCloudLoaded }: any) {
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState<any>({ date: todayStr, description: '', category: FINANCIAL_EXPENSE_CATEGORIES[0], paymentMethod: 'Cash', recordedBy: '', amount: 0, technicianId: '' });
+  const openNew = () => { setEditing(null); setForm({ date: todayStr, description: '', category: FINANCIAL_EXPENSE_CATEGORIES[0], paymentMethod: 'Cash', recordedBy: currentUser?.name || '', amount: 0, technicianId: '' }); setShowForm(true); };
+  const openEdit = (expense: any) => { setEditing(expense); setForm({ ...expense }); setShowForm(true); };
+  const save = async (event: any) => {
+    event.preventDefault();
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    if (!form.description.trim() || Number(form.amount) <= 0) { showToast('Keterangan dan nominal lebih dari Rp 0 wajib diisi.', 'error'); return; }
+    const row = { ...form, id: editing?.id || generateUniqueTimestampId(expenses, 'EXP'), amount: Number(form.amount), recordedBy: currentUser?.name || form.recordedBy || 'User', technicianId: form.technicianId || '' };
+    setExpenses(editing ? expenses.map((item: any) => item.id === editing.id ? row : item) : [row, ...expenses]);
+    setEditing(null); setShowForm(false);
+    showToast(editing ? 'Pengeluaran diperbarui.' : 'Pengeluaran ditambahkan.');
+  };
+  const remove = (expense: any) => {
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    setExpenses(expenses.filter((item: any) => item.id !== expense.id));
+    showToast('Pengeluaran dihapus.');
+  };
+  const filtered = expenses.filter((item: any) => (categoryFilter === 'all' || item.category === categoryFilter) && `${item.description} ${item.recordedBy}`.toLowerCase().includes(search.toLowerCase()));
+  const totals = FINANCIAL_EXPENSE_CATEGORIES.map(category => [category, expenses.filter((item: any) => item.category === category).reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0)]);
+  const labels: Record<string, string> = { 'Beli part & freon': 'Beli part & freon', 'Komisi teknisi': 'Komisi teknisi', 'Biaya operasional': 'Biaya operasional', 'Pinjaman karyawan': 'Pinjaman karyawan' };
+  return <div className="space-y-6">
+    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Pengeluaran</h2><p className="text-xs text-slate-500">Catat transaksi kas keluar. Pinjaman karyawan tidak dihitung sebagai biaya laba.</p></div><button type="button" disabled={!isCloudLoaded} onClick={openNew} className="rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Plus className="mr-1 inline h-4 w-4"/>Tambah Pengeluaran</button></div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+      <div className="rounded-2xl bg-slate-900 p-4 text-white"><p className="text-xs text-slate-300">Semua Pengeluaran</p><p className="mt-2 text-lg font-black">{formatIDR(expenses.reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0))}</p></div>
+      {totals.map(([category, amount]: any) => <div key={category} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{labels[category]}</p><p className="mt-2 text-lg font-black text-slate-900">{formatIDR(amount)}</p><p className="mt-1 text-[10px] text-slate-400">{category === 'Pinjaman karyawan' ? 'Bukan biaya laba' : category === 'Beli part & freon' ? 'Modal part servis' : 'Mengurangi untung'}</p></div>)}
+    </div>
+    <div className="flex flex-col sm:flex-row gap-2"><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari keterangan / pencatat..." className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"/><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"><option value="all">Semua jenis</option>{FINANCIAL_EXPENSE_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></div>
+    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Tanggal', 'Keterangan', 'Jenis', 'Dibayar pakai', 'Dicatat oleh', 'Nominal', 'Teknisi terkait', 'Aksi'].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((item: any) => <tr key={item.id}><td className="px-4 py-3">{item.date}</td><td className="px-4 py-3 font-semibold">{item.description}</td><td className="px-4 py-3"><span className="rounded-full bg-cyan-50 px-2 py-1 font-bold text-cyan-800">{item.category}</span></td><td className="px-4 py-3">{item.paymentMethod}</td><td className="px-4 py-3">{item.recordedBy}</td><td className="px-4 py-3 font-bold">{formatIDR(item.amount)}</td><td className="px-4 py-3">{technicians.find((tech: any) => tech.id === item.technicianId)?.name || 'Umum'}</td><td className="px-4 py-3"><div className="flex gap-2"><button type="button" disabled={!isCloudLoaded} onClick={() => openEdit(item)} className="rounded-lg bg-slate-100 p-2 text-slate-700 disabled:opacity-40"><Edit2 className="h-3.5 w-3.5"/></button><button type="button" disabled={!isCloudLoaded} onClick={() => remove(item)} className="rounded-lg bg-rose-50 p-2 text-rose-600 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5"/></button></div></td></tr>)}</tbody></table>{!filtered.length && <p className="p-8 text-center text-sm text-slate-400">Belum ada pengeluaran yang cocok.</p>}</div>
+    {showForm ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={save} className="w-full max-w-lg space-y-3 rounded-3xl bg-white p-6 shadow-2xl"><div className="flex justify-between"><h3 className="text-lg font-black">{editing ? 'Edit Pengeluaran' : 'Tambah Pengeluaran'}</h3><button type="button" onClick={() => { setEditing(null); setShowForm(false); }}><XCircle/></button></div>
+      <label className="block text-xs font-bold">Tanggal<input required type="date" value={form.date} onChange={event => setForm({ ...form, date: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5"/></label>
+      <label className="block text-xs font-bold">Keterangan<input required value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5"/></label>
+      <div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold">Jenis/Kategori<select value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5">{FINANCIAL_EXPENSE_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></label><label className="text-xs font-bold">Dibayar pakai<select value={form.paymentMethod} onChange={event => setForm({ ...form, paymentMethod: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5"><option>Cash</option><option>Transfer BCA</option></select></label></div>
+      <div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold">Nominal (Rp)<input required type="number" min="1" value={form.amount} onChange={event => setForm({ ...form, amount: Number(event.target.value) })} className="mt-1 w-full rounded-xl border p-2.5"/></label><label className="text-xs font-bold">Terkait Teknisi<select value={form.technicianId} onChange={event => setForm({ ...form, technicianId: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5"><option value="">Umum</option>{technicians.filter((tech: any) => `${tech.roleType || ''}`.includes('Teknisi')).map((tech: any) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}</select></label></div>
+      <p className="text-xs text-slate-500">Dicatat oleh: <b>{currentUser?.name || 'User aktif'}</b></p><div className="flex justify-end gap-2"><button type="button" onClick={() => { setEditing(null); setShowForm(false); }} className="rounded-xl border px-4 py-2 text-xs font-bold">Batal</button><button type="submit" className="rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white">Simpan</button></div></form></div> : null}
+  </div>;
+}
+
+function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceTypes, expenses, setExpenses, setWorkOrders, weeklyShares, setWeeklyShares, currentUser, showToast, formatIDR, todayStr, isCloudLoaded, setActiveTab }: any) {
+  const [tab, setTab] = useState<'per_service' | 'weekly_profit_share'>('per_service');
+  const [period, setPeriod] = useState('Bulan ini');
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [expandedTech, setExpandedTech] = useState('');
+  const range = getFinancialDateRange(period, todayStr);
+  const techs = technicians.filter((tech: any) => `${tech.roleType || ''}`.includes('Teknisi') || tech.specialty === 'cuci' || tech.specialty === 'repair');
+  const weekStartDate = parseFinancialDate(todayStr);
+  const day = weekStartDate.getDay();
+  weekStartDate.setDate(weekStartDate.getDate() + (day === 0 ? -6 : 1 - day) + weekOffset * 7);
+  const weekEndDate = new Date(weekStartDate); weekEndDate.setDate(weekStartDate.getDate() + 6);
+  const weekStart = dateKeyFromDate(weekStartDate);
+  const weekEnd = dateKeyFromDate(weekEndDate);
+  const weekKey = weekStart;
+  const currentShare = weeklyShares.find((share: any) => share.weekStart === weekKey) || { weekStart: weekKey, helperSalary: 0, toolExpensesManual: 0, loanManual: 0, paid: false };
+  const threez = techs.find((tech: any) => tech.commissionScheme === 'weekly_profit_share' || tech.name?.toLowerCase() === 'threez');
+  const threezOrders = workOrders.filter((wo: any) => wo.status === 'Selesai' && wo.technicianId === threez?.id && financeDateInRange(getWorkOrderDate(wo), [weekStart, weekEnd]) && getInvoiceForWo(wo, invoices)?.status === 'Lunas');
+  const threezIncome = threezOrders.reduce((sum: number, wo: any) => sum + Number(getInvoiceForWo(wo, invoices)?.total || 0), 0);
+  const taggedThisWeek = expenses.filter((expense: any) => expense.technicianId === threez?.id && financeDateInRange(expense.date, [weekStart, weekEnd]));
+  const autoTools = taggedThisWeek.filter((expense: any) => expense.category === 'Beli part & freon').reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
+  const autoLoan = taggedThisWeek.filter((expense: any) => expense.category === 'Pinjaman karyawan').reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
+  const helperSalary = Number(currentShare.helperSalary || 0);
+  const toolsTotal = autoTools + Number(currentShare.toolExpensesManual || 0);
+  const loansTotal = autoLoan + Number(currentShare.loanManual || 0);
+  const netShare = threezIncome - helperSalary - toolsTotal - loansTotal;
+  const saveShare = (patch: any) => {
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    const updated = { ...currentShare, ...patch, weekStart: weekKey };
+    setWeeklyShares(weeklyShares.some((item: any) => item.weekStart === weekKey) ? weeklyShares.map((item: any) => item.weekStart === weekKey ? updated : item) : [...weeklyShares, updated]);
+  };
+  const payWeeklyShare = async () => {
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    if (currentShare.paid) { showToast('Bagi hasil minggu ini sudah ditandai lunas.', 'error'); return; }
+    const amount = Math.max(0, netShare / 2);
+    const expense = { id: generateUniqueTimestampId(expenses, 'EXP'), date: weekEnd, description: `Bagi hasil mingguan Threez (${weekStart} s/d ${weekEnd})`, category: 'Komisi teknisi', paymentMethod: 'Transfer BCA', recordedBy: currentUser?.name || 'User aktif', amount, technicianId: threez?.id || '', weekStart };
+    setExpenses([expense, ...expenses]);
+    saveShare({ paid: true, paidAmount: amount, paidAt: todayStr });
+    showToast(`Bagi hasil Threez ditandai lunas sebesar ${formatIDR(amount)}.`);
+  };
+  const rows = techs.filter((tech: any) => (tech.commissionScheme || (tech.name?.toLowerCase() === 'threez' ? 'weekly_profit_share' : 'per_service')) === 'per_service').map((tech: any) => {
+    const jobs = workOrders.filter((wo: any) => wo.status === 'Selesai' && wo.technicianId === tech.id && financeDateInRange(getWorkOrderDate(wo), range) && getInvoiceForWo(wo, invoices)?.status === 'Lunas');
+    const commissionJobs = jobs.map((wo: any) => ({ ...wo, commissionAmount: getServiceCommission(wo, serviceTypes) }));
+    return { tech, jobs: commissionJobs, fee: jobs.reduce((sum: number, wo: any) => sum + Number(wo.serviceFee || 0), 0), total: commissionJobs.reduce((sum: number, wo: any) => sum + wo.commissionAmount, 0), paid: commissionJobs.filter((wo: any) => wo.commissionPaid).reduce((sum: number, wo: any) => sum + wo.commissionAmount, 0) };
+  });
+  const payCommission = (row: any) => {
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    const unpaid = row.jobs.filter((wo: any) => !wo.commissionPaid);
+    if (!unpaid.length) { showToast('Tidak ada komisi tertunggak untuk teknisi ini.', 'error'); return; }
+    const amount = unpaid.reduce((sum: number, wo: any) => sum + wo.commissionAmount, 0);
+    if (amount <= 0) { showToast('Nilai komisi WO belum diatur pada Master Jasa Layanan.', 'error'); return; }
+    const unpaidIds = new Set(unpaid.map((wo: any) => wo.id));
+    setWorkOrders(workOrders.map((wo: any) => unpaidIds.has(wo.id) ? { ...wo, commissionPaid: true, commissionPaidAt: todayStr } : wo));
+    setExpenses([{ id: generateUniqueTimestampId(expenses, 'EXP'), date: todayStr, description: `Komisi teknisi ${row.tech.name} (${unpaid.length} WO)`, category: 'Komisi teknisi', paymentMethod: 'Cash', recordedBy: currentUser?.name || 'User aktif', amount, technicianId: row.tech.id }, ...expenses]);
+    showToast(`Komisi ${row.tech.name} dibayar: ${formatIDR(amount)}.`);
+  };
+  return <div className="space-y-6">
+    <div><h2 className="text-xl font-bold text-slate-900">Komisi Teknisi</h2><p className="text-xs text-slate-500">Rekap skema komisi per jasa dan bagi hasil mingguan.</p></div>
+    <div className="flex flex-wrap gap-2 border-b border-slate-200"><button onClick={() => setTab('per_service')} className={`px-4 py-2 text-xs font-bold ${tab === 'per_service' ? 'border-b-2 border-cyan-600 text-cyan-700' : 'text-slate-500'}`}>Skema Per Jasa (Teknisi Umum)</button><button onClick={() => setTab('weekly_profit_share')} className={`px-4 py-2 text-xs font-bold ${tab === 'weekly_profit_share' ? 'border-b-2 border-cyan-600 text-cyan-700' : 'text-slate-500'}`}>Bagi Hasil Mingguan 50:50 (Threez)</button></div>
+    {tab === 'per_service' ? <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(item => <option key={item}>{item}</option>)}</select><button onClick={() => setActiveTab('services')} className="rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800">Atur komisi</button></div>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white"><table className="w-full min-w-[1000px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Teknisi', 'Aturan', 'Servis', 'Ongkos jasa', 'Komisi', 'Dibayar', 'Belum dibayar', 'Aksi'].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((row: any) => <React.Fragment key={row.tech.id}><tr><td className="px-4 py-3 font-bold">{row.tech.name}</td><td className="px-4 py-3">Per Jasa</td><td className="px-4 py-3">{row.jobs.length}</td><td className="px-4 py-3">{formatIDR(row.fee)}</td><td className="px-4 py-3 font-bold">{formatIDR(row.total)}</td><td className="px-4 py-3 text-emerald-700">{formatIDR(row.paid)}</td><td className="px-4 py-3 text-amber-700">{formatIDR(row.total - row.paid)}</td><td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setExpandedTech(expandedTech === row.tech.id ? '' : row.tech.id)} className="rounded-lg bg-slate-100 px-2 py-1.5 font-bold">Rincian</button><button disabled={!isCloudLoaded || row.total <= row.paid} onClick={() => payCommission(row)} className="rounded-lg bg-cyan-600 px-2 py-1.5 font-bold text-white disabled:opacity-40">Bayar Komisi</button></div></td></tr>{expandedTech === row.tech.id && <tr><td colSpan={8} className="bg-slate-50 px-4 py-3"><div className="space-y-2">{row.jobs.map((wo: any) => <div key={wo.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white p-3"><span>{wo.id} · {getWorkOrderDate(wo)} · {getWoServiceEntries(wo).map((entry: any) => entry.name).join(', ')}</span><span>{formatIDR(wo.commissionAmount)} · {wo.commissionPaid ? 'Dibayar' : 'Belum dibayar'}</span></div>)}</div></td></tr>}</React.Fragment>)}</tbody></table></div>
+    </div> : <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-slate-900">Minggu {weekStart} s/d {weekEnd} · {threez?.name || 'Threez'}</h3><p className="text-xs text-slate-500">Senin sampai Minggu, hanya invoice Lunas dan WO selesai.</p></div><div className="flex gap-2"><button onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Sebelumnya</button><button onClick={() => setWeekOffset(0)} className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Minggu Ini</button><button onClick={() => setWeekOffset(value => value + 1)} className="rounded-lg border px-3 py-2 text-xs font-bold">Minggu Berikutnya</button></div></div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3"><div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-500">Total Pendapatan Lunas Threez</p><p className="mt-2 text-xl font-black">{formatIDR(threezIncome)}</p><p className="text-[10px] text-slate-400">{threezOrders.length} WO selesai</p></div><label className="rounded-2xl border bg-white p-4 text-xs font-bold">Gaji Helper Threez (Rp)<input disabled={!isCloudLoaded || currentShare.paid} type="number" min="0" value={currentShare.helperSalary || 0} onChange={event => saveShare({ helperSalary: Number(event.target.value) })} className="mt-2 w-full rounded-lg border p-2.5 disabled:bg-slate-100"/></label><label className="rounded-2xl border bg-white p-4 text-xs font-bold">Belanja Alat / Kebutuhan Kerja (Rp)<input disabled={!isCloudLoaded || currentShare.paid} type="number" min="0" value={toolsTotal} onChange={event => saveShare({ toolExpensesManual: Math.max(0, Number(event.target.value) - autoTools) })} className="mt-2 w-full rounded-lg border p-2.5 disabled:bg-slate-100"/><span className="mt-1 block font-normal text-slate-400">Termasuk otomatis dari Pengeluaran Threez: {formatIDR(autoTools)}</span></label><label className="rounded-2xl border bg-white p-4 text-xs font-bold">Kasbon Threez (Rp)<input disabled={!isCloudLoaded || currentShare.paid} type="number" min="0" value={loansTotal} onChange={event => saveShare({ loanManual: Math.max(0, Number(event.target.value) - autoLoan) })} className="mt-1 w-full rounded-lg border p-2.5 disabled:bg-slate-100"/><span className="mt-1 block font-normal text-slate-400">Termasuk otomatis dari pinjaman Threez: {formatIDR(autoLoan)}</span></label></div>
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3"><div className="rounded-xl bg-slate-900 p-4 text-white"><p className="text-xs text-slate-300">Nilai Bersih</p><p className="mt-2 text-lg font-black">{formatIDR(netShare)}</p><p className="mt-1 text-[10px] text-slate-400">Pendapatan - helper - belanja - kasbon</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Bagian Threez (50%)</p><p className="mt-2 text-lg font-black">{formatIDR(netShare / 2)}</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Bagian Pemilik (50%)</p><p className="mt-2 text-lg font-black">{formatIDR(netShare / 2)}</p></div><button disabled={!isCloudLoaded || currentShare.paid || !threez} onClick={payWeeklyShare} className="rounded-xl bg-emerald-600 p-4 text-sm font-black text-white disabled:opacity-40">{currentShare.paid ? `Lunas · ${formatIDR(currentShare.paidAmount || 0)}` : 'Bayar Bagi Hasil'}</button></div>
+    </div>}
+  </div>;
+}
+
 // ==========================================
 // MAIN APP COMPONENT
 // ==========================================
@@ -15723,6 +15974,8 @@ export default function App() {
   const [whatsappTemplates, setWhatsappTemplates] = useState<any[]>(INITIAL_WHATSAPP_TEMPLATES);
   const [companySettings, setCompanySettings] = useState<any>(INITIAL_COMPANY_SETTINGS);
   const [discounts, setDiscounts] = useState<any[]>(INITIAL_DISCOUNTS);
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [weeklyShares, setWeeklyShares] = useState<any[]>([]);
 
   // Calendar date tracker: only triggers a root update if the date rolls over at midnight
   // (Seconds tick locally inside <LiveClockTime /> so the entire app never re-renders every second!)
@@ -15754,7 +16007,9 @@ export default function App() {
     invoices,
     whatsappTemplates,
     companySettings,
-    discounts
+    discounts,
+    expenses,
+    weeklyShares
   };
 
   const [isCloudLoaded, setIsCloudLoaded] = useState(false);
@@ -15776,7 +16031,9 @@ export default function App() {
         coolpro_invoices: customPayload?.invoices ?? latest.invoices,
         coolpro_whatsapp_templates: customPayload?.whatsappTemplates ?? latest.whatsappTemplates,
         coolpro_settings: customPayload?.companySettings ?? latest.companySettings,
-        coolpro_discounts: customPayload?.discounts ?? latest.discounts
+        coolpro_discounts: customPayload?.discounts ?? latest.discounts,
+        coolpro_expenses: customPayload?.expenses ?? latest.expenses,
+        coolpro_weekly_profit_shares: customPayload?.weeklyShares ?? latest.weeklyShares
       };
       await Promise.all(Object.entries(collections).map(([key, value]) => saveFirebaseCollection(key, value)));
       const now = new Date();
@@ -15851,6 +16108,8 @@ export default function App() {
   useEffect(() => { void persistSlice('coolpro_whatsapp_templates', whatsappTemplates); }, [whatsappTemplates, isCloudLoaded]);
   useEffect(() => { void persistSlice('coolpro_settings', companySettings); }, [companySettings, isCloudLoaded]);
   useEffect(() => { void persistSlice('coolpro_discounts', discounts); }, [discounts, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_expenses', expenses); }, [expenses, isCloudLoaded]);
+  useEffect(() => { void persistSlice('coolpro_weekly_profit_shares', weeklyShares); }, [weeklyShares, isCloudLoaded]);
 
   // Best-effort Firestore flush when the browser page is closed or refreshed.
   useEffect(() => {
@@ -15885,7 +16144,9 @@ export default function App() {
       coolpro_invoices: 'invoices',
       coolpro_whatsapp_templates: 'whatsappTemplates',
       coolpro_settings: 'companySettings',
-      coolpro_discounts: 'discounts'
+      coolpro_discounts: 'discounts',
+      coolpro_expenses: 'expenses',
+      coolpro_weekly_profit_shares: 'weeklyShares'
     };
     const applyCloudCollection = (key: string, value: unknown | null) => {
       if (value === null) {
@@ -15897,10 +16158,21 @@ export default function App() {
       lastSyncedDataRef.current[key] = JSON.stringify(value);
       switch (key) {
         case 'coolpro_servicetypes':
-          if (Array.isArray(value)) setServiceTypes(sanitizeUniqueIds(value, 'SRV', 2));
+          if (Array.isArray(value)) {
+            const seededCommissions: Record<string, number> = { 'Coolpro Basic': 25000, 'Coolpro Clean': 35000, 'Coolpro Full': 50000 };
+            const normalized = value.map((service: any) => ({
+              ...service,
+              commissionType: service.commissionType ?? 'fixed',
+              commissionValue: service.commissionValue ?? seededCommissions[service.name] ?? 0
+            }));
+            setServiceTypes(sanitizeUniqueIds(normalized, 'SRV', 2));
+          }
           break;
         case 'coolpro_technicians':
-          if (Array.isArray(value)) setTechnicians(sanitizeUniqueIds(value, 'TECH', 2));
+          if (Array.isArray(value)) setTechnicians(sanitizeUniqueIds(value.map((tech: any) => ({
+            ...tech,
+            commissionScheme: tech.commissionScheme ?? (tech.name?.trim().toLowerCase() === 'threez' ? 'weekly_profit_share' : 'per_service')
+          })), 'TECH', 2));
           break;
         case 'coolpro_customers':
           if (Array.isArray(value)) setCustomers(sanitizeUniqueIds(value, 'CUST', 3));
@@ -15930,6 +16202,12 @@ export default function App() {
           break;
         case 'coolpro_discounts':
           if (Array.isArray(value)) setDiscounts(sanitizeUniqueIds(value, 'DISC', 3));
+          break;
+        case 'coolpro_expenses':
+          if (Array.isArray(value)) setExpenses(value);
+          break;
+        case 'coolpro_weekly_profit_shares':
+          if (Array.isArray(value)) setWeeklyShares(value);
           break;
       }
     };
@@ -16062,7 +16340,9 @@ export default function App() {
           serviceTypes,
           whatsappTemplates,
           companySettings,
-          discounts
+          discounts,
+          expenses,
+          weeklyShares
         }
       };
       const jsonBlob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
@@ -16127,6 +16407,8 @@ export default function App() {
           const clean = sanitizeUniqueIds(payload.discounts, 'DISC', 3, 'coolpro_discounts');
           setDiscounts(clean);
         }
+        if (Array.isArray(payload.expenses)) setExpenses(payload.expenses);
+        if (Array.isArray(payload.weeklyShares)) setWeeklyShares(payload.weeklyShares);
         if (payload.companySettings && typeof payload.companySettings === 'object') {
           if (Array.isArray(payload.companySettings.bankAccounts)) {
             payload.companySettings.bankAccounts = sanitizeUniqueIds(payload.companySettings.bankAccounts, 'BANK', 2);
@@ -16158,13 +16440,22 @@ export default function App() {
         ? sanitizeUniqueIds(remoteCollections.coolpro_invoices, 'INV', 3)
         : invoices;
 
-      if (Array.isArray(remoteCollections.coolpro_servicetypes)) setServiceTypes(sanitizeUniqueIds(remoteCollections.coolpro_servicetypes, 'SRV', 2));
-      if (Array.isArray(remoteCollections.coolpro_technicians)) setTechnicians(sanitizeUniqueIds(remoteCollections.coolpro_technicians, 'TECH', 2));
+      if (Array.isArray(remoteCollections.coolpro_servicetypes)) setServiceTypes(sanitizeUniqueIds(remoteCollections.coolpro_servicetypes.map((service: any) => ({
+        ...service,
+        commissionType: service.commissionType ?? 'fixed',
+        commissionValue: service.commissionValue ?? ({ 'Coolpro Basic': 25000, 'Coolpro Clean': 35000, 'Coolpro Full': 50000 } as Record<string, number>)[service.name] ?? 0
+      })), 'SRV', 2));
+      if (Array.isArray(remoteCollections.coolpro_technicians)) setTechnicians(sanitizeUniqueIds(remoteCollections.coolpro_technicians.map((tech: any) => ({
+        ...tech,
+        commissionScheme: tech.commissionScheme ?? (tech.name?.trim().toLowerCase() === 'threez' ? 'weekly_profit_share' : 'per_service')
+      })), 'TECH', 2));
       if (Array.isArray(remoteCollections.coolpro_customers)) setCustomers(sanitizeUniqueIds(remoteCollections.coolpro_customers, 'CUST', 3));
       if (Array.isArray(remoteCollections.coolpro_units)) setUnits(sanitizeUniqueIds(remoteCollections.coolpro_units, 'UNIT', 3));
       if (Array.isArray(remoteCollections.coolpro_inventory)) setInventory(sanitizeUniqueIds(remoteCollections.coolpro_inventory, 'PART', 3));
       if (Array.isArray(remoteCollections.coolpro_whatsapp_templates)) setWhatsappTemplates(sanitizeUniqueIds(remoteCollections.coolpro_whatsapp_templates, 'TMP', 2));
       if (Array.isArray(remoteCollections.coolpro_discounts)) setDiscounts(sanitizeUniqueIds(remoteCollections.coolpro_discounts, 'DISC', 3));
+      if (Array.isArray(remoteCollections.coolpro_expenses)) setExpenses(remoteCollections.coolpro_expenses);
+      if (Array.isArray(remoteCollections.coolpro_weekly_profit_shares)) setWeeklyShares(remoteCollections.coolpro_weekly_profit_shares);
       if (remoteCollections.coolpro_settings && typeof remoteCollections.coolpro_settings === 'object') setCompanySettings(remoteCollections.coolpro_settings);
       if (Array.isArray(remoteCollections.coolpro_workorders)) setWorkOrders(currentWos);
 
@@ -16182,7 +16473,9 @@ export default function App() {
             coolpro_invoices: 'invoices',
             coolpro_whatsapp_templates: 'whatsappTemplates',
             coolpro_settings: 'companySettings',
-            coolpro_discounts: 'discounts'
+            coolpro_discounts: 'discounts',
+            coolpro_expenses: 'expenses',
+            coolpro_weekly_profit_shares: 'weeklyShares'
           };
           lastSyncedDataRef.current[key] = JSON.stringify(latestDataRef.current[sliceForKey[key]]);
         }
@@ -16222,6 +16515,8 @@ export default function App() {
     setWhatsappTemplates(INITIAL_WHATSAPP_TEMPLATES);
     setCompanySettings(INITIAL_COMPANY_SETTINGS);
     setDiscounts(INITIAL_DISCOUNTS);
+    setExpenses([]);
+    setWeeklyShares([]);
 
     try {
       setLastSavedTime('');
@@ -16236,6 +16531,8 @@ export default function App() {
     setUnits([]);
     setWorkOrders([]);
     setInvoices([]);
+    setExpenses([]);
+    setWeeklyShares([]);
 
     try {
     } catch (err) {
@@ -16571,6 +16868,10 @@ export default function App() {
                 { id: 'discounts', label: 'Master Data Diskon', icon: Tag, roles: ['Manager', 'Admin'] },
                 { id: 'invoices', label: 'Invoice Fisik (A5) & Pembayaran', icon: DollarSign, roles: ['Manager', 'Admin'] },
                 { id: 'reports', label: 'Laporan & Analitik', icon: BarChart3, roles: ['Manager', 'Admin'] },
+                { id: 'finance_heading', label: 'KEUANGAN', icon: DollarSign, roles: ['Manager', 'Admin'], section: true },
+                { id: 'financial_report', label: 'Laporan Keuangan', icon: BarChart3, roles: ['Manager', 'Admin'], subMenu: true },
+                { id: 'expenses', label: 'Pengeluaran', icon: CreditCard, roles: ['Manager', 'Admin'], subMenu: true },
+                { id: 'commissions', label: 'Komisi Teknisi', icon: DollarSign, roles: ['Manager', 'Admin'], subMenu: true },
                 { id: 'settings', label: 'Pengaturan', icon: Settings, roles: ['Manager'] },
               ]
                 .filter(item => item.roles.includes(role))
@@ -16578,12 +16879,13 @@ export default function App() {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
                   const unreadCount = item.id === 'workorders' ? workOrders.filter(w => w.onSiteRequestNotes && !w.onSiteRequestRead).length : 0;
+                  if (item.section) return <div key={item.id} className="px-3.5 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-500">{item.label}</div>;
 
                   return (
                     <button
                       key={item.id}
                       onClick={() => setActiveTab(item.id)}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap ${isActive ? 'bg-cyan-500 text-slate-950 font-semibold shadow-lg shadow-cyan-500/20' : 'hover:bg-slate-800 text-slate-300 hover:text-white'}`}
+                      className={`flex items-center justify-between ${item.subMenu ? 'ml-3 px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-sm'} rounded-xl font-medium transition-all whitespace-nowrap ${isActive ? 'bg-cyan-500 text-slate-950 font-semibold shadow-lg shadow-cyan-500/20' : 'hover:bg-slate-800 text-slate-300 hover:text-white'}`}
                     >
                       <div className="flex items-center space-x-3">
                         <Icon className={`w-5 h-5 ${isActive ? 'text-slate-950' : 'text-cyan-400'}`} />
@@ -16622,6 +16924,9 @@ export default function App() {
           {activeTab === 'discounts' && <DiscountsView {...{ discounts, setDiscounts, showToast, formatIDR }} />}
           {activeTab === 'invoices' && <InvoicesView {...{ invoices, setInvoices, customers, workOrders, units, technicians, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData, isRefreshing }} />}
           {activeTab === 'reports' && <ReportsView {...{ workOrders, units, invoices, formatIDR }} />}
+          {activeTab === 'financial_report' && <FinanceReportView {...{ workOrders, invoices, expenses, technicians, serviceTypes, formatIDR, todayStr }} />}
+          {activeTab === 'expenses' && <ExpensesView {...{ expenses, setExpenses, technicians, currentUser, showToast, formatIDR, todayStr, isCloudLoaded }} />}
+          {activeTab === 'commissions' && <TechnicianCommissionsView {...{ workOrders, invoices, technicians, serviceTypes, expenses, setExpenses, setWorkOrders, weeklyShares, setWeeklyShares, currentUser, showToast, formatIDR, todayStr, isCloudLoaded, setActiveTab }} />}
           {activeTab === 'settings' && (
             <SettingsView
               companySettings={companySettings}
