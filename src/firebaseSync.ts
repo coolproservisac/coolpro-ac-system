@@ -1,4 +1,15 @@
-import { doc, getDocFromServer, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  arrayUnion,
+  collection,
+  doc,
+  getDocFromServer,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc
+} from "firebase/firestore";
 import { db } from "./firebase";
 
 export const FIRESTORE_COLLECTION_KEYS = [
@@ -24,6 +35,19 @@ const latestCollections = new Map<string, unknown | null>();
 const pendingWrites = new Map<string, Promise<void>>();
 let syncStarted = false;
 const MAX_FIRESTORE_DOCUMENT_BYTES = 900_000;
+const INTERNAL_MESSAGES_COLLECTION = "internal_messages";
+
+export type InternalMessage = {
+  id: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  text: string;
+  imageUrl?: string;
+  createdAt: string;
+  readBy: string[];
+};
 
 const parseCollectionValue = (value: unknown) =>
   typeof value === "string" ? JSON.parse(value) : value;
@@ -68,6 +92,35 @@ export async function saveFirebaseCollection(key: string, value: unknown): Promi
   } finally {
     if (pendingWrites.get(key) === currentWrite) pendingWrites.delete(key);
   }
+}
+
+export function subscribeInternalMessages(
+  listener: (messages: InternalMessage[]) => void,
+  onError: CollectionErrorListener
+): () => void {
+  const messagesQuery = query(
+    collection(db, INTERNAL_MESSAGES_COLLECTION),
+    orderBy("createdAt", "desc"),
+    limit(500)
+  );
+  return onSnapshot(messagesQuery, (snapshot) => {
+    const messages = snapshot.docs.map((messageDoc) => ({
+      ...messageDoc.data(),
+      id: messageDoc.id,
+      readBy: Array.isArray(messageDoc.data().readBy) ? messageDoc.data().readBy : []
+    })) as InternalMessage[];
+    listener(messages);
+  }, onError);
+}
+
+export async function sendInternalMessage(message: InternalMessage): Promise<void> {
+  await setDoc(doc(db, INTERNAL_MESSAGES_COLLECTION, message.id), message);
+}
+
+export async function markInternalMessageRead(messageId: string, userId: string): Promise<void> {
+  await updateDoc(doc(db, INTERNAL_MESSAGES_COLLECTION, messageId), {
+    readBy: arrayUnion(userId)
+  });
 }
 
 export function startFirebaseSync() {

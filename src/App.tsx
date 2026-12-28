@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import jsPDF from 'jspdf';
 import { toPng } from 'html-to-image';
-import { FIRESTORE_COLLECTION_KEYS, getFirebaseCollections, saveFirebaseCollection, subscribeFirebaseCollections } from './firebaseSync';
+import { FIRESTORE_COLLECTION_KEYS, getFirebaseCollections, markInternalMessageRead, saveFirebaseCollection, sendInternalMessage, subscribeFirebaseCollections, subscribeInternalMessages, type InternalMessage } from './firebaseSync';
 import {
   LayoutDashboard, Users, Wrench, Calendar, FileText, Package, 
   DollarSign, BarChart3, Settings, Phone, MapPin, Search, 
@@ -16287,6 +16287,180 @@ function TechnicianCommissionsView({ workOrders, invoices, technicians, serviceT
   </div>;
 }
 
+function InternalChatView({ currentUser, technicians, messages, isCloudLoaded, showToast }: any) {
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [isCompressing, setIsCompressing] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const userId = String(currentUser?.id || currentUser?.username || '');
+  const userName = currentUser?.name || currentUser?.username || 'Staf Coolpro';
+  const userRole = getNormalizedRoleFromUser(currentUser).role;
+  const groupRoomId = 'GROUP_COOLPRO';
+  const teamMembers = useMemo(() => {
+    const members = Array.isArray(technicians) ? technicians : [];
+    return members.some((person: any) => String(person.id) === userId)
+      ? members
+      : [...members, { ...currentUser, id: userId, name: userName, roleType: userRole }];
+  }, [technicians, currentUser, userId, userName, userRole]);
+  const otherMembers = teamMembers.filter((person: any) => String(person.id) !== userId && person.id);
+  const orderedMessages = [...messages].sort((a: InternalMessage, b: InternalMessage) => a.createdAt.localeCompare(b.createdAt));
+  const activeMessages = selectedRoomId
+    ? orderedMessages.filter((message: InternalMessage) => message.roomId === selectedRoomId)
+    : [];
+  const roomUnreadCount = (roomId: string) => messages.filter((message: InternalMessage) =>
+    message.roomId === roomId && message.senderId !== userId && !message.readBy?.includes(userId)
+  ).length;
+  const roomLastMessage = (roomId: string) => [...messages]
+    .filter((message: InternalMessage) => message.roomId === roomId)
+    .sort((a: InternalMessage, b: InternalMessage) => b.createdAt.localeCompare(a.createdAt))[0];
+  const getDirectRoomId = (otherUserId: string) => `DM_${[userId, String(otherUserId)].sort().join('_')}`;
+  const selectedMember = selectedRoomId?.startsWith('DM_')
+    ? otherMembers.find((person: any) => getDirectRoomId(person.id) === selectedRoomId)
+    : null;
+  const selectedTitle = selectedRoomId === groupRoomId
+    ? 'Grup Tim Coolpro'
+    : selectedMember?.name || 'Chat Pribadi';
+
+  useEffect(() => {
+    if (!selectedRoomId || !userId || !isCloudLoaded) return;
+    const unreadMessages = activeMessages.filter((message: InternalMessage) =>
+      message.senderId !== userId && !message.readBy?.includes(userId)
+    );
+    if (unreadMessages.length) {
+      void Promise.all(unreadMessages.map((message: InternalMessage) => markInternalMessageRead(message.id, userId)))
+        .catch((error) => {
+          console.error('Gagal menandai pesan chat sebagai dibaca:', error);
+          showToast('Status pesan dibaca gagal disinkronkan ke Firebase.', 'error');
+        });
+    }
+  }, [selectedRoomId, activeMessages, userId, isCloudLoaded, showToast]);
+
+  const handleSend = async () => {
+    const text = draft.trim();
+    if (!isCloudLoaded) {
+      showToast('Data cloud belum selesai dimuat. Pesan belum dikirim.', 'error');
+      return;
+    }
+    if (!userId || !selectedRoomId || (!text && !imageUrl)) {
+      if (!userId) showToast('Identitas pengguna tidak ditemukan. Silakan login kembali.', 'error');
+      return;
+    }
+    const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const message: InternalMessage = {
+      id,
+      roomId: selectedRoomId,
+      senderId: userId,
+      senderName: userName,
+      senderRole: userRole,
+      text,
+      ...(imageUrl ? { imageUrl } : {}),
+      createdAt: new Date().toISOString(),
+      readBy: [userId]
+    };
+    setIsSending(true);
+    try {
+      await sendInternalMessage(message);
+      setDraft('');
+      setImageUrl('');
+    } catch (error) {
+      console.error('Gagal mengirim pesan chat internal:', error);
+      showToast(error instanceof Error ? `Pesan gagal dikirim: ${error.message}` : 'Pesan gagal dikirim ke Firebase.', 'error');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handlePhotoSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setIsCompressing(true);
+    try {
+      setImageUrl(await compressPhotoToDataUrl(file));
+    } catch (error) {
+      console.error('Gagal mengompres foto chat:', error);
+      showToast(error instanceof Error ? error.message : 'Foto gagal dikompres.', 'error');
+    } finally {
+      input.value = '';
+      setIsCompressing(false);
+    }
+  };
+
+  const openRoom = (roomId: string) => setSelectedRoomId(roomId);
+  const renderRoomButton = (roomId: string, title: string, subtitle: string, initials: string) => {
+    const lastMessage = roomLastMessage(roomId);
+    const unread = roomUnreadCount(roomId);
+    return (
+      <button key={roomId} type="button" onClick={() => openRoom(roomId)} className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-cyan-50 ${selectedRoomId === roomId ? 'bg-cyan-50' : 'bg-white'}`}>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-sm font-black text-cyan-800">{initials}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-slate-900">{title}</span>{unread > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">{unread}</span>}</span>
+          <span className="block truncate text-[11px] text-slate-500">{lastMessage ? (lastMessage.imageUrl ? '📷 Foto' : lastMessage.text || 'Pesan') : subtitle}</span>
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <section className="flex min-h-[min(720px,calc(100vh-180px))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <aside className={`w-full shrink-0 flex-col border-r border-slate-200 md:flex md:w-80 ${selectedRoomId ? 'hidden' : 'flex'}`}>
+        <div className="border-b border-slate-200 p-4"><h2 className="text-lg font-black text-slate-900">Chat Internal</h2><p className="text-[11px] text-slate-500">Percakapan tim Coolpro tersinkron langsung.</p></div>
+        <div className="overflow-y-auto">
+          {renderRoomButton(groupRoomId, 'Grup Tim Coolpro', 'Semua Admin & Teknisi', 'CP')}
+          <p className="px-4 pb-2 pt-4 text-[10px] font-black uppercase tracking-wider text-slate-400">Chat Pribadi</p>
+          {otherMembers.map((person: any) => renderRoomButton(
+            getDirectRoomId(person.id),
+            person.name || person.username || 'Pengguna',
+            person.roleType || person.role || 'Staf',
+            String(person.name || 'U').split(/\s+/).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()
+          ))}
+          {!otherMembers.length && <p className="px-4 py-3 text-xs text-slate-500">Belum ada pengguna lain di Master Teknisi & Karyawan.</p>}
+        </div>
+      </aside>
+      <div className={`min-w-0 flex-1 flex-col ${selectedRoomId ? 'flex' : 'hidden md:flex'}`}>
+        {selectedRoomId ? <>
+          <header className="flex items-center gap-3 border-b border-slate-200 px-3 py-3 sm:px-5">
+            <button type="button" onClick={() => setSelectedRoomId(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Kembali ke daftar chat"><ChevronLeft className="h-5 w-5"/></button>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-100 text-xs font-black text-cyan-800">{selectedRoomId === groupRoomId ? 'CP' : selectedTitle.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()}</span>
+            <div><h3 className="text-sm font-black text-slate-900">{selectedTitle}</h3><p className="text-[10px] text-slate-500">{selectedRoomId === groupRoomId ? 'Grup semua tim' : selectedMember?.roleType || selectedMember?.role || 'Chat pribadi'}</p></div>
+          </header>
+          <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3 sm:p-5">
+            {!activeMessages.length && <div className="mt-10 text-center text-xs text-slate-400">Belum ada pesan. Mulai percakapan sekarang.</div>}
+            {activeMessages.map((message: InternalMessage) => {
+              const ownMessage = message.senderId === userId;
+              const time = new Date(message.createdAt).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+              return <div key={message.id} className={`flex ${ownMessage ? 'justify-end' : 'justify-start'}`}>
+                <article className={`max-w-[85%] rounded-2xl px-3 py-2 shadow-sm sm:max-w-[75%] ${ownMessage ? 'rounded-br-sm bg-cyan-700 text-white' : 'rounded-bl-sm border border-slate-200 bg-white text-slate-800'}`}>
+                  {!ownMessage && <p className="mb-1 text-[10px] font-black text-cyan-800">{message.senderName} · {message.senderRole}</p>}
+                  {message.imageUrl && <a href={message.imageUrl} target="_blank" rel="noreferrer"><img src={message.imageUrl} alt="Foto lapangan" className="mb-2 max-h-64 rounded-lg object-cover"/></a>}
+                  {message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
+                  <p className={`mt-1 text-right text-[9px] ${ownMessage ? 'text-cyan-100' : 'text-slate-400'}`}>{time} WIB</p>
+                </article>
+              </div>;
+            })}
+          </div>
+          <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
+            {imageUrl && <div className="mb-2 flex items-center gap-2"><img src={imageUrl} alt="Lampiran siap dikirim" className="h-14 w-14 rounded-lg object-cover"/><button type="button" onClick={() => setImageUrl('')} className="text-xs font-bold text-rose-600">Hapus foto</button></div>}
+            <div className="flex items-end gap-2">
+              <label className={`cursor-pointer rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50 ${isCompressing ? 'opacity-50' : ''}`} title="Lampirkan foto">
+                <Camera className="h-5 w-5"/><input type="file" accept="image/*" capture="environment" disabled={!isCloudLoaded || isCompressing} onChange={handlePhotoSelect} className="hidden"/>
+              </label>
+              <textarea value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void handleSend(); }
+              }} placeholder="Tulis pesan..." rows={1} className="max-h-28 min-h-11 flex-1 resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-cyan-500 focus:outline-none" />
+              <button type="button" onClick={() => void handleSend()} disabled={!isCloudLoaded || isSending || isCompressing || (!draft.trim() && !imageUrl)} className="rounded-xl bg-cyan-700 p-3 text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Kirim pesan"><Send className="h-4 w-4"/></button>
+            </div>
+            {!isCloudLoaded && <p className="mt-2 text-[10px] font-semibold text-amber-700">Menunggu data Firebase siap sebelum chat dapat digunakan.</p>}
+          </div>
+        </> : <div className="hidden h-full items-center justify-center text-sm text-slate-400 md:flex">Pilih obrolan untuk mulai mengirim pesan.</div>}
+      </div>
+    </section>
+  );
+}
+
 // ==========================================
 // MAIN APP COMPONENT
 // ==========================================
@@ -16380,6 +16554,30 @@ export default function App() {
   const [cloudErrors, setCloudErrors] = useState<Record<string, string>>({});
   const cloudError = Object.values(cloudErrors)[0] ?? null;
   const lastSyncedDataRef = useRef<Record<string, string>>({});
+  const [internalMessages, setInternalMessages] = useState<InternalMessage[]>([]);
+  const currentChatUserId = String(currentUser?.id || currentUser?.username || '');
+  const internalUnreadCount = internalMessages.filter(message =>
+    message.senderId !== currentChatUserId && !message.readBy?.includes(currentChatUserId)
+  ).length;
+
+  useEffect(() => {
+    if (!isCloudLoaded || !currentUser) {
+      setInternalMessages([]);
+      return;
+    }
+    return subscribeInternalMessages((messages) => {
+      setInternalMessages(messages);
+      setCloudErrors(current => {
+        if (!current.internal_messages) return current;
+        const next = { ...current };
+        delete next.internal_messages;
+        return next;
+      });
+    }, (error) => {
+      console.error('Gagal menerima pesan chat internal dari Firebase:', error);
+      setCloudErrors(current => ({ ...current, internal_messages: error.message }));
+    });
+  }, [isCloudLoaded, currentUser?.id, currentUser?.username]);
 
   const saveAllToStorage = useCallback(async (customPayload?: any) => {
     if (!isCloudLoaded) return false;
@@ -17175,6 +17373,12 @@ export default function App() {
             <span className="hidden sm:inline font-bold">Refresh Data & Invoice</span>
             <span className="sm:hidden font-bold">Refresh</span>
           </button>
+          {(role === 'Teknisi' || role === 'Helper') && (
+            <button type="button" onClick={() => setActiveTab('internal_chat')} className="relative flex items-center gap-1.5 rounded-xl border border-cyan-400/50 bg-cyan-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-cyan-600">
+              <MessageCircle className="h-4 w-4"/><span>Chat</span>
+              {internalUnreadCount > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-rose-600 px-1.5 py-0.5 text-center text-[10px] font-black text-white">{internalUnreadCount}</span>}
+            </button>
+          )}
 
           {/* Realtime Persistence Status Badge */}
           <div 
@@ -17263,6 +17467,7 @@ export default function App() {
                 { id: 'history', label: 'Riwayat Servis & Rating', icon: CheckCircle2, roles: ['Manager', 'Admin'] },
                 { id: 'reminders', label: 'Pengingat Cuci (3 Bln)', icon: Clock, roles: ['Manager', 'Admin'] },
                 { id: 'warranty', label: 'Manajemen Garansi', icon: Shield, roles: ['Manager', 'Admin'] },
+                { id: 'internal_chat', label: 'Chat Internal', icon: MessageCircle, roles: ['Manager', 'Admin'] },
                 { id: 'finance_heading', label: 'KEUANGAN', icon: DollarSign, roles: ['Manager', 'Admin'], section: true },
                 { id: 'invoices', label: 'Invoice Fisik (A5) & Pembayaran', icon: DollarSign, roles: ['Manager', 'Admin'] },
                 { id: 'financial_report', label: 'Laporan Keuangan', icon: BarChart3, roles: ['Manager', 'Admin'], subMenu: true },
@@ -17281,7 +17486,9 @@ export default function App() {
                 .map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
-                  const unreadCount = item.id === 'workorders' ? workOrders.filter(w => w.onSiteRequestNotes && !w.onSiteRequestRead).length : 0;
+                  const unreadCount = item.id === 'workorders'
+                    ? workOrders.filter(w => w.onSiteRequestNotes && !w.onSiteRequestRead).length
+                    : item.id === 'internal_chat' ? internalUnreadCount : 0;
                   if (item.section) return <div key={item.id} className="px-3.5 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-500">{item.label}</div>;
 
                   return (
@@ -17313,6 +17520,7 @@ export default function App() {
 
         <main className="flex-1 p-4 lg:p-8 overflow-y-auto bg-slate-50">
           {activeTab === 'dashboard' && <DashboardView {...{ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo }} />}
+          {activeTab === 'internal_chat' && <InternalChatView {...{ currentUser, technicians, messages: internalMessages, isCloudLoaded, showToast }} />}
           {activeTab === 'customers' && <CustomersView {...{ customers, units, setCustomers, setUnits, workOrders, showToast }} />}
           {activeTab === 'services' && <ServicesView {...{ serviceTypes, setServiceTypes, showToast, formatIDR }} />}
           {activeTab === 'reminders' && <RemindersView {...{ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }} />}
