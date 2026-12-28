@@ -4419,10 +4419,82 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
 // ==========================================
 // 7. SCHEDULE VIEW
 // ==========================================
-function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
+function ScheduleView({ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder, onCreateCustomerAndWorkOrder, isCloudLoaded, showToast }: any) {
   const currentToday = todayStr || '2026-10-25';
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedTechId, setSelectedTechId] = useState('all');
+  const [showQuickChoice, setShowQuickChoice] = useState(false);
+  const [quickCreateSlot, setQuickCreateSlot] = useState<any>(null);
+  const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
+  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' });
+  const [newCustomerUnits, setNewCustomerUnits] = useState<any[]>([{ brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: 'Ruang Tamu' }]);
+  const [isSavingCustomer, setIsSavingCustomer] = useState(false);
+  const openQuickCreate = (slot: any = null) => {
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    setQuickCreateSlot(slot);
+    setShowQuickChoice(true);
+  };
+  const openExistingCustomerWorkOrder = () => {
+    onCreateWorkOrder(quickCreateSlot || {});
+    setShowQuickChoice(false);
+    setQuickCreateSlot(null);
+  };
+  const openNewCustomerForm = () => {
+    setShowQuickChoice(false);
+    setShowNewCustomerForm(true);
+  };
+  const saveNewCustomerForWorkOrder = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!isCloudLoaded) { showToast('Data cloud belum selesai dimuat.', 'error'); return; }
+    if (!newCustomer.name.trim() || !newCustomer.phone.trim() || !newCustomer.address.trim() || !newCustomerUnits.length) {
+      showToast('Nama, nomor WA/HP, alamat, dan minimal satu unit wajib diisi.', 'error');
+      return;
+    }
+    const customer = {
+      id: generateNextSequentialId(customers, 'CUST', 3),
+      name: newCustomer.name.trim(),
+      phone: newCustomer.phone.trim(),
+      whatsapp: newCustomer.phone.trim(),
+      address: newCustomer.address.trim(),
+      district: '',
+      city: 'Jakarta Selatan',
+      mapLink: '',
+      notes: '',
+      createdAt: currentToday
+    };
+    const usedUnits = [...units];
+    const addedUnits = newCustomerUnits.map((unit: any) => {
+      const newUnit = {
+        id: generateNextSequentialId(usedUnits, 'UNIT', 3),
+        customerId: customer.id,
+        brand: unit.brand.trim(),
+        model: unit.brand.trim(),
+        type: unit.type,
+        pk: unit.pk,
+        serialNo: '',
+        location: unit.location.trim(),
+        installDate: currentToday,
+        warrantyStatus: 'Aktif',
+        warrantyExpiry: '',
+        notes: ''
+      };
+      usedUnits.push(newUnit);
+      return newUnit;
+    });
+    setIsSavingCustomer(true);
+    try {
+      await onCreateCustomerAndWorkOrder(customer, addedUnits, quickCreateSlot || {});
+      setQuickCreateSlot(null);
+      setShowNewCustomerForm(false);
+      setNewCustomer({ name: '', phone: '', address: '' });
+      setNewCustomerUnits([{ brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: 'Ruang Tamu' }]);
+    } catch (error) {
+      console.error('Gagal menyimpan customer/unit dari kalender:', error);
+      showToast(error instanceof Error ? error.message : 'Customer dan unit gagal disimpan.', 'error');
+    } finally {
+      setIsSavingCustomer(false);
+    }
+  };
   const baseDate = new Date(`${currentToday}T12:00:00`);
   const dayOfWeek = baseDate.getDay();
   const monday = new Date(baseDate);
@@ -4490,6 +4562,7 @@ function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
             <option value="all">Semua Teknisi</option>
             {eligibleTechnicians.map((tech: any) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
           </select>
+          <button type="button" onClick={() => openQuickCreate()} className="rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-cyan-700">+ Tambah WO Baru</button>
         </div>
       </div>
 
@@ -4524,10 +4597,10 @@ function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
                         <p className="truncate text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
                       </div>;
                     })}
-                    {available.length > 0 && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2">
-                      <p className="font-bold text-emerald-800">Tersedia</p>
-                      <p className="mt-0.5 text-[10px] leading-relaxed text-emerald-800">{available.map((tech: any) => tech.name).join(', ')}</p>
-                    </div>}
+                    {available.length > 0 && <button type="button" onClick={() => openQuickCreate({ scheduleDate: day.dateKey, startTime: slot === 'Tanpa jam' ? '09:00' : slot })} className="w-full cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left transition hover:border-emerald-400 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                      <span className="block font-bold text-emerald-800">Tersedia · + Buat WO</span>
+                      <span className="mt-0.5 block text-[10px] leading-relaxed text-emerald-800">{available.map((tech: any) => tech.name).join(', ')}</span>
+                    </button>}
                     {!cellOrders.length && !available.length && <span className="text-[10px] text-slate-400">Tidak ada teknisi tersedia</span>}
                   </div>
                 </td>;
@@ -4536,6 +4609,35 @@ function ScheduleView({ workOrders, technicians, customers, todayStr }: any) {
           </tbody>
         </table>
       </div>
+      {showQuickChoice && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
+        <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="mb-5 flex items-start justify-between"><div><h3 className="text-xl font-black text-slate-900">Buat Work Order</h3><p className="mt-1 text-xs text-slate-500">{quickCreateSlot?.scheduleDate ? `Jadwal: ${quickCreateSlot.scheduleDate} pukul ${quickCreateSlot.startTime}` : 'Pilih cara menambahkan pelanggan.'}</p></div><button type="button" onClick={() => setShowQuickChoice(false)} className="text-slate-400 hover:text-slate-700"><XCircle/></button></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={openExistingCustomerWorkOrder} className="flex min-h-36 flex-col items-center justify-center rounded-2xl border-2 border-cyan-200 bg-cyan-50 p-5 text-center transition hover:border-cyan-500 hover:bg-cyan-100"><Users className="mb-3 h-8 w-8 text-cyan-700"/><span className="text-base font-black text-cyan-900">Customer yang Sudah Ada</span><span className="mt-1 text-xs text-cyan-800">Pilih customer di form WO</span></button>
+            <button type="button" onClick={openNewCustomerForm} className="flex min-h-36 flex-col items-center justify-center rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 text-center transition hover:border-emerald-500 hover:bg-emerald-100"><UserPlus className="mb-3 h-8 w-8 text-emerald-700"/><span className="text-base font-black text-emerald-900">Customer Baru</span><span className="mt-1 text-xs text-emerald-800">Tambah customer dan unit AC</span></button>
+          </div>
+        </div>
+      </div>}
+      {showNewCustomerForm && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
+        <form onSubmit={saveNewCustomerForWorkOrder} className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="flex items-start justify-between"><div><h3 className="text-xl font-black text-slate-900">Tambah Pelanggan & Unit Baru</h3><p className="mt-1 text-xs text-slate-500">Setelah disimpan, form Buat WO akan terbuka otomatis.</p></div><button type="button" onClick={() => setShowNewCustomerForm(false)} className="text-slate-400 hover:text-slate-700"><XCircle/></button></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-bold text-slate-700">Nama Pelanggan *<input required value={newCustomer.name} onChange={event => setNewCustomer({ ...newCustomer, name: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            <label className="text-xs font-bold text-slate-700">No. WA/HP *<input required value={newCustomer.phone} onChange={event => setNewCustomer({ ...newCustomer, phone: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+            <label className="text-xs font-bold text-slate-700 sm:col-span-2">Alamat *<textarea required rows={2} value={newCustomer.address} onChange={event => setNewCustomer({ ...newCustomer, address: event.target.value })} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5"/></label>
+          </div>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between"><h4 className="font-bold text-slate-900">Unit AC</h4><button type="button" onClick={() => setNewCustomerUnits([...newCustomerUnits, { brand: 'Daikin', pk: '1 PK', type: 'Split Wall', location: '' }])} className="rounded-lg bg-cyan-50 px-3 py-2 text-xs font-bold text-cyan-800"><Plus className="mr-1 inline h-3.5 w-3.5"/>Tambah Unit</button></div>
+            {newCustomerUnits.map((unit: any, index: number) => <div key={index} className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+              <label className="text-xs font-bold">Merk *<select required value={unit.brand} onChange={event => setNewCustomerUnits(newCustomerUnits.map((item, rowIndex) => rowIndex === index ? { ...item, brand: event.target.value } : item))} className="mt-1 w-full rounded-lg border bg-white p-2"><option value="">Pilih Merk</option>{AC_BRANDS.map(brand => <option key={brand}>{brand}</option>)}</select></label>
+              <label className="text-xs font-bold">PK<select value={unit.pk} onChange={event => setNewCustomerUnits(newCustomerUnits.map((item, rowIndex) => rowIndex === index ? { ...item, pk: event.target.value } : item))} className="mt-1 w-full rounded-lg border bg-white p-2">{['0.5 PK', '0.75 PK', '1 PK', '1.5 PK', '2 PK', '2.5 PK', '3 PK'].map(pk => <option key={pk}>{pk}</option>)}</select></label>
+              <label className="text-xs font-bold">Tipe<select value={unit.type} onChange={event => setNewCustomerUnits(newCustomerUnits.map((item, rowIndex) => rowIndex === index ? { ...item, type: event.target.value } : item))} className="mt-1 w-full rounded-lg border bg-white p-2">{['Split Wall', 'Cassette', 'Central', 'Portable', 'Floor Standing', 'Duct'].map(type => <option key={type}>{type}</option>)}</select></label>
+              <div className="flex items-end gap-2"><label className="flex-1 text-xs font-bold">Ruangan *<input required value={unit.location} onChange={event => setNewCustomerUnits(newCustomerUnits.map((item, rowIndex) => rowIndex === index ? { ...item, location: event.target.value } : item))} placeholder="Contoh: Kamar utama" className="mt-1 w-full rounded-lg border bg-white p-2"/></label>{newCustomerUnits.length > 1 && <button type="button" onClick={() => setNewCustomerUnits(newCustomerUnits.filter((_, rowIndex) => rowIndex !== index))} className="rounded-lg bg-rose-50 p-2 text-rose-600" aria-label="Hapus unit"><Trash2 className="h-4 w-4"/></button>}</div>
+            </div>)}
+          </section>
+          <div className="flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setShowNewCustomerForm(false)} className="rounded-xl border px-4 py-2 text-xs font-bold">Batal</button><button type="submit" disabled={isSavingCustomer || !isCloudLoaded} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white disabled:opacity-50">{isSavingCustomer ? 'Menyimpan...' : 'Simpan & Buat WO'}</button></div>
+        </form>
+      </div>}
     </div>
   );
 }
@@ -4792,7 +4894,9 @@ function WorkOrdersView({
   companySettings = {},
   handleRefreshData = null,
   isRefreshing = false,
-  saveWorkOrdersToCloud
+  saveWorkOrdersToCloud,
+  pendingScheduleCreate,
+  onScheduleCreateHandled
 }: any) {
   const currentToday = todayStr || '2026-10-25';
   const [showModal, setShowModal] = useState(false);
@@ -5112,11 +5216,17 @@ function WorkOrdersView({
     handleCustomDiscountAmountChange(val);
   };
 
-  const handleOpenAdd = () => {
+  const handleOpenAdd = (options: any = {}) => {
     setEditWoItem(null);
     const initialService = serviceTypes[0] || { name: 'Cuci AC', defaultFee: 150000, warrantyDays: 30 };
-    const defaultCustId = customers[0]?.id || '';
+    const defaultCustId = options.customerId || customers[0]?.id || '';
     const custUnits = units.filter((u: any) => u.customerId === defaultCustId);
+    const defaultUnit = custUnits.find((unit: any) => unit.id === options.unitId) || custUnits[0];
+    const startTime = options.startTime || '09:00';
+    const [startHour, startMinute] = startTime.split(':').map(Number);
+    const endTimeDate = new Date(2000, 0, 1, startHour || 0, startMinute || 0);
+    endTimeDate.setHours(endTimeDate.getHours() + 2);
+    const endTime = `${String(endTimeDate.getHours()).padStart(2, '0')}:${String(endTimeDate.getMinutes()).padStart(2, '0')}`;
     const installSrv = serviceTypes.find((s: any) => s.category === 'Instalasi' || s.name.toLowerCase().includes('instalasi')) || { name: 'Instalasi AC Baru', defaultFee: 350000, warrantyDays: 90 };
 
     if (custUnits.length === 0) {
@@ -5171,16 +5281,16 @@ function WorkOrdersView({
         warrantyDays: getServiceWarrantyDays(installSrv),
         technicianId: technicians.find((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair')?.id || technicians[0]?.id || '',
         helperId: '',
-        scheduleDate: currentToday,
-        startTime: '09:00',
-        endTime: '11:00',
+        scheduleDate: options.scheduleDate || currentToday,
+        startTime,
+        endTime,
         adminNotes: ''
       });
     } else {
       setIsBuyingNewUnit(false);
       setSelectedInventoryUnitId('');
       const initialSelectedUnits = [{
-        unitId: custUnits[0].id,
+        unitId: defaultUnit.id,
         serviceNames: [initialService.name],
         serviceFee: initialService.defaultFee,
         notes: ''
@@ -5189,7 +5299,7 @@ function WorkOrdersView({
 
       setForm({
         customerId: defaultCustId,
-        unitId: custUnits[0]?.id || '',
+        unitId: defaultUnit?.id || '',
         selectedUnits: initialSelectedUnits,
         jobTypes: [initialService.name],
         complaint: '',
@@ -5209,9 +5319,9 @@ function WorkOrdersView({
         warrantyDays: getServiceWarrantyDays(initialService),
         technicianId: technicians.find((t: any) => t.roleType?.includes('Teknisi') || t.specialty === 'cuci' || t.specialty === 'repair')?.id || technicians[0]?.id || '',
         helperId: '',
-        scheduleDate: currentToday,
-        startTime: '09:00',
-        endTime: '11:00',
+        scheduleDate: options.scheduleDate || currentToday,
+        startTime,
+        endTime,
         adminNotes: ''
       });
     }
@@ -5220,6 +5330,12 @@ function WorkOrdersView({
     setShowNewUnitForm(false);
     setShowModal(true);
   };
+
+  useEffect(() => {
+    if (!pendingScheduleCreate) return;
+    handleOpenAdd(pendingScheduleCreate);
+    onScheduleCreateHandled?.(pendingScheduleCreate.id);
+  }, [pendingScheduleCreate?.id]);
 
   const handleOpenEdit = (wo: any) => {
     setEditWoItem(wo);
@@ -16166,6 +16282,7 @@ export default function App() {
   const initialAuth = currentUser ? getNormalizedRoleFromUser(currentUser) : null;
   const [role, setRole] = useState(initialAuth?.role || 'Manager');
   const [activeTab, setActiveTab] = useState(initialAuth?.defaultTab || 'dashboard');
+  const [pendingScheduleCreate, setPendingScheduleCreate] = useState<any>(null);
   const [selectedTechMobile, setSelectedTechMobile] = useState(initialAuth?.techId || 'TECH-01');
   const [selectedHelperMobile, setSelectedHelperMobile] = useState(initialAuth?.helperId || 'HELP-01');
   const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
@@ -16772,6 +16889,43 @@ export default function App() {
     return null;
   };
 
+  const handleScheduleCreateWorkOrder = (options: any = {}) => {
+    setPendingScheduleCreate({ ...options, id: Date.now() });
+    setActiveTab('workorders');
+  };
+
+  const handleScheduleCreateCustomerAndWorkOrder = async (customer: any, newUnits: any[], options: any = {}) => {
+    if (!isCloudLoaded) throw new Error('Data cloud belum selesai dimuat. Coba lagi setelah koneksi pulih.');
+    const latestCustomers = latestDataRef.current.customers || customers;
+    const latestUnits = latestDataRef.current.units || units;
+    const updatedCustomers = [customer, ...latestCustomers];
+    const updatedUnits = [...latestUnits, ...newUnits];
+    try {
+      await Promise.all([
+        saveFirebaseCollection('coolpro_customers', updatedCustomers),
+        saveFirebaseCollection('coolpro_units', updatedUnits)
+      ]);
+      lastSyncedDataRef.current.coolpro_customers = JSON.stringify(updatedCustomers);
+      lastSyncedDataRef.current.coolpro_units = JSON.stringify(updatedUnits);
+      latestDataRef.current.customers = updatedCustomers;
+      latestDataRef.current.units = updatedUnits;
+      setCustomers(updatedCustomers);
+      setUnits(updatedUnits);
+      setLastSavedTime(`${new Date().toLocaleTimeString('id-ID', { hour12: false })} WIB`);
+      setPendingScheduleCreate({ ...options, customerId: customer.id, unitId: newUnits[0]?.id || '', id: Date.now() });
+      setActiveTab('workorders');
+      showToast(`Pelanggan "${customer.name}" dan ${newUnits.length} unit tersimpan. Membuka form WO.`);
+    } catch (error) {
+      console.error('Gagal menyimpan customer/unit dari kalender ke Firestore:', error);
+      const message = error instanceof Error ? error.message : String(error);
+      setCloudErrors(current => ({ ...current, scheduleCustomer: message }));
+      throw new Error(`Customer/unit gagal disimpan ke Firestore: ${message}`);
+    }
+  };
+  const handleScheduleCreateHandled = (requestId: number) => {
+    setPendingScheduleCreate(current => current?.id === requestId ? null : current);
+  };
+
   if (!isCloudLoaded) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 font-sans">
@@ -17122,8 +17276,8 @@ export default function App() {
           {activeTab === 'reminders' && <RemindersView {...{ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }} />}
           {activeTab === 'whatsapp_templates' && <WhatsappTemplatesView {...{ whatsappTemplates, setWhatsappTemplates, showToast }} />}
           {activeTab === 'technicians' && <TechniciansView {...{ technicians, setTechnicians, workOrders, showToast }} />}
-          {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, todayStr }} />}
-          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud }} />}
+          {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder: handleScheduleCreateWorkOrder, onCreateCustomerAndWorkOrder: handleScheduleCreateCustomerAndWorkOrder, isCloudLoaded, showToast }} />}
+          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud, pendingScheduleCreate, onScheduleCreateHandled: handleScheduleCreateHandled }} />}
           {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings }} />}
           {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }} />}
           {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
