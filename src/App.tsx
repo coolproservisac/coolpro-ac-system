@@ -9718,45 +9718,37 @@ function SpkManagerView({ workOrders, customers, units, technicians, serviceType
       return;
     }
 
-    let captureClone: HTMLDivElement | null = null;
+    const styleSnapshots: Array<{ element: HTMLElement; cssText: string; scrollTop: number }> = [];
     try {
-      // Jeda sejenak agar logo & teks ter-render sempurna
-      await new Promise(r => setTimeout(r, 150));
-
-      captureClone = (targetEl as HTMLElement).cloneNode(true) as HTMLDivElement;
-      Object.assign(captureClone.style, {
-        position: 'fixed',
-        left: '-10000px',
-        top: '0',
-        zIndex: '-1',
-        width: '210mm',
-        minWidth: '210mm',
-        maxWidth: 'none',
-        height: 'auto',
-        minHeight: '0',
-        maxHeight: 'none',
-        overflow: 'visible',
-        transform: 'none',
-        margin: '0',
-        boxSizing: 'border-box'
-      });
-      captureClone.querySelectorAll<HTMLElement>('.hidden').forEach(element => {
-        if (element.classList.contains('sm:block') || element.classList.contains('print:block')) {
-          element.style.display = 'block';
+      let ancestor = targetEl.parentElement;
+      while (ancestor && ancestor !== document.body) {
+        const computedStyle = window.getComputedStyle(ancestor);
+        const hasConstrainedOverflow = /(auto|hidden|scroll|clip)/.test(`${computedStyle.overflowX} ${computedStyle.overflowY}`);
+        const hasMaxHeight = computedStyle.maxHeight !== 'none';
+        const hasTransform = computedStyle.transform !== 'none';
+        if (hasConstrainedOverflow || hasMaxHeight || hasTransform) {
+          styleSnapshots.push({ element: ancestor, cssText: ancestor.style.cssText, scrollTop: ancestor.scrollTop });
+          ancestor.style.overflow = 'visible';
+          ancestor.style.maxHeight = 'none';
+          ancestor.style.height = 'auto';
+          ancestor.style.transform = 'none';
         }
-      });
-      document.body.appendChild(captureClone);
+        ancestor = ancestor.parentElement;
+      }
+
+      const captureElement = targetEl as HTMLElement;
+      styleSnapshots.push({ element: captureElement, cssText: captureElement.style.cssText, scrollTop: captureElement.scrollTop });
+      captureElement.style.width = '794px';
+      captureElement.style.backgroundColor = '#ffffff';
+      captureElement.style.transform = 'none';
+      captureElement.scrollTop = 0;
+
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
-      const captureWidth = captureClone.scrollWidth;
-      const captureHeight = captureClone.scrollHeight;
-      if (!captureWidth || !captureHeight) throw new Error('Ukuran dokumen SPK tidak valid untuk capture.');
-      const imgData = await toPng(captureClone, {
-        pixelRatio: 2, // Skala 2x untuk teks tajam standar cetak A4
+      const imgData = await toPng(captureElement, {
+        pixelRatio: 2,
         backgroundColor: '#ffffff',
         cacheBust: true,
-        width: captureWidth,
-        height: captureHeight,
       });
 
       const img = new Image();
@@ -9795,7 +9787,10 @@ function SpkManagerView({ workOrders, customers, units, technicians, serviceType
       showToast('Gagal render otomatis, membuka dialog cetak / simpan PDF...', 'error');
       window.print();
     } finally {
-      captureClone?.remove();
+      styleSnapshots.reverse().forEach(({ element, cssText, scrollTop }) => {
+        element.style.cssText = cssText;
+        element.scrollTop = scrollTop;
+      });
       setIsDownloadingPdf(false);
     }
   };
