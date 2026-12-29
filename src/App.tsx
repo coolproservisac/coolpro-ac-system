@@ -4586,7 +4586,7 @@ function TechniciansView({ technicians, setTechnicians, workOrders, showToast })
 // ==========================================
 // 7. SCHEDULE VIEW
 // ==========================================
-function ScheduleView({ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder, onCreateCustomerAndWorkOrder, isCloudLoaded, showToast }: any) {
+function ScheduleView({ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder, onOpenWorkOrder, onCreateCustomerAndWorkOrder, isCloudLoaded, showToast }: any) {
   const currentToday = todayStr || '2026-10-25';
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedTechId, setSelectedTechId] = useState('all');
@@ -4757,12 +4757,12 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                       const customer = customers.find((item: any) => item.id === wo.customerId);
                       const technician = technicians.find((item: any) => item.id === wo.technicianId);
                       const helper = technicians.find((item: any) => item.id === wo.helperId);
-                      return <div key={wo.id} className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+                      return <button key={wo.id} type="button" onClick={() => onOpenWorkOrder?.(wo)} className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-left shadow-sm transition hover:ring-2 hover:ring-cyan-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500">
                         <div className="flex items-start justify-between gap-1"><b className="font-mono text-cyan-800">{wo.id}</b><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
                         <p className="mt-1 truncate font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
                         <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
                         <p className="truncate text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
-                      </div>;
+                      </button>;
                     })}
                     {available.length > 0 && <button type="button" onClick={() => openQuickCreate({ scheduleDate: day.dateKey, startTime: slot === 'Tanpa jam' ? '09:00' : slot })} className="w-full cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left transition hover:border-emerald-400 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-400">
                       <span className="block font-bold text-emerald-800">Tersedia · + Buat WO</span>
@@ -5073,7 +5073,9 @@ function WorkOrdersView({
   isRefreshing = false,
   saveWorkOrdersToCloud,
   pendingScheduleCreate,
-  onScheduleCreateHandled
+  onScheduleCreateHandled,
+  pendingScheduleOpenWO,
+  onScheduleWorkOrderOpenHandled
 }: any) {
   const currentToday = todayStr || '2026-10-25';
   const [showModal, setShowModal] = useState(false);
@@ -5607,6 +5609,19 @@ function WorkOrdersView({
     setShowNewUnitForm(false);
     setShowModal(true);
   };
+
+  useEffect(() => {
+    if (!pendingScheduleOpenWO) return;
+    const wo = workOrders.find((item: any) =>
+      String(item.id) === String(pendingScheduleOpenWO.woId)
+      || String(item.woNumber || '') === String(pendingScheduleOpenWO.woId)
+    );
+    if (!wo) return;
+    setSearchTerm(String(wo.id));
+    setStatusFilter('ALL');
+    handleOpenEdit(wo);
+    onScheduleWorkOrderOpenHandled?.(pendingScheduleOpenWO.id);
+  }, [pendingScheduleOpenWO?.id, workOrders]);
 
   const handleAddPartToWo = () => {
     if (!selectedPartIdToAdd) {
@@ -16742,6 +16757,7 @@ export default function App() {
   const [role, setRole] = useState(initialAuth?.role || 'Manager');
   const [activeTab, setActiveTab] = useState(initialAuth?.defaultTab || 'dashboard');
   const [pendingScheduleCreate, setPendingScheduleCreate] = useState<any>(null);
+  const [pendingScheduleOpenWO, setPendingScheduleOpenWO] = useState<any>(null);
   const [selectedTechMobile, setSelectedTechMobile] = useState(initialAuth?.techId || 'TECH-01');
   const [selectedHelperMobile, setSelectedHelperMobile] = useState(initialAuth?.helperId || 'HELP-01');
   const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
@@ -17554,6 +17570,11 @@ export default function App() {
     setActiveTab('workorders');
   };
 
+  const handleScheduleOpenWorkOrder = (wo: any) => {
+    setPendingScheduleOpenWO({ woId: wo.id, id: Date.now() });
+    setActiveTab('workorders');
+  };
+
   const handleScheduleCreateCustomerAndWorkOrder = async (customer: any, newUnits: any[], options: any = {}) => {
     if (!isCloudLoaded) throw new Error('Data cloud belum selesai dimuat. Coba lagi setelah koneksi pulih.');
     const latestCustomers = latestDataRef.current.customers || customers;
@@ -17584,6 +17605,9 @@ export default function App() {
   };
   const handleScheduleCreateHandled = (requestId: number) => {
     setPendingScheduleCreate(current => current?.id === requestId ? null : current);
+  };
+  const handleScheduleWorkOrderOpenHandled = (requestId: number) => {
+    setPendingScheduleOpenWO(current => current?.id === requestId ? null : current);
   };
 
   if (!isCloudLoaded) {
@@ -17962,8 +17986,8 @@ export default function App() {
           {activeTab === 'reminders' && <RemindersView {...{ units, customers, workOrders, whatsappTemplates, showToast, todayStr, systemDateInfo, setActiveTab }} />}
           {activeTab === 'whatsapp_templates' && <WhatsappTemplatesView {...{ whatsappTemplates, setWhatsappTemplates, showToast }} />}
           {activeTab === 'technicians' && <TechniciansView {...{ technicians, setTechnicians, workOrders, showToast }} />}
-          {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder: handleScheduleCreateWorkOrder, onCreateCustomerAndWorkOrder: handleScheduleCreateCustomerAndWorkOrder, isCloudLoaded, showToast }} />}
-          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud, pendingScheduleCreate, onScheduleCreateHandled: handleScheduleCreateHandled }} />}
+          {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder: handleScheduleCreateWorkOrder, onOpenWorkOrder: handleScheduleOpenWorkOrder, onCreateCustomerAndWorkOrder: handleScheduleCreateCustomerAndWorkOrder, isCloudLoaded, showToast }} />}
+          {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud, pendingScheduleCreate, onScheduleCreateHandled: handleScheduleCreateHandled, pendingScheduleOpenWO, onScheduleWorkOrderOpenHandled: handleScheduleWorkOrderOpenHandled }} />}
           {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings, serviceTypes }} />}
           {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, serviceTypes, companySettings, showToast, formatIDR }} />}
           {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
