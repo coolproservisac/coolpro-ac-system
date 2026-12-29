@@ -6581,6 +6581,7 @@ function WorkOrdersView({
         formatIDR={formatIDR}
         units={units}
         customers={customers}
+        serviceTypes={serviceTypes}
       />,
       {
         title: `SPK-${wo.id}-${woCust?.name || 'Customer'}`,
@@ -7992,6 +7993,7 @@ function WorkOrdersView({
                 formatIDR={formatIDR}
                 units={units}
                 customers={customers}
+                serviceTypes={serviceTypes}
                 id={`quick-spk-sheet-${quickSpkWo.id}`}
               />
             </div>
@@ -8068,7 +8070,8 @@ function ServiceHistoryView({
   invoices = [],
   setInvoices = null,
   whatsappTemplates = [],
-  companySettings = {}
+  companySettings = {},
+  serviceTypes = []
 }: any) {
   const [selectedWo, setSelectedWo] = useState<any>(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
@@ -8402,6 +8405,7 @@ function ServiceHistoryView({
                           formatIDR={formatIDR}
                           units={units}
                           customers={customers}
+                          serviceTypes={serviceTypes}
                         />,
                         {
                           title: `SPK-${selectedWo.id}-${woCust?.name || 'Customer'}`,
@@ -8919,6 +8923,7 @@ function ServiceHistoryView({
                 formatIDR={formatIDR}
                 units={units}
                 customers={customers}
+                serviceTypes={serviceTypes}
                 id={`history-spk-sheet-${historyPrintSpkWo.id}`}
               />
             </div>
@@ -9254,7 +9259,7 @@ function PrinterGuideModal({ isOpen, onClose, docType = 'SPK' }: { isOpen: boole
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
               <span className="font-bold text-slate-900 block text-[11px]">Format SPK Fisik</span>
-              <span className="text-[10px] text-slate-500 block">Kertas A4 Potret (210×297mm). Lembar tanda tangan persetujuan garansi 14 hari & teknisi.</span>
+              <span className="text-[10px] text-slate-500 block">Kertas A4 Potret (210×297mm). Lembar tanda tangan persetujuan garansi sesuai Work Order & teknisi.</span>
             </div>
             <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
               <span className="font-bold text-slate-900 block text-[11px]">Format Invoice Fisik</span>
@@ -9277,6 +9282,40 @@ function PrinterGuideModal({ isOpen, onClose, docType = 'SPK' }: { isOpen: boole
   );
 }
 
+const getSpkWarrantyLabel = (workOrder: any, serviceTypes: any[] = []) => {
+  const rawWarranty = workOrder?.warranty ?? workOrder?.warrantyLabel;
+  const rawWarrantyText = typeof rawWarranty === 'string' ? rawWarranty.trim().toLowerCase() : '';
+  const explicitlyNoWarranty = ['tanpa', 'tidak ada', 'tidak termasuk', 'no warranty', 'non-garansi'].some(term => rawWarrantyText.includes(term));
+  const hasSavedDays = workOrder?.warrantyDays !== undefined && workOrder?.warrantyDays !== null && workOrder?.warrantyDays !== '';
+  let warrantyDays = hasSavedDays && Number.isFinite(Number(workOrder.warrantyDays))
+    ? Math.max(0, Number(workOrder.warrantyDays))
+    : null;
+
+  if (warrantyDays === null && rawWarranty !== undefined && rawWarranty !== null && !explicitlyNoWarranty) {
+    const warrantyMatch = String(rawWarranty).match(/\d+/);
+    if (warrantyMatch) warrantyDays = Number(warrantyMatch[0]);
+  }
+  if (explicitlyNoWarranty || warrantyDays === 0) return 'Tidak termasuk garansi / sesuai ketentuan layanan';
+
+  if (warrantyDays === null && workOrder?.warrantyExpiry && workOrder?.scheduleDate) {
+    const start = new Date(`${workOrder.scheduleDate}T00:00:00`);
+    const expiry = new Date(`${workOrder.warrantyExpiry}T00:00:00`);
+    if (!Number.isNaN(start.getTime()) && !Number.isNaN(expiry.getTime())) {
+      warrantyDays = Math.max(0, Math.ceil((expiry.getTime() - start.getTime()) / 86400000));
+    }
+  }
+  if (warrantyDays === null) {
+    const serviceNames = Array.isArray(workOrder?.jobTypes) ? workOrder.jobTypes : [workOrder?.jobType].filter(Boolean);
+    const defaults = serviceNames
+      .map((name: string) => serviceTypes.find((service: any) => service.name === name)?.warrantyDays)
+      .filter((days: any) => days !== undefined && days !== null && Number.isFinite(Number(days)))
+      .map(Number);
+    warrantyDays = defaults.length ? Math.max(...defaults) : 14;
+  }
+  if (warrantyDays <= 0) return 'Tidak termasuk garansi / sesuai ketentuan layanan';
+  return `Sudah termasuk Garansi Layanan ${warrantyDays} Hari${workOrder?.warrantyExpiry ? ` (s/d ${workOrder.warrantyExpiry})` : ''}`;
+};
+
 const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
   selectedWo: any;
   cust: any;
@@ -9288,7 +9327,8 @@ const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
   id?: string;
   units?: any[];
   customers?: any[];
-}>(({ selectedWo, cust, unit, tech, helper, companySettings, formatIDR, id, units, customers }, ref) => {
+  serviceTypes?: any[];
+}>(({ selectedWo, cust, unit, tech, helper, companySettings, formatIDR, id, units, customers, serviceTypes }, ref) => {
   if (!selectedWo) return null;
 
   const effectiveCust = cust || (customers?.find((c: any) => c.id === selectedWo?.customerId));
@@ -9298,6 +9338,7 @@ const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
     || null;
 
   const jobTypesStr = selectedWo.jobTypes ? selectedWo.jobTypes.join(', ') : (selectedWo.jobType || '-');
+  const warrantyLabel = getSpkWarrantyLabel(selectedWo, serviceTypes);
 
   return (
     <div
@@ -9486,6 +9527,10 @@ const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
             <p className="text-slate-700">Helper / Asisten: {helper ? `${helper.name} (${helper.phone || '-'})` : 'Tanpa Helper (Teknisi Mandiri)'}</p>
           </div>
         </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-1 border-t border-slate-200 pt-1.5 text-[10px]">
+          <span className="font-semibold uppercase text-slate-500">Garansi Layanan</span>
+          <span className="font-bold text-slate-900">{warrantyLabel}</span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200">
           <div>
             <span className="text-slate-500 block text-[10px] uppercase font-semibold">Keluhan Awal Customer:</span>
@@ -9561,7 +9606,7 @@ const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
           </p>
           <p className="flex items-start font-bold text-slate-900">
             <span className="mr-1.5 font-bold">•</span>
-            <span>Sudah termasuk Garansi layanan 14 (Empat Belas) Hari</span>
+            <span>{warrantyLabel}</span>
           </p>
         </div>
       </div>
@@ -9608,14 +9653,14 @@ const SpkDocumentA4 = React.forwardRef<HTMLDivElement, {
         </div>
 
         <div className="mt-3 pt-2 border-t border-slate-300 text-center text-[9px] text-slate-500">
-          * Dokumen SPK Fisik Resmi Coolpro AC Jakarta | Lembar 1: Customer (Wajib disimpan untuk klaim garansi 14 hari) | Lembar 2: Arsip Kantor
+          * Dokumen SPK Fisik Resmi Coolpro AC Jakarta | Lembar 1: Customer (Wajib disimpan selama masa garansi) | Lembar 2: Arsip Kantor
         </div>
       </div>
     </div>
   );
 });
 
-function SpkManagerView({ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }: any) {
+function SpkManagerView({ workOrders, customers, units, technicians, serviceTypes, companySettings, showToast, formatIDR }: any) {
   const [selectedWoId, setSelectedWoId] = useState(workOrders[0]?.id || '');
   const [showSpkModal, setShowSpkModal] = useState(false);
   const [showPrinterGuide, setShowPrinterGuide] = useState(false);
@@ -9673,14 +9718,45 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
       return;
     }
 
+    let captureClone: HTMLDivElement | null = null;
     try {
       // Jeda sejenak agar logo & teks ter-render sempurna
       await new Promise(r => setTimeout(r, 150));
 
-      const imgData = await toPng(targetEl as HTMLElement, {
+      captureClone = (targetEl as HTMLElement).cloneNode(true) as HTMLDivElement;
+      Object.assign(captureClone.style, {
+        position: 'fixed',
+        left: '-10000px',
+        top: '0',
+        zIndex: '-1',
+        width: '210mm',
+        minWidth: '210mm',
+        maxWidth: 'none',
+        height: 'auto',
+        minHeight: '0',
+        maxHeight: 'none',
+        overflow: 'visible',
+        transform: 'none',
+        margin: '0',
+        boxSizing: 'border-box'
+      });
+      captureClone.querySelectorAll<HTMLElement>('.hidden').forEach(element => {
+        if (element.classList.contains('sm:block') || element.classList.contains('print:block')) {
+          element.style.display = 'block';
+        }
+      });
+      document.body.appendChild(captureClone);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+      const captureWidth = captureClone.scrollWidth;
+      const captureHeight = captureClone.scrollHeight;
+      if (!captureWidth || !captureHeight) throw new Error('Ukuran dokumen SPK tidak valid untuk capture.');
+      const imgData = await toPng(captureClone, {
         pixelRatio: 2, // Skala 2x untuk teks tajam standar cetak A4
         backgroundColor: '#ffffff',
         cacheBust: true,
+        width: captureWidth,
+        height: captureHeight,
       });
 
       const img = new Image();
@@ -9699,28 +9775,15 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
       const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
       const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
 
-      const imgWidth = pdfWidth;
-      const imgHeight = (img.naturalHeight * pdfWidth) / img.naturalWidth;
-
-      if (imgHeight <= pdfHeight) {
-        // Tepat dalam 1 halaman A4
-        const topMargin = Math.max(0, (pdfHeight - imgHeight) / 2);
-        pdf.addImage(imgData, 'PNG', 0, topMargin > 15 ? 10 : topMargin, imgWidth, imgHeight, undefined, 'FAST');
-      } else {
-        // Handle multi-halaman jika isi melebihi satu lembar
-        let heightLeft = imgHeight;
-        let position = 0;
-
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
-        heightLeft -= pdfHeight;
-
-        while (heightLeft > 0) {
-          position = heightLeft - imgHeight;
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
-          heightLeft -= pdfHeight;
-        }
-      }
+      const pageMargin = 5;
+      const availableWidth = pdfWidth - pageMargin * 2;
+      const availableHeight = pdfHeight - pageMargin * 2;
+      const naturalWidth = availableWidth;
+      const naturalHeight = (img.naturalHeight * naturalWidth) / img.naturalWidth;
+      const scale = Math.min(1, availableHeight / naturalHeight);
+      const imgWidth = naturalWidth * scale;
+      const imgHeight = naturalHeight * scale;
+      pdf.addImage(imgData, 'PNG', (pdfWidth - imgWidth) / 2, (pdfHeight - imgHeight) / 2, imgWidth, imgHeight, undefined, 'FAST');
 
       const safeCustName = (cust?.name || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
       const filename = `SPK-${selectedWo.id}-${safeCustName}.pdf`;
@@ -9732,6 +9795,7 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
       showToast('Gagal render otomatis, membuka dialog cetak / simpan PDF...', 'error');
       window.print();
     } finally {
+      captureClone?.remove();
       setIsDownloadingPdf(false);
     }
   };
@@ -9746,7 +9810,7 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="text-xl font-bold text-slate-900">Surat Perintah Kerja (SPK) Fisik - Format Kertas A4</h2>
-          <p className="text-xs text-slate-500">Dokumen SPK cetak standar A4 dilengkapi Ketentuan Pekerjaan, Garansi 14 Hari, dan Persetujuan Customer.</p>
+          <p className="text-xs text-slate-500">Dokumen SPK cetak standar A4 menampilkan ketentuan pekerjaan dan garansi sesuai Work Order.</p>
         </div>
         <div className="flex items-center space-x-2">
           <span className="text-[11px] font-bold bg-cyan-100 text-cyan-800 px-3 py-1.5 rounded-xl border border-cyan-200">
@@ -9867,6 +9931,7 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
               formatIDR={formatIDR}
               units={units}
               customers={customers}
+              serviceTypes={serviceTypes}
               id={`spk-paper-${selectedWo?.id}`}
             />
           </div>
@@ -9885,6 +9950,7 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
           formatIDR={formatIDR}
           units={units}
           customers={customers}
+          serviceTypes={serviceTypes}
         />
       </div>
 
@@ -9918,6 +9984,7 @@ function SpkManagerView({ workOrders, customers, units, technicians, companySett
                 formatIDR={formatIDR}
                 units={units}
                 customers={customers}
+                serviceTypes={serviceTypes}
                 id="modal-spk-sheet"
               />
             </div>
@@ -17902,8 +17969,8 @@ export default function App() {
           {activeTab === 'technicians' && <TechniciansView {...{ technicians, setTechnicians, workOrders, showToast }} />}
           {activeTab === 'schedule' && <ScheduleView {...{ workOrders, technicians, customers, units, todayStr, onCreateWorkOrder: handleScheduleCreateWorkOrder, onCreateCustomerAndWorkOrder: handleScheduleCreateCustomerAndWorkOrder, isCloudLoaded, showToast }} />}
           {activeTab === 'workorders' && <WorkOrdersView {...{ workOrders, setWorkOrders, customers, units, setUnits, technicians, serviceTypes, whatsappTemplates, inventory, setInventory, checkScheduleConflict, showToast, formatIDR, role, invoices, setInvoices, todayStr, systemDateInfo, discounts, companySettings, handleRefreshData, isRefreshing, saveWorkOrdersToCloud, pendingScheduleCreate, onScheduleCreateHandled: handleScheduleCreateHandled }} />}
-          {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings }} />}
-          {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, companySettings, showToast, formatIDR }} />}
+          {activeTab === 'history' && <ServiceHistoryView {...{ workOrders, setWorkOrders, customers, units, technicians, formatIDR, showToast, role, invoices, setInvoices, whatsappTemplates, companySettings, serviceTypes }} />}
+          {activeTab === 'spk' && <SpkManagerView {...{ workOrders, customers, units, technicians, serviceTypes, companySettings, showToast, formatIDR }} />}
           {activeTab === 'warranty' && <WarrantyView {...{ workOrders, setWorkOrders, customers, units, showToast }} />}
           {activeTab === 'inventory' && <InventoryView {...{ inventory, setInventory, showToast, formatIDR }} />}
           {activeTab === 'discounts' && <DiscountsView {...{ discounts, setDiscounts, showToast, formatIDR }} />}
