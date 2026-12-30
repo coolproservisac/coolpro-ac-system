@@ -13634,6 +13634,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
   const userRole = getNormalizedRoleFromUser(currentUser).role;
   const isFieldUser = userRole === 'Teknisi' || userRole === 'Helper';
+  const isHelper = userRole === 'Helper';
   const canMonitorTechnicians = userRole === 'Manager' || userRole === 'Admin';
   const activeTechId = isFieldUser ? currentUser?.id : selectedTechMobile;
   const activeTech = technicians.find((t: any) => t.id === activeTechId) || (isFieldUser ? null : technicians[0]);
@@ -13769,10 +13770,12 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
         <FileText className="w-3.5 h-3.5" />
         <span>Lihat SPK</span>
       </button>
-      <button type="button" onClick={() => handleSendSpkWhatsApp(wo)} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm">
-        <MessageSquare className="w-3.5 h-3.5" />
-        <span>Kirim SPK via WA</span>
-      </button>
+      {!isHelper && (
+        <button type="button" onClick={() => handleSendSpkWhatsApp(wo)} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm">
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>Kirim SPK via WA</span>
+        </button>
+      )}
     </div>
   );
 
@@ -14839,10 +14842,12 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                             <span>{cust?.address}, {cust?.district}</span>
                           </p>
                           <div className="pt-2 flex flex-wrap gap-2">
-                            <a href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC%20siap%20menuju%20lokasi.`} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm">
-                              <Phone className="w-3.5 h-3.5"/>
-                              <span>WhatsApp Pelanggan</span>
-                            </a>
+                            {!isHelper && (
+                              <a href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC%20siap%20menuju%20lokasi.`} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm">
+                                <Phone className="w-3.5 h-3.5"/>
+                                <span>WhatsApp Pelanggan</span>
+                              </a>
+                            )}
                             {cust?.mapLink && (
                               <a href={cust.mapLink} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm">
                                 <MapPin className="w-3.5 h-3.5"/>
@@ -15060,7 +15065,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                 <p className="font-bold text-slate-500">Pelanggan</p>
                 <p className="font-bold text-slate-900">{spkDetails.customer?.name || '-'}</p>
                 <p className="text-slate-700">{[spkDetails.customer?.address, spkDetails.customer?.district, spkDetails.customer?.city].filter(Boolean).join(', ') || '-'}</p>
-                <p className="text-slate-700">HP/WA: {spkDetails.customer?.whatsapp || spkDetails.customer?.phone || '-'}</p>
+                {!isHelper && <p className="text-slate-700">HP/WA: {spkDetails.customer?.whatsapp || spkDetails.customer?.phone || '-'}</p>}
               </div>
               <div className="space-y-1 rounded-xl border border-slate-200 p-3">
                 <p className="font-bold text-slate-500">Jenis Layanan</p>
@@ -15090,10 +15095,12 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
               <button type="button" onClick={() => setSpkWo(null)} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Tutup</button>
-              <button type="button" onClick={() => handleSendSpkWhatsApp(spkWo)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
-                <MessageSquare className="h-4 w-4" />
-                Kirim SPK via WA
-              </button>
+              {!isHelper && (
+                <button type="button" onClick={() => handleSendSpkWhatsApp(spkWo)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                  <MessageSquare className="h-4 w-4" />
+                  Kirim SPK via WA
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -15322,6 +15329,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 // ==========================================
 function HelperMobileView({ currentUser, technicians, workOrders, customers, units, selectedHelperMobile, setSelectedHelperMobile, showToast, companySettings, todayStr, systemDateInfo }: any) {
   const userRole = getNormalizedRoleFromUser(currentUser).role;
+  const isHelper = userRole === 'Helper';
   const canMonitorHelpers = userRole === 'Manager' || userRole === 'Admin';
   const activeHelperId = canMonitorHelpers ? selectedHelperMobile : currentUser?.id;
   const activeHelper = technicians.find((t: any) => t.id === activeHelperId) || (canMonitorHelpers ? technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') : null);
@@ -15542,15 +15550,17 @@ function HelperMobileView({ currentUser, technicians, workOrders, customers, uni
                       Unit AC: <b>{unit?.brand} ({unit?.pk})</b> — Lokasi: <b>{unit?.location}</b>
                     </p>
                     <div className="pt-2 flex flex-wrap gap-2">
-                      <a
-                        href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20tim%20teknisi%20dan%20helper%20Coolpro%20AC%20siap%20menuju%20lokasi.`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm"
-                      >
-                        <Phone className="w-3.5 h-3.5"/>
-                        <span>WA Pelanggan</span>
-                      </a>
+                      {!isHelper && (
+                        <a
+                          href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20tim%20teknisi%20dan%20helper%20Coolpro%20AC%20siap%20menuju%20lokasi.`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg flex items-center space-x-1 shadow-sm"
+                        >
+                          <Phone className="w-3.5 h-3.5"/>
+                          <span>WA Pelanggan</span>
+                        </a>
+                      )}
                       {cust?.mapLink && (
                         <a
                           href={cust.mapLink}
