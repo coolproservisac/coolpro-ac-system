@@ -1320,6 +1320,26 @@ const parseMapCoordinates = (mapLink?: string) => {
   return { lat, lng };
 };
 
+const workOrderTimeToMinutes = (startTime?: string) => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(startTime || '').trim());
+  if (!match) return Number.POSITIVE_INFINITY;
+  return Number(match[1]) * 60 + Number(match[2]);
+};
+
+const compareWorkOrderSchedule = (first: any, second: any) => {
+  const dateOrder = String(first.scheduleDate || '').localeCompare(String(second.scheduleDate || ''));
+  if (dateOrder !== 0) return dateOrder;
+
+  const timeOrder = workOrderTimeToMinutes(first.startTime) - workOrderTimeToMinutes(second.startTime);
+  if (timeOrder !== 0) return timeOrder;
+
+  return String(first.woNumber || first.id || '').localeCompare(
+    String(second.woNumber || second.id || ''),
+    undefined,
+    { numeric: true, sensitivity: 'base' }
+  );
+};
+
 const TECHNICIAN_MAP_COLORS = ['#0284c7', '#16a34a', '#9333ea', '#e11d48', '#0d9488', '#4f46e5', '#ca8a04', '#0891b2'];
 
 const getTechnicianMapColor = (technicianId: string) => {
@@ -1350,7 +1370,7 @@ function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, 
   const isFieldUser = role === 'Teknisi' || role === 'Helper';
   const visibleWorkOrders = (workOrders || []).filter((wo: any) =>
     wo.scheduleDate === todayStr && (!isFieldUser || String(wo.technicianId) === String(currentUser?.id))
-  );
+  ).sort(compareWorkOrderSchedule);
   const activeLocations = (locations || []).filter((location: TechnicianLocation) =>
     location.isSharing && Number.isFinite(Number(location.lat)) && Number.isFinite(Number(location.lng))
   );
@@ -13617,7 +13637,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   const canMonitorTechnicians = userRole === 'Manager' || userRole === 'Admin';
   const activeTechId = isFieldUser ? currentUser?.id : selectedTechMobile;
   const activeTech = technicians.find((t: any) => t.id === activeTechId) || (isFieldUser ? null : technicians[0]);
-  const assignedJobs = workOrders.filter((w: any) => w.technicianId === activeTech?.id);
+  const assignedJobs = workOrders.filter((w: any) => w.technicianId === activeTech?.id).sort(compareWorkOrderSchedule);
   
   const currentToday = todayStr || '2026-10-25';
   const [selectedDateStr, setSelectedDateStr] = useState(currentToday);
@@ -15305,7 +15325,7 @@ function HelperMobileView({ currentUser, technicians, workOrders, customers, uni
   const canMonitorHelpers = userRole === 'Manager' || userRole === 'Admin';
   const activeHelperId = canMonitorHelpers ? selectedHelperMobile : currentUser?.id;
   const activeHelper = technicians.find((t: any) => t.id === activeHelperId) || (canMonitorHelpers ? technicians.find((t: any) => t.roleType?.includes('Helper') || t.specialty === 'helper') : null);
-  const assignedJobs = workOrders.filter((w: any) => w.helperId === activeHelper?.id);
+  const assignedJobs = workOrders.filter((w: any) => w.helperId === activeHelper?.id).sort(compareWorkOrderSchedule);
   
   const currentToday = todayStr || '2026-10-25';
   const [selectedDateStr, setSelectedDateStr] = useState(currentToday);
