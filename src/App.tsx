@@ -4754,11 +4754,11 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1380px] border-collapse text-left text-xs">
+        <table className="w-full table-fixed border-collapse text-left text-xs">
           <thead>
             <tr className="bg-slate-900 text-white">
               <th className="w-24 border-r border-slate-700 p-3">Jam</th>
-              {weekDays.map(day => <th key={day.dateKey} className={`min-w-[180px] border-r border-slate-700 p-3 ${day.dateKey === currentToday ? 'bg-cyan-800' : ''}`}>
+              {weekDays.map(day => <th key={day.dateKey} className={`min-w-0 border-r border-slate-700 p-3 ${day.dateKey === currentToday ? 'bg-cyan-800' : ''}`}>
                 <span className="block font-bold capitalize">{day.name}</span>
                 <span className="mt-0.5 block text-[10px] font-medium text-slate-300">{day.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
               </th>)}
@@ -4771,8 +4771,8 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                 const cellOrders = visibleOrders.filter((wo: any) => wo.scheduleDate === day.dateKey && (slot === 'Tanpa jam' ? !wo.startTime : wo.startTime === slot));
                 const busyTechIds = new Set(weekOrders.filter((wo: any) => wo.scheduleDate === day.dateKey && slotHasStarted(wo, slot)).flatMap((wo: any) => [wo.technicianId, wo.helperId]).filter(Boolean));
                 const available = eligibleTechnicians.filter((tech: any) => (selectedTechId === 'all' || tech.id === selectedTechId) && !busyTechIds.has(tech.id));
-                return <td key={day.dateKey} className="h-28 min-w-[180px] border-r border-slate-200 p-2 align-top">
-                  <div className="space-y-2">
+                return <td key={day.dateKey} className="h-28 min-w-0 border-r border-slate-200 p-2 align-top">
+                  <div className="min-w-0 space-y-2">
                     {cellOrders.map((wo: any) => {
                       const customer = customers.find((item: any) => item.id === wo.customerId);
                       const technician = technicians.find((item: any) => item.id === wo.technicianId);
@@ -4791,19 +4791,19 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                         ...(Array.isArray(wo.jobTypes) ? wo.jobTypes : [wo.jobType])
                       ].filter((service: any, index: number, services: any[]) => typeof service === 'string' && service.trim() && services.indexOf(service) === index);
                       const serviceLabel = serviceNames.join(', ') || '-';
-                      return <button key={wo.id} type="button" onClick={() => onOpenWorkOrder?.(wo)} className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-left shadow-sm transition hover:ring-2 hover:ring-cyan-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500">
-                        <div className="flex items-start justify-between gap-1"><b className="font-mono text-cyan-800">{wo.id}</b><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
-                        <p className="mt-1 truncate font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
-                        {address && <p className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-slate-500" title={address}>{address}</p>}
-                        <p className="mt-0.5 truncate text-[10px] text-slate-700" title={serviceLabel}>Layanan: {serviceLabel}</p>
-                        <p className="truncate text-[10px] text-slate-700">{unitCount} Unit</p>
-                        <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
-                        <p className="truncate text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
+                      return <button key={wo.id} type="button" onClick={() => onOpenWorkOrder?.(wo)} className="w-full max-w-full min-w-0 cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white p-2 text-left shadow-sm transition hover:ring-2 hover:ring-cyan-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                        <div className="flex min-w-0 items-start justify-between gap-1"><b className="min-w-0 break-all font-mono text-cyan-800">{wo.id}</b><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
+                        <p className="mt-1 whitespace-normal break-words leading-snug font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
+                        {address && <p className="mt-0.5 line-clamp-2 whitespace-normal break-words text-[10px] leading-snug text-slate-500" title={address}>{address}</p>}
+                        <p className="mt-0.5 line-clamp-2 whitespace-normal break-words text-[10px] leading-snug text-slate-700" title={serviceLabel}>Layanan: {serviceLabel}</p>
+                        <p className="whitespace-normal break-words leading-snug text-[10px] text-slate-700">{unitCount} Unit</p>
+                        <p className="mt-0.5 whitespace-normal break-words leading-snug text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
+                        <p className="whitespace-normal break-words leading-snug text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
                       </button>;
                     })}
-                    {available.length > 0 && <button type="button" onClick={() => openQuickCreate({ scheduleDate: day.dateKey, startTime: slot === 'Tanpa jam' ? '09:00' : slot })} className="w-full cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left transition hover:border-emerald-400 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                      <span className="block font-bold text-emerald-800">Tersedia · + Buat WO</span>
-                      <span className="mt-0.5 block text-[10px] leading-relaxed text-emerald-800">{available.map((tech: any) => tech.name).join(', ')}</span>
+                    {available.length > 0 && <button type="button" onClick={() => openQuickCreate({ scheduleDate: day.dateKey, startTime: slot === 'Tanpa jam' ? '09:00' : slot })} className="w-full max-w-full min-w-0 cursor-pointer overflow-hidden rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left transition hover:border-emerald-400 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                      <span className="block whitespace-normal break-words leading-snug font-bold text-emerald-800">Tersedia · + Buat WO</span>
+                      <span className="mt-0.5 block whitespace-normal break-words text-[10px] leading-relaxed text-emerald-800">{available.map((tech: any) => tech.name).join(', ')}</span>
                     </button>}
                     {!cellOrders.length && !available.length && <span className="text-[10px] text-slate-400">Tidak ada teknisi tersedia</span>}
                   </div>
