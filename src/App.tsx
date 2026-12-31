@@ -13710,6 +13710,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
   const [showReportModal, setShowReportModal] = useState(false);
   const [activeWoForReport, setActiveWoForReport] = useState<any>(null);
   const [showStartWorkPhotoModal, setShowStartWorkPhotoModal] = useState(false);
+  const [showStartWithoutPhotoConfirm, setShowStartWithoutPhotoConfirm] = useState(false);
   const [activeWoForStart, setActiveWoForStart] = useState<any>(null);
   const [startBeforePhoto, setStartBeforePhoto] = useState('');
   const [compressingStartPhoto, setCompressingStartPhoto] = useState(false);
@@ -13947,30 +13948,54 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
     showToast(`Status WO ${wo.id} diperbarui ke: ${nextStatus}`);
   };
 
-  const handleConfirmStartWork = async () => {
-    if (!activeWoForStart || !startBeforePhoto.startsWith('data:image/jpeg;base64,')) return;
-
-    const updatedWos = workOrders.map((wo: any) => wo.id === activeWoForStart.id
-      ? {
-          ...wo,
-          beforePhoto: startBeforePhoto,
-          status: 'Sedang dikerjakan',
-          statusHistory: [...(wo.statusHistory || []), { status: 'Sedang dikerjakan', time: new Date().toLocaleString() }]
-        }
-      : wo
-    );
+  const saveStartWork = async (includeBeforePhoto: boolean) => {
+    if (!activeWoForStart) return;
+    const isPhotoFollowUp = activeWoForStart.status === 'Sedang dikerjakan';
+    if (includeBeforePhoto && !startBeforePhoto.startsWith('data:image/jpeg;base64,')) return;
+    const updatedWos = workOrders.map((wo: any) => {
+      if (wo.id !== activeWoForStart.id) return wo;
+      if (isPhotoFollowUp) return { ...wo, beforePhoto: startBeforePhoto };
+      return {
+        ...wo,
+        ...(includeBeforePhoto ? { beforePhoto: startBeforePhoto } : {}),
+        status: 'Sedang dikerjakan',
+        statusHistory: [...(wo.statusHistory || []), { status: 'Sedang dikerjakan', time: new Date().toLocaleString() }]
+      };
+    });
 
     try {
       await saveWorkOrdersToCloud(updatedWos);
       setWorkOrders(updatedWos);
+      setShowStartWithoutPhotoConfirm(false);
       setShowStartWorkPhotoModal(false);
       setActiveWoForStart(null);
-      showToast(`Foto Before tersimpan. WO ${activeWoForStart.id} dimulai.`);
+      showToast(isPhotoFollowUp
+        ? `Foto Before WO ${activeWoForStart.id} berhasil diunggah.`
+        : includeBeforePhoto
+          ? `Foto Before tersimpan. WO ${activeWoForStart.id} dimulai.`
+          : `WO ${activeWoForStart.id} dimulai. Foto Before dapat diunggah nanti.`);
     } catch (error) {
-      console.error('Gagal menyimpan foto Before ke Firebase:', error);
+      console.error('Gagal menyimpan perubahan WO ke Firebase:', error);
       const message = error instanceof Error ? error.message : String(error);
-      showToast(`Foto Before gagal disimpan: ${message}`, 'error');
+      showToast(`Perubahan WO gagal disimpan: ${message}`, 'error');
     }
+  };
+
+  const handleConfirmStartWork = async () => {
+    if (!activeWoForStart) return;
+    if (activeWoForStart.status !== 'Sedang dikerjakan' && !startBeforePhoto.startsWith('data:image/jpeg;base64,')) {
+      setShowStartWithoutPhotoConfirm(true);
+      return;
+    }
+    await saveStartWork(true);
+  };
+
+  const handleStartWorkWithoutPhoto = () => saveStartWork(false);
+
+  const handleOpenBeforePhotoUpload = (wo: any) => {
+    setActiveWoForStart(wo);
+    setStartBeforePhoto('');
+    setShowStartWorkPhotoModal(true);
   };
 
   const handleOpenOnSiteRequest = (wo) => {
@@ -14465,7 +14490,17 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
                             {/* Tombol Aksi Langsung dari Grid */}
                             <div className="pt-1.5 space-y-2 border-t border-slate-200/60">
                               {renderSpkActions(wo)}
+                              {isWorking && !wo.beforePhoto && (
+                                <button type="button" onClick={() => handleOpenBeforePhotoUpload(wo)} className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1.5 text-[10px] font-bold text-cyan-800 hover:bg-cyan-100">
+                                  Upload Foto Before
+                                </button>
+                              )}
                               <div className="flex items-center justify-between gap-2">
+                              {isWorking && !wo.beforePhoto && (
+                                <button type="button" onClick={() => handleOpenBeforePhotoUpload(wo)} className="rounded-lg border border-cyan-200 bg-cyan-50 px-2.5 py-1.5 text-[10px] font-bold text-cyan-800 hover:bg-cyan-100">
+                                  Upload Foto Before
+                                </button>
+                              )}
                               <a
                                 href={`https://wa.me/${formatWhatsAppNumber(cust?.whatsapp || cust?.phone)}?text=Halo%20${encodeURIComponent(cust?.name || '')},%20saya%20teknisi%20Coolpro%20AC.`}
                                 target="_blank"
@@ -15163,7 +15198,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
             <div className="border-b border-slate-200 pb-3">
               <p className="text-[10px] font-bold uppercase text-cyan-700">{activeWoForStart.id}</p>
               <h3 className="text-lg font-black text-slate-900">Upload Foto Sebelum (Before)</h3>
-              <p className="mt-1 text-xs text-slate-500">Ambil foto kondisi unit sebelum pekerjaan dimulai.</p>
+              <p className="mt-1 text-xs text-slate-500">{activeWoForStart.status === 'Sedang dikerjakan' ? 'Unggah foto kondisi unit sebelum pekerjaan sebagai dokumentasi susulan.' : 'Ambil foto kondisi unit sebelum pekerjaan dimulai.'}</p>
             </div>
 
             <input ref={startCameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleStartBeforePhotoSelect} className="hidden" />
@@ -15172,7 +15207,7 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
             <div className="flex h-52 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               {startBeforePhoto
                 ? <img src={startBeforePhoto} alt="Preview Foto Before" className="h-full w-full object-contain" />
-                : <div className="space-y-2 text-center text-slate-500"><Camera className="mx-auto h-8 w-8 text-slate-400"/><p className="text-xs">Foto Before wajib sebelum mulai kerja</p></div>}
+                : <div className="space-y-2 text-center text-slate-500"><Camera className="mx-auto h-8 w-8 text-slate-400"/><p className="text-xs">{activeWoForStart.status === 'Sedang dikerjakan' ? 'Pilih foto Before untuk diunggah.' : 'Foto Before dapat diunggah sekarang atau nanti.'}</p></div>}
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -15187,9 +15222,21 @@ function TechMobileView({ currentUser, technicians, workOrders, setWorkOrders, i
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
               <button type="button" disabled={compressingStartPhoto} onClick={() => { setShowStartWorkPhotoModal(false); setActiveWoForStart(null); }} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Batal</button>
-              <button type="button" disabled={compressingStartPhoto || !startBeforePhoto.startsWith('data:image/jpeg;base64,')} onClick={handleConfirmStartWork} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
-                Konfirmasi &amp; Mulai Pekerjaan
+              <button type="button" disabled={compressingStartPhoto || (activeWoForStart.status === 'Sedang dikerjakan' && !startBeforePhoto.startsWith('data:image/jpeg;base64,'))} onClick={handleConfirmStartWork} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                {activeWoForStart.status === 'Sedang dikerjakan' ? 'Simpan Foto Before' : 'Konfirmasi & Mulai Pekerjaan'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showStartWithoutPhotoConfirm && activeWoForStart && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+            <p className="text-sm font-semibold leading-relaxed text-slate-800">Anda belum mengambil foto. Tetap mulai pekerjaan dan upload foto nanti?</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setShowStartWithoutPhotoConfirm(false)} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Ambil Foto</button>
+              <button type="button" disabled={compressingStartPhoto} onClick={handleStartWorkWithoutPhoto} className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Upload Nanti &amp; Mulai Pekerjaan</button>
             </div>
           </div>
         </div>
