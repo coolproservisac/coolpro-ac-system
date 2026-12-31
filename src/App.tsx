@@ -4779,6 +4779,9 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                       const technician = technicians.find((item: any) => item.id === wo.technicianId);
                       const helper = technicians.find((item: any) => item.id === wo.helperId);
                       const address = customer?.address || wo.address || '';
+                      const city = customer?.city || customer?.kota || wo.city || wo.kota || '';
+                      const district = customer?.district || customer?.kecamatan || wo.district || wo.kecamatan || '';
+                      const locationLabel = [district, city].filter(Boolean).join(', ') || city || district;
                       const unitCount = Array.isArray(wo.units) && wo.units.length
                         ? wo.units.length
                         : Array.isArray(wo.selectedUnits) && wo.selectedUnits.length
@@ -4796,6 +4799,7 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                         <div className="flex min-w-0 items-start justify-between gap-1"><b className="min-w-0 break-all font-mono text-cyan-800">{wo.id}</b><span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
                         <p className="mt-1 whitespace-normal break-words leading-snug font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
                         {address && <p className="mt-0.5 line-clamp-2 whitespace-normal break-words text-[10px] leading-snug text-slate-500" title={address}>{address}</p>}
+                        {locationLabel && <p className="mt-0.5 whitespace-normal break-words leading-snug text-[10px] font-semibold text-cyan-700" title={locationLabel}>{locationLabel}</p>}
                         <p className="mt-0.5 line-clamp-2 whitespace-normal break-words text-[10px] leading-snug text-slate-700" title={serviceLabel}>Layanan: {serviceLabel}</p>
                         <p className="whitespace-normal break-words leading-snug text-[10px] text-slate-700">{unitCount} Unit</p>
                         <p className="mt-0.5 whitespace-normal break-words leading-snug text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
