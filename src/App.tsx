@@ -1486,12 +1486,13 @@ function LiveTeamMap({ locations, workOrders, customers, technicians, todayStr, 
 
 function DashboardView({ workOrders, customers, units, technicians, invoices, setActiveTab, formatIDR, todayStr, systemDateInfo, technicianLocations, currentUser, role }: any) {
   const currentToday = todayStr || '2026-10-25';
+  const currentYear = getCurrentWibYear();
   const todayJobs = workOrders.filter((w: any) => w.scheduleDate === currentToday);
   const pendingJobs = workOrders.filter((w: any) => ['Permintaan baru', 'Menunggu penjadwalan', 'Terjadwal', 'Menunggu Persetujuan Pelanggan'].includes(w.status));
   const inProgressJobs = workOrders.filter((w: any) => ['Konfirmasi', 'Dalam perjalanan', 'Sedang dikerjakan', 'Disetujui Pelanggan'].includes(w.status));
   const completedJobs = workOrders.filter((w: any) => w.status === 'Selesai');
 
-  const totalRevenue = invoices.filter((i: any) => i.status === 'Lunas').reduce((acc: number, curr: any) => acc + curr.total, 0);
+  const totalRevenue = invoices.filter((i: any) => i.status === 'Lunas' && financeDateMatchesYearMonth(getPaidIncomeDate(i), currentYear, 'all')).reduce((acc: number, curr: any) => acc + (Number(curr.total) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -1557,7 +1558,7 @@ function DashboardView({ workOrders, customers, units, technicians, invoices, se
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
           <p className="text-xs font-bold text-slate-400 uppercase">Pendapatan Lunas</p>
           <p className="text-xl font-black text-emerald-600 truncate">{formatIDR(totalRevenue)}</p>
-          <p className="text-[11px] text-slate-500 font-semibold">Dari Invoice Lunas</p>
+          <p className="text-[11px] text-slate-500 font-semibold">Invoice lunas · Tahun {currentYear}</p>
         </div>
       </div>
 
@@ -12294,8 +12295,23 @@ function InvoicesView({ invoices, setInvoices, customers, workOrders, units, tec
 // ==========================================
 // 14. REPORTS VIEW
 // ==========================================
-function ReportsView({ workOrders, units, invoices, formatIDR }) {
-  const totalRevenue = invoices.filter(i => i.status === 'Lunas').reduce((a, b) => a + b.total, 0);
+function ReportsView({ workOrders, units, invoices, expenses = [], formatIDR }: any) {
+  const currentWibYear = getCurrentWibYear();
+  const [selectedYear, setSelectedYear] = useState(currentWibYear);
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const financialYears = getFinancialYears([
+    ...workOrders.map((wo: any) => getWorkOrderDate(wo)),
+    ...invoices.map((invoice: any) => getPaidIncomeDate(invoice)),
+    ...expenses.map((expense: any) => expense.date)
+  ]);
+  useEffect(() => setSelectedYear(currentWibYear), [currentWibYear]);
+  const periodLabel = `${selectedMonth === 'all' ? 'Semua Bulan' : FINANCIAL_MONTHS[Number(selectedMonth) - 1]} ${selectedYear}`;
+  const paidInvoices = invoices.filter((invoice: any) => invoice.status === 'Lunas' && financeDateMatchesYearMonth(getPaidIncomeDate(invoice), selectedYear, selectedMonth));
+  const periodExpenses = expenses.filter((expense: any) => financeDateMatchesYearMonth(expense.date, selectedYear, selectedMonth));
+  const totalRevenue = paidInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.total) || 0), 0);
+  const totalExpenses = periodExpenses.reduce((sum: number, expense: any) => sum + (Number(expense.amount) || 0), 0);
+  const profitExpenses = periodExpenses.filter((expense: any) => FINANCIAL_PROFIT_EXPENSE_CATEGORIES.includes(expense.category)).reduce((sum: number, expense: any) => sum + (Number(expense.amount) || 0), 0);
+  const profitShare = periodExpenses.filter((expense: any) => expense.category === 'Komisi teknisi').reduce((sum: number, expense: any) => sum + (Number(expense.amount) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -12304,11 +12320,30 @@ function ReportsView({ workOrders, units, invoices, formatIDR }) {
         <p className="text-xs text-slate-500">Ringkasan pendapatan, volume pekerjaan, dan analitik servis HVAC.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Filter tahun" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{financialYears.map(year => <option key={year} value={year}>{year}</option>)}</select>
+        <select aria-label="Filter bulan" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"><option value="all">Semua Bulan</option>{FINANCIAL_MONTHS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}</select>
+        <span className="self-center text-xs text-slate-500">Filter hanya mengubah tampilan; data transaksi tetap tersimpan.</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <p className="text-xs font-bold text-slate-400 uppercase">Total Pendapatan Lunas</p>
+          <p className="text-xs font-bold text-slate-400 uppercase">Pendapatan Lunas · {periodLabel}</p>
           <p className="text-2xl font-black text-emerald-600">{formatIDR(totalRevenue)}</p>
         </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Total Pengeluaran</p>
+          <p className="text-2xl font-black text-rose-600">{formatIDR(totalExpenses)}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Laba Bersih</p>
+          <p className="text-2xl font-black text-slate-900">{formatIDR(totalRevenue - profitExpenses)}</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
+          <p className="text-xs font-bold text-slate-400 uppercase">Bagi Hasil & Komisi</p>
+          <p className="text-2xl font-black text-cyan-700">{formatIDR(profitShare)}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-1">
           <p className="text-xs font-bold text-slate-400 uppercase">Total Work Orders</p>
           <p className="text-2xl font-black text-slate-900">{workOrders.length}</p>
@@ -16146,7 +16181,22 @@ function LoginScreen({ technicians, onLogin, onActivate, onTechniciansRefresh, s
 }
 
 const FINANCIAL_EXPENSE_CATEGORIES = ['Beli part & freon', 'Komisi teknisi', 'Biaya operasional', 'Pinjaman karyawan', 'Gaji / Bayar Helper', 'Gaji Karyawan'];
+const FINANCIAL_PROFIT_EXPENSE_CATEGORIES = ['Komisi teknisi', 'Biaya operasional', 'Gaji / Bayar Helper', 'Gaji Karyawan'];
 const FINANCIAL_PERIODS = ['Hari ini', 'Kemarin', '7 hari', 'Bulan ini', 'Bulan lalu', 'Tahun ini'];
+const FINANCIAL_MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const getCurrentWibYear = () => Number(WIB_DATE_FORMATTER.format(new Date()).slice(0, 4));
+const getFinancialDateParts = (value: any) => {
+  let dateKey = typeof value === 'string' ? value : '';
+  if (value instanceof Date) dateKey = WIB_DATE_FORMATTER.format(value);
+  else if (value && typeof value.toDate === 'function') dateKey = WIB_DATE_FORMATTER.format(value.toDate());
+  const match = /^(\d{4})-(\d{2})/.exec(dateKey);
+  return match ? { year: Number(match[1]), month: match[2] } : null;
+};
+const getFinancialYears = (dates: any[]) => [...new Set([getCurrentWibYear(), ...dates.map(date => getFinancialDateParts(date)?.year).filter((year): year is number => Number.isInteger(year))])].sort((first, second) => second - first);
+const financeDateMatchesYearMonth = (date: any, year: number, month: string) => {
+  const parts = getFinancialDateParts(date);
+  return Boolean(parts && parts.year === year && (month === 'all' || parts.month === month));
+};
 const dateKeyFromDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const parseFinancialDate = (value: string) => {
   const parsed = new Date(`${value || '2000-01-01'}T12:00:00`);
@@ -16268,26 +16318,34 @@ const exportFinancePdf = (filename: string, title: string, subtitle: string, sec
 };
 
 function FinanceReportView({ workOrders, invoices, expenses, technicians, serviceTypes, formatIDR, todayStr }: any) {
-  const [period, setPeriod] = useState('Bulan ini');
+  const currentWibYear = getCurrentWibYear();
+  const [selectedYear, setSelectedYear] = useState(currentWibYear);
+  const [selectedMonth, setSelectedMonth] = useState('all');
   const [techFilter, setTechFilter] = useState('all');
-  const range = getFinancialDateRange(period, todayStr);
-  const inPeriodOrders = workOrders.filter((wo: any) => wo.status === 'Selesai' && financeDateInRange(getWorkOrderDate(wo), range));
+  const financialYears = getFinancialYears([
+    ...workOrders.map((wo: any) => getWorkOrderDate(wo)),
+    ...invoices.map((invoice: any) => getPaidIncomeDate(invoice)),
+    ...expenses.map((expense: any) => expense.date)
+  ]);
+  useEffect(() => setSelectedYear(currentWibYear), [currentWibYear]);
+  const periodLabel = `${selectedMonth === 'all' ? 'Semua Bulan' : FINANCIAL_MONTHS[Number(selectedMonth) - 1]} ${selectedYear}`;
+  const inPeriodOrders = workOrders.filter((wo: any) => wo.status === 'Selesai' && financeDateMatchesYearMonth(getWorkOrderDate(wo), selectedYear, selectedMonth));
   const inPeriodInvoices = invoices.filter((invoice: any) => {
     const wo = workOrders.find((item: any) => item.id === invoice.woId);
-    return wo?.status === 'Selesai' && financeDateInRange(getWorkOrderDate(wo), range);
+    return wo?.status === 'Selesai' && financeDateMatchesYearMonth(getWorkOrderDate(wo), selectedYear, selectedMonth);
   });
   const filteredOrders = techFilter === 'all' ? inPeriodOrders : inPeriodOrders.filter((wo: any) => wo.technicianId === techFilter || wo.helperId === techFilter);
   const filteredWoIds = new Set(filteredOrders.map((wo: any) => wo.id));
   const filteredPeriodInvoices = inPeriodInvoices.filter((invoice: any) => techFilter === 'all' || filteredWoIds.has(invoice.woId));
   const paidInvoices = invoices.filter((invoice: any) => {
     const wo = workOrders.find((item: any) => item.id === invoice.woId);
-    return wo?.status === 'Selesai' && invoice.status === 'Lunas' && financeDateInRange(getPaidIncomeDate(invoice), range) && (techFilter === 'all' || filteredWoIds.has(invoice.woId));
+    return wo?.status === 'Selesai' && invoice.status === 'Lunas' && financeDateMatchesYearMonth(getPaidIncomeDate(invoice), selectedYear, selectedMonth) && (techFilter === 'all' || filteredWoIds.has(invoice.woId));
   });
   const unpaidInvoices = filteredPeriodInvoices.filter((invoice: any) => ['Belum Lunas', 'Pending'].includes(invoice.status));
-  const currentExpenses = expenses.filter((expense: any) => financeDateInRange(expense.date, range) && (techFilter === 'all' || !expense.technicianId || expense.technicianId === techFilter));
+  const currentExpenses = expenses.filter((expense: any) => financeDateMatchesYearMonth(expense.date, selectedYear, selectedMonth) && (techFilter === 'all' || !expense.technicianId || expense.technicianId === techFilter));
   const income = paidInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.total) || 0), 0);
   const expenseTotal = currentExpenses.reduce((sum: number, expense: any) => sum + (Number(expense.amount) || 0), 0);
-  const profitDeductingExpenses = currentExpenses.filter((expense: any) => ['Komisi teknisi', 'Biaya operasional', 'Gaji / Bayar Helper', 'Gaji Karyawan'].includes(expense.category)).reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
+  const profitDeductingExpenses = currentExpenses.filter((expense: any) => FINANCIAL_PROFIT_EXPENSE_CATEGORIES.includes(expense.category)).reduce((sum: number, expense: any) => sum + Number(expense.amount || 0), 0);
   const omzet = filteredPeriodInvoices.reduce((sum: number, invoice: any) => sum + (Number(invoice.total) || 0), 0);
   const unpaidServiceCount = unpaidInvoices.reduce((sum: number, invoice: any) => {
     const wo = workOrders.find((item: any) => item.id === invoice.woId);
@@ -16311,10 +16369,9 @@ function FinanceReportView({ workOrders, invoices, expenses, technicians, servic
     ['Unit dikerjakan', filteredOrders.reduce((sum: number, wo: any) => sum + Math.max(Array.isArray(wo.units) ? wo.units.length : 1, 1), 0), 'Dari WO selesai']
   ];
   const selectedTechnician = technicians.find((tech: any) => tech.id === techFilter);
-  const reportFilename = `laporan-keuangan-${range[0]}-${range[1]}`;
+  const reportFilename = `laporan-keuangan-${selectedYear}-${selectedMonth === 'all' ? 'semua-bulan' : selectedMonth}`;
   const reportSummaryRows = [
-    ['Periode', period],
-    ['Tanggal', `${range[0]} s/d ${range[1]}`],
+    ['Periode', periodLabel],
     ['Filter teknisi', selectedTechnician ? selectedTechnician.name : 'Semua karyawan'],
     ...cards.map(([label, amount]) => [label, amount])
   ];
@@ -16342,9 +16399,10 @@ function FinanceReportView({ workOrders, invoices, expenses, technicians, servic
     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div><h2 className="text-xl font-bold text-slate-900">Laporan Keuangan</h2><p className="text-xs text-slate-500">Ringkasan pendapatan, laba, pengeluaran, dan jasa terlaris.</p></div>
       <div className="flex flex-wrap gap-2">
-        <select value={period} onChange={event => setPeriod(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{FINANCIAL_PERIODS.map(value => <option key={value}>{value}</option>)}</select>
+        <select aria-label="Filter tahun" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">{financialYears.map(year => <option key={year} value={year}>{year}</option>)}</select>
+        <select aria-label="Filter bulan" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"><option value="all">Semua Bulan</option>{FINANCIAL_MONTHS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}</select>
         <select value={techFilter} onChange={event => setTechFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"><option value="all">Semua karyawan</option>{technicians.map((tech: any) => <option key={tech.id} value={tech.id}>Teknisi: {tech.name}</option>)}</select>
-        <button type="button" onClick={() => exportFinancePdf(`${reportFilename}.pdf`, 'Laporan Keuangan', `${period} · ${range[0]} s/d ${range[1]} · ${selectedTechnician?.name || 'Semua karyawan'}`, reportPdfSections)} className="rounded-xl border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-50">Export PDF</button>
+        <button type="button" onClick={() => exportFinancePdf(`${reportFilename}.pdf`, 'Laporan Keuangan', `${periodLabel} · ${selectedTechnician?.name || 'Semua karyawan'}`, reportPdfSections)} className="rounded-xl border border-cyan-700 px-3 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-50">Export PDF</button>
         <button type="button" onClick={() => exportFinanceCsv(`${reportFilename}.csv`, reportExportSections)} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">Export Excel</button>
       </div>
     </div>
@@ -16362,6 +16420,13 @@ function FinanceReportView({ workOrders, invoices, expenses, technicians, servic
 function ExpensesView({ expenses, setExpenses, technicians, currentUser, showToast, formatIDR, todayStr, isCloudLoaded }: any) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const currentWibYear = getCurrentWibYear();
+  const [selectedYear, setSelectedYear] = useState(currentWibYear);
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const financialYears = getFinancialYears(expenses.map((expense: any) => expense.date));
+  useEffect(() => setSelectedYear(currentWibYear), [currentWibYear]);
+  const periodLabel = `${selectedMonth === 'all' ? 'Semua Bulan' : FINANCIAL_MONTHS[Number(selectedMonth) - 1]} ${selectedYear}`;
+  const periodExpenses = expenses.filter((item: any) => financeDateMatchesYearMonth(item.date, selectedYear, selectedMonth));
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState<any>({ date: todayStr, description: '', category: FINANCIAL_EXPENSE_CATEGORIES[0], paymentMethod: 'Cash', recordedBy: '', amount: 0, technicianId: '' });
@@ -16381,8 +16446,8 @@ function ExpensesView({ expenses, setExpenses, technicians, currentUser, showToa
     setExpenses(expenses.filter((item: any) => item.id !== expense.id));
     showToast('Pengeluaran dihapus.');
   };
-  const filtered = expenses.filter((item: any) => (categoryFilter === 'all' || item.category === categoryFilter) && `${item.description} ${item.recordedBy}`.toLowerCase().includes(search.toLowerCase()));
-  const totals = FINANCIAL_EXPENSE_CATEGORIES.map(category => [category, expenses.filter((item: any) => item.category === category).reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0)]);
+  const filtered = periodExpenses.filter((item: any) => (categoryFilter === 'all' || item.category === categoryFilter) && `${item.description} ${item.recordedBy}`.toLowerCase().includes(search.toLowerCase()));
+  const totals = FINANCIAL_EXPENSE_CATEGORIES.map(category => [category, periodExpenses.filter((item: any) => item.category === category).reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0)]);
   const labels: Record<string, string> = { 'Beli part & freon': 'Beli part & freon', 'Komisi teknisi': 'Komisi teknisi', 'Biaya operasional': 'Biaya operasional', 'Pinjaman karyawan': 'Pinjaman karyawan', 'Gaji / Bayar Helper': 'Gaji / Bayar Helper', 'Gaji Karyawan': 'Gaji Karyawan' };
   const getPersonLabel = (personId: string) => {
     const person = technicians.find((tech: any) => tech.id === personId);
@@ -16392,19 +16457,19 @@ function ExpensesView({ expenses, setExpenses, technicians, currentUser, showToa
     item.date, item.description, item.category, item.paymentMethod, item.recordedBy,
     getPersonLabel(item.technicianId), Number(item.amount) || 0
   ]);
-  const exportFilteredExpensesExcel = () => exportFinanceCsv(`pengeluaran-${todayStr}`, [
-    { title: `Pengeluaran · Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, rows: [['Tanggal', 'Keterangan', 'Jenis', 'Dibayar Pakai', 'Dicatat Oleh', 'Terkait Teknisi/Karyawan', 'Nominal (Rp)'], ...expenseExportRows] }
+  const exportFilteredExpensesExcel = () => exportFinanceCsv(`pengeluaran-${selectedYear}-${selectedMonth}`, [
+    { title: `Pengeluaran · ${periodLabel} · Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, rows: [['Tanggal', 'Keterangan', 'Jenis', 'Dibayar Pakai', 'Dicatat Oleh', 'Terkait Teknisi/Karyawan', 'Nominal (Rp)'], ...expenseExportRows] }
   ]);
-  const exportFilteredExpensesPdf = () => exportFinancePdf(`pengeluaran-${todayStr}.pdf`, 'Pengeluaran', `Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, [
+  const exportFilteredExpensesPdf = () => exportFinancePdf(`pengeluaran-${selectedYear}-${selectedMonth}.pdf`, 'Pengeluaran', `${periodLabel} · Jenis: ${categoryFilter === 'all' ? 'Semua' : categoryFilter} · Pencarian: ${search || 'Tidak ada'}`, [
     { title: 'Rincian Pengeluaran', headers: ['Tanggal', 'Keterangan', 'Jenis', 'Dibayar', 'Dicatat Oleh', 'Terkait', 'Nominal'], rows: filtered.map((item: any) => [item.date, item.description, item.category, item.paymentMethod, item.recordedBy, getPersonLabel(item.technicianId), formatIDR(item.amount)]) }
   ]);
   return <div className="space-y-6">
     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3"><div><h2 className="text-xl font-bold text-slate-900">Pengeluaran</h2><p className="text-xs text-slate-500">Catat transaksi kas keluar. Pinjaman karyawan tidak dihitung sebagai biaya laba.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={exportFilteredExpensesPdf} className="rounded-xl border border-cyan-700 px-3 py-2.5 text-xs font-bold text-cyan-800 hover:bg-cyan-50">Export PDF</button><button type="button" onClick={exportFilteredExpensesExcel} className="rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-800">Export Excel</button><button type="button" disabled={!isCloudLoaded} onClick={openNew} className="rounded-xl bg-cyan-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Plus className="mr-1 inline h-4 w-4"/>Tambah Pengeluaran</button></div></div>
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-      <div className="rounded-2xl bg-slate-900 p-4 text-white"><p className="text-xs text-slate-300">Semua Pengeluaran</p><p className="mt-2 text-lg font-black">{formatIDR(expenses.reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0))}</p></div>
+      <div className="rounded-2xl bg-slate-900 p-4 text-white"><p className="text-xs text-slate-300">Semua Pengeluaran · {periodLabel}</p><p className="mt-2 text-lg font-black">{formatIDR(periodExpenses.reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0))}</p></div>
       {totals.map(([category, amount]: any) => <div key={category} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{labels[category]}</p><p className="mt-2 text-lg font-black text-slate-900">{formatIDR(amount)}</p><p className="mt-1 text-[10px] text-slate-400">{category === 'Pinjaman karyawan' ? 'Bukan biaya laba' : category === 'Beli part & freon' ? 'Modal part servis' : 'Mengurangi laba bersih'}</p></div>)}
     </div>
-    <div className="flex flex-col sm:flex-row gap-2"><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari keterangan / pencatat..." className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"/><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"><option value="all">Semua jenis</option>{FINANCIAL_EXPENSE_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></div>
+    <div className="flex flex-col gap-2 sm:flex-row"><select aria-label="Filter tahun" value={selectedYear} onChange={event => setSelectedYear(Number(event.target.value))} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">{financialYears.map(year => <option key={year} value={year}>{year}</option>)}</select><select aria-label="Filter bulan" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"><option value="all">Semua Bulan</option>{FINANCIAL_MONTHS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}</select><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari keterangan / pencatat..." className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"/><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"><option value="all">Semua jenis</option>{FINANCIAL_EXPENSE_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></div>
     <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Tanggal', 'Keterangan', 'Jenis', 'Dibayar pakai', 'Dicatat oleh', 'Nominal', 'Teknisi / Karyawan terkait', 'Aksi'].map(label => <th key={label} className="px-4 py-3 font-bold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((item: any) => <tr key={item.id}><td className="px-4 py-3">{item.date}</td><td className="px-4 py-3 font-semibold">{item.description}</td><td className="px-4 py-3"><span className="rounded-full bg-cyan-50 px-2 py-1 font-bold text-cyan-800">{item.category}</span></td><td className="px-4 py-3">{item.paymentMethod}</td><td className="px-4 py-3">{item.recordedBy}</td><td className="px-4 py-3 font-bold">{formatIDR(item.amount)}</td><td className="px-4 py-3">{getPersonLabel(item.technicianId)}</td><td className="px-4 py-3"><div className="flex gap-2"><button type="button" disabled={!isCloudLoaded} onClick={() => openEdit(item)} className="rounded-lg bg-slate-100 p-2 text-slate-700 disabled:opacity-40"><Edit2 className="h-3.5 w-3.5"/></button><button type="button" disabled={!isCloudLoaded} onClick={() => remove(item)} className="rounded-lg bg-rose-50 p-2 text-rose-600 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5"/></button></div></td></tr>)}</tbody></table>{!filtered.length && <p className="p-8 text-center text-sm text-slate-400">Belum ada pengeluaran yang cocok.</p>}</div>
     {showForm ? <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={save} className="w-full max-w-lg space-y-3 rounded-3xl bg-white p-6 shadow-2xl"><div className="flex justify-between"><h3 className="text-lg font-black">{editing ? 'Edit Pengeluaran' : 'Tambah Pengeluaran'}</h3><button type="button" onClick={() => { setEditing(null); setShowForm(false); }}><XCircle/></button></div>
       <label className="block text-xs font-bold">Tanggal<input required type="date" value={form.date} onChange={event => setForm({ ...form, date: event.target.value })} className="mt-1 w-full rounded-xl border p-2.5"/></label>
@@ -18040,7 +18105,7 @@ export default function App() {
           {activeTab === 'inventory' && <InventoryView {...{ inventory, setInventory, showToast, formatIDR }} />}
           {activeTab === 'discounts' && <DiscountsView {...{ discounts, setDiscounts, showToast, formatIDR }} />}
           {activeTab === 'invoices' && <InvoicesView {...{ invoices, setInvoices, customers, workOrders, units, technicians, whatsappTemplates, formatIDR, showToast, companySettings, handleRefreshData, isRefreshing }} />}
-          {activeTab === 'reports' && <ReportsView {...{ workOrders, units, invoices, formatIDR }} />}
+          {activeTab === 'reports' && <ReportsView {...{ workOrders, units, invoices, expenses, formatIDR }} />}
           {activeTab === 'financial_report' && <FinanceReportView {...{ workOrders, invoices, expenses, technicians, serviceTypes, formatIDR, todayStr }} />}
           {activeTab === 'expenses' && <ExpensesView {...{ expenses, setExpenses, technicians, currentUser, showToast, formatIDR, todayStr, isCloudLoaded }} />}
           {activeTab === 'commissions' && <TechnicianCommissionsView {...{ workOrders, invoices, technicians, serviceTypes, expenses, setExpenses, setWorkOrders, weeklyShares, setWeeklyShares, currentUser, showToast, formatIDR, todayStr, isCloudLoaded, setActiveTab }} />}
