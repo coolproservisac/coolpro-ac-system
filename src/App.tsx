@@ -4777,9 +4777,26 @@ function ScheduleView({ workOrders, technicians, customers, units, todayStr, onC
                       const customer = customers.find((item: any) => item.id === wo.customerId);
                       const technician = technicians.find((item: any) => item.id === wo.technicianId);
                       const helper = technicians.find((item: any) => item.id === wo.helperId);
+                      const address = customer?.address || wo.address || '';
+                      const unitCount = Array.isArray(wo.units) && wo.units.length
+                        ? wo.units.length
+                        : Array.isArray(wo.selectedUnits) && wo.selectedUnits.length
+                          ? wo.selectedUnits.length
+                          : Number(wo.qty) || (wo.unitId ? 1 : 0);
+                      const serviceNames = [
+                        ...(Array.isArray(wo.units) ? wo.units.flatMap((item: any) => item.serviceNames || []) : []),
+                        ...(Array.isArray(wo.selectedUnits) ? wo.selectedUnits.flatMap((item: any) => item.serviceNames || []) : []),
+                        ...(Array.isArray(wo.services) ? wo.services.map((service: any) => typeof service === 'string' ? service : service?.name) : wo.services ? [wo.services] : []),
+                        wo.serviceName,
+                        ...(Array.isArray(wo.jobTypes) ? wo.jobTypes : [wo.jobType])
+                      ].filter((service: any, index: number, services: any[]) => typeof service === 'string' && service.trim() && services.indexOf(service) === index);
+                      const serviceLabel = serviceNames.join(', ') || '-';
                       return <button key={wo.id} type="button" onClick={() => onOpenWorkOrder?.(wo)} className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-left shadow-sm transition hover:ring-2 hover:ring-cyan-500 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-500">
                         <div className="flex items-start justify-between gap-1"><b className="font-mono text-cyan-800">{wo.id}</b><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${getStatusClass(wo.status)}`}>{wo.status || 'Status'}</span></div>
                         <p className="mt-1 truncate font-bold text-slate-900" title={customer?.name}>{customer?.name || 'Pelanggan tidak ditemukan'}</p>
+                        {address && <p className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-slate-500" title={address}>{address}</p>}
+                        <p className="mt-0.5 truncate text-[10px] text-slate-700" title={serviceLabel}>Layanan: {serviceLabel}</p>
+                        <p className="truncate text-[10px] text-slate-700">{unitCount} Unit</p>
                         <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-700" title={technician?.name}>Teknisi: {technician?.name || '-'}</p>
                         <p className="truncate text-[10px] text-slate-500" title={helper?.name}>Helper: {helper?.name || '-'}</p>
                       </button>;
@@ -5637,9 +5654,8 @@ function WorkOrdersView({
       || String(item.woNumber || '') === String(pendingScheduleOpenWO.woId)
     );
     if (!wo) return;
-    setSearchTerm(String(wo.id));
+    setSearchTerm(String(wo.woNumber || wo.id));
     setStatusFilter('ALL');
-    handleOpenEdit(wo);
     onScheduleWorkOrderOpenHandled?.(pendingScheduleOpenWO.id);
   }, [pendingScheduleOpenWO?.id, workOrders]);
 
@@ -6589,7 +6605,7 @@ function WorkOrdersView({
       const helper = wo.helperId ? techniciansMap.get(wo.helperId) : null;
       const unit = wo.unitId ? unitsMap.get(wo.unitId) : null;
 
-      const matchId = wo.id?.toLowerCase().includes(trimmed);
+      const matchId = String(wo.id || '').toLowerCase().includes(trimmed) || String(wo.woNumber || '').toLowerCase().includes(trimmed);
       const matchCust = cust?.name?.toLowerCase().includes(trimmed) || cust?.phone?.includes(trimmed);
       const matchTech = tech?.name?.toLowerCase().includes(trimmed) || helper?.name?.toLowerCase().includes(trimmed);
       const matchUnit = unit?.brand?.toLowerCase().includes(trimmed) || unit?.location?.toLowerCase().includes(trimmed);
@@ -17601,7 +17617,7 @@ export default function App() {
   };
 
   const handleScheduleOpenWorkOrder = (wo: any) => {
-    setPendingScheduleOpenWO({ woId: wo.id, id: Date.now() });
+    setPendingScheduleOpenWO({ woId: wo.woNumber || wo.id, id: Date.now() });
     setActiveTab('workorders');
   };
 
